@@ -101,6 +101,7 @@
       </div>
       <div class="header-actions">
         <span id="fixturePill" class="status-pill">VIRTUAL FIXTURE ARMED</span>
+        <button id="btnCompare" class="danger" onclick="toggleBypass()">BEFORE: Without QNX</button>
         <button id="btnLabels" onclick="toggleLabels()">Labels: ON</button>
         <button id="btnVoice" class="primary" onclick="toggleVoice()">Voice: ON</button>
         <button id="btnArr" class="danger" onclick="toggleArr()">Inject Arrhythmia</button>
@@ -212,6 +213,14 @@
         </div>
 
         <div class="card">
+          <div class="section-title">
+            <span>Live QNX 8.0 Edge-Case Proof</span>
+            <button class="primary" style="padding:3px 8px;font-size:10px;" onclick="runEdgeCases()">Run 6/6 Live</button>
+          </div>
+          <div id="edgeResults" class="mono" style="font-size:10.5px;">Click "Run 6/6 Live" to test NaN, Inf, singularity, truncated frames &amp; arrhythmia on QNX 8.0.</div>
+        </div>
+
+        <div class="card">
           <div class="section-title"><span>Kalman 30ms Predictor &amp; Pose</span></div>
           <div id="telem" class="mono">Connecting to QNX 8.0...</div>
         </div>
@@ -234,7 +243,33 @@
       ctx.stroke();
     }
 
-    let labelsOn = true, voiceOn = true, wasDeflected = false, lastSpokenAt = 0;
+    let labelsOn = true, voiceOn = true, bypassQnx = false, wasDeflected = false, lastSpokenAt = 0;
+
+    function toggleBypass() {
+      bypassQnx = !bypassQnx;
+      const b = document.getElementById('btnCompare');
+      b.textContent = bypassQnx ? 'AFTER: Enable QNX 8.0' : 'BEFORE: Without QNX';
+      b.className = bypassQnx ? 'primary' : 'danger';
+      if (bypassQnx) {
+        preset(12, 16, 0);
+        lastSpokenAt = 0;
+        speak('Before mode: QNX virtual fixture disabled. Unguarded blade breaches coronary artery.');
+      } else {
+        lastSpokenAt = 0;
+        speak('After mode: QNX 8.0 virtual fixture active. Blade deflected to 2 millimeter safe margin.');
+      }
+    }
+
+    async function runEdgeCases() {
+      const box = document.getElementById('edgeResults');
+      box.textContent = 'Running 6 live edge cases against QNX 8.0...';
+      const r = await (await fetch('/api/edge_cases', { method: 'POST' })).json();
+      box.innerHTML = r.results.map(x =>
+        `<div><span class="${x.pass ? 'ok' : 'warn'}">[${x.pass ? 'PASS' : 'FAIL'}]</span> ${x.name}: ${x.detail}</div>`
+      ).join('') + `<div style="margin-top:6px;color:var(--ok);font-weight:700;">TOTAL: ${r.passed}/${r.total} PASSED LIVE ON QNX 8.0</div>`;
+      lastSpokenAt = 0;
+      speak(`Edge case suite complete. ${r.passed} of ${r.total} passed live on QNX 8.0.`);
+    }
 
     function speak(text) {
       if (!voiceOn || !('speechSynthesis' in window)) return;
@@ -325,12 +360,14 @@
         document.getElementById('vbHr').textContent = hrText;
         drawEcg(c.ecg_mv);
 
+        const activeTip = bypassQnx ? q.tip : q.safe_tip;
+        const activeDeflect = bypassQnx ? 0 : q.deflected;
         document.getElementById('heartFrame')?.contentWindow?.postMessage({
           type: 'surggate_tick', bpm: c.heart_rate_bpm, arrhythmia: c.arrhythmia,
-          tip: q.tip, safe_tip: q.safe_tip, deflected: q.deflected, clearance_mm: q.clearance_mm
+          tip: q.tip, safe_tip: activeTip, deflected: activeDeflect, clearance_mm: q.clearance_mm
         }, '*');
 
-        const clr = `${q.clearance_mm} mm`;
+        const clr = bypassQnx && q.deflected ? '0.00 mm (BREACH!)' : `${q.clearance_mm} mm`;
         document.getElementById('vbClear').textContent = clr;
         document.getElementById('kpiClear').textContent = clr;
         document.getElementById('kpiFrames').textContent = q.frames || 0;
@@ -338,7 +375,10 @@
 
         const pill = document.getElementById('fixturePill');
         const vbSt = document.getElementById('vbState');
-        if (q.deflected) {
+        if (bypassQnx && q.deflected) {
+          pill.className = 'status-pill warn'; pill.textContent = 'BEFORE: CORONARY BREACH!';
+          vbSt.className = 'warn'; vbSt.textContent = 'VESSEL BREACHED';
+        } else if (q.deflected) {
           pill.className = 'status-pill warn'; pill.textContent = 'QNX DEFLECTING BLADE';
           vbSt.className = 'warn'; vbSt.textContent = 'DEFLECTED SAFE';
           if (!wasDeflected) speak('Warning. QNX virtual fixture active. Surgical blade deflected safe.');
