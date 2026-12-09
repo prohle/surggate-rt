@@ -1,8 +1,10 @@
 # SurgGate-RT — Deterministic Surgical Robot Arm Virtual-Fixture Controller on QNX 8.0
 
+![SurgGate-RT 6-DOF Surgical Robot Arm & TAVR OR Setup](docs/media/surggate_or_render.png)
+
 **QNX Global Hackathon Submission**  
 **Category:** Robotics & Medical  
-**Bonus Target:** Best Use of QNX-specific Technologies  
+**Bonus Target:** Best Use of QNX-specific Technologies ($3,500 USD; max stackable with Grand Prize = $13,500 USD)  
 **Target OS:** QNX Neutrino RTOS 8.0 (`procnto-smp-instr`, QEMU x86_64) | **Toolchain:** QNX SDP 8.0 (`qcc -Vgcc_ntox86_64`)
 
 ---
@@ -17,7 +19,10 @@
   - 3D constant-velocity **Kalman cardiac motion predictor** (30 ms lookahead)
   - 3D signed-distance **no-cut virtual fixture** around the pulsing coronary artery (enforces `>= 2.0 mm` safety margin)
   - Native QNX 8.0 Resource Manager (`/dev/surggate/arm`), `SCHED_FIFO` Priority 62, and hardware `ClockCycles()` timing
-- **Simulated 3D Surgical Arm & Beating-Heart Twin (`studio/`):** Three.js 3D viewport driven live by QNX 8.0 and Linux over OpenIGTLink v2, displaying the pulsing heart, coronary exclusion zone, articulated arm deflection, live McSharry ECG waveform, and observed p50/p99/max latency.
+- **Luxury 3-Column Surgical Robotics Workstation (`studio/`):**
+  - Unobstructed anatomical 3D beating heart (`studio/heart.html`) with **8-layer translucent glass dissection** (`Solid → 14% Glass → Hidden`), helical systolic torsion, and **clinically accurate 6-phase Transfemoral TAVR** (extra-stiff guidewire → curved blue aortic-arch catheter → 15/85 landing zone → 165 BPM Rapid Ventricular Pacing → balloon inflation & calcified leaflet displacement → deflation & withdrawal).
+  - **Live QNX 8.0 `ClockCycles()` Oscilloscope**, **Coronary Ostia Clearance Gauge**, **TAVR Balloon Pressure Gauge**, **TAVR Device Anatomy & QNX 8.0 Sensor Pinout**, **BEFORE vs. AFTER** QNX comparison toggle, **live 6/6 on-screen Edge-Case Runner**, toggleable labels, and Web Speech clinical voice narration.
+  - **Blender 4.5 Cycles OR Render (`blender/render_tavr_or.py`):** Reproducible 1600×900 studio render of the 6-DOF surgical robot arm, delivery handle, sterile table, and TAVR heart setup.
 
 *(Scope note: Actuator state and 3D surgical arm geometry are simulated in software; timing figures are observed QEMU/WSL measurements, not hardware WCET certification.)*
 
