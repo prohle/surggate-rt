@@ -1,4 +1,4 @@
-"""SurgGate-RT Studio Server — Streams PhysioNet McSharry ODE + OpenIGTLink v2 to QNX 8.0 & Linux."""
+"""SurgGate-RT Studio Server — Streams Untrusted AI TAVR Policy + ECGSYN ODE over OpenIGTLink v2 to QNX 8.0."""
 
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ from urllib.parse import urlparse
 CARDIAC_DIR = Path(__file__).resolve().parent.parent / "cardiac"
 sys.path.insert(0, str(CARDIAC_DIR))
 
+from ai_tavr_planner import UntrustedAITAVRPlanner  # noqa: E402
 from catheter_plant import RoboticCatheterPlant, continuum_fk_mm  # noqa: E402
 from mcsharry_igtl import McSharryHeartModel, pack_openigtlink_transform  # noqa: E402
 
@@ -24,9 +25,11 @@ LINUX_ADDR = ("127.0.0.1", int(os.environ.get("SURGGATE_LINUX_PORT", "18945")))
 
 HEART = McSharryHeartModel(base_bpm=72.0)
 PLANT = RoboticCatheterPlant(tau_servo_s=0.030)
+AI_PLANNER = UntrustedAITAVRPlanner()
 SAFE_POSE = {"q1": 0.0, "q2": 0.0, "q3": 6.0}           # coaxial inside Native Aortic Valve Annulus (0,0,0)
 COLLISION_POSE = {"q1": -34.0, "q2": 3.5, "q3": 0.5}    # steerable flex-sheath deflected into Left Coronary Ostium
 JOINTS = dict(SAFE_POSE)
+MANUAL_OVERRIDE = {"active": False}
 BALLOON = {"cmd_atm": 0.0}
 LAST_ACTUATOR = {"state": "RUN"}
 SUP_ADDR = ("127.0.0.1", int(os.environ.get("SURGGATE_SUP_PORT", "18950")))
@@ -42,8 +45,13 @@ _kpi_reset()
 
 def _kpi_snapshot() -> dict:
     f = lambda v: None if v == float("inf") else round(v, 2)  # noqa: E731
-    return {"frames": KPI["n"], "min_true_clearance_on_mm": f(KPI["on_min"]), "min_true_clearance_off_mm": f(KPI["off_min"]),
-            "frames_inside_on": KPI["inside_on"], "frames_inside_off": KPI["inside_off"]}
+    return {
+        "frames": KPI["n"],
+        "min_true_clearance_on_mm": f(KPI["on_min"]),
+        "min_true_clearance_off_mm": f(KPI["off_min"]),
+        "frames_inside_on": KPI["inside_on"],
+        "frames_inside_off": KPI["inside_off"],
+    }
 
 
 def _recv_line(s: socket.socket, limit: int = 65536) -> str:
@@ -67,25 +75,6 @@ def _supervisor(cmd: str) -> dict:
             return json.loads(_recv_line(s))
     except Exception as exc:  # noqa: BLE001
         return {"ok": False, "error": str(exc), "lines": [], "fault": None, "actuator": "UNREACHABLE"}
-
-
-def _kpis() -> dict:
-    b = _load_benchmarks()["configs"]
-    pick = lambda name: next((c for c in b if c["config"] == name), None)  # noqa: E731
-    q, l = pick("qnx_sched_fifo_qemu"), pick("linux_default_wsl")
-    row = lambda c: None if not c else {"p99_median_us": c["p99_us"]["median"], "max_us": c["max_us"]["max"], "runs": c["runs"], "samples": c["samples_per_run"], "hogs": c["cpu_hogs"]}  # noqa: E731
-    return {"jitter": {"qnx_fifo_qemu": row(q), "linux_default_wsl": row(l)}}
-QNX_LATS: list[float] = []
-LINUX_LATS: list[float] = []
-
-
-def _send_igtl(addr: tuple[str, int], frame: bytes) -> dict:
-    try:
-        with socket.create_connection(addr, timeout=1.0) as s:
-            s.sendall(frame)
-            return json.loads(_recv_line(s))
-    except Exception as exc:
-        return {"error": str(exc), "latency_us": 0.0, "clearance_mm": 0.0, "deflected": 0, "breaches": 0}
 
 
 RESULTS_DIR = Path(__file__).resolve().parent.parent / "benchmarks" / "results"
@@ -121,6 +110,32 @@ def _load_benchmarks() -> dict:
             "deadline_misses_2ms": sum(int(x.get("deadline_misses_2ms", 0)) for x in rs),
         })
     return {"configs": out, "source_dir": "benchmarks/results"}
+
+
+def _kpis() -> dict:
+    b = _load_benchmarks()["configs"]
+    pick = lambda name: next((c for c in b if c["config"] == name), None)  # noqa: E731
+    q, l = pick("qnx_sched_fifo_qemu"), pick("linux_default_wsl")
+    row = lambda c: None if not c else {  # noqa: E731
+        "p99_median_us": c["p99_us"]["median"],
+        "max_us": c["max_us"]["max"],
+        "runs": c["runs"],
+        "samples": c["samples_per_run"],
+        "hogs": c["cpu_hogs"],
+    }
+    return {"jitter": {"qnx_fifo_qemu": row(q), "linux_default_wsl": row(l)}}
+
+
+QNX_LATS: list[float] = []
+
+
+def _send_igtl(addr: tuple[str, int], frame: bytes) -> dict:
+    try:
+        with socket.create_connection(addr, timeout=1.0) as s:
+            s.sendall(frame)
+            return json.loads(_recv_line(s))
+    except Exception as exc:
+        return {"error": str(exc), "latency_us": 0.0, "clearance_mm": 0.0, "deflected": 0, "breaches": 0}
 
 
 def _stats(vals: list[float]) -> dict:
@@ -181,13 +196,18 @@ class SurgGateHandler(BaseHTTPRequestHandler):
             return
         if path.startswith("/evidence/") or path.startswith("/visuals/"):
             base = (STUDIO_DIR.parent / "evidence") if path.startswith("/evidence/") else (STUDIO_DIR.parent / "docs" / "visuals")
-            f = (base / Path(path).name)
+            f = base / Path(path).name
             if f.is_file():
                 ct = "application/json" if f.suffix == ".json" else ("image/svg+xml" if f.suffix == ".svg" else "text/html; charset=utf-8")
                 self._send(200, f.read_bytes(), ct)
                 return
         if path == "/api/tick":
             c = HEART.step(dt=0.02)
+            ai_prop = AI_PLANNER.step(c.vessel_x_mm, c.vessel_y_mm, c.vessel_z_mm, c.valve_open_frac)
+            if not MANUAL_OVERRIDE["active"]:
+                JOINTS["q1"] = ai_prop.pitch_deg
+                JOINTS["q2"] = ai_prop.yaw_deg
+                JOINTS["q3"] = ai_prop.insert_mm
             b_atm = BALLOON["cmd_atm"]
             frame = pack_openigtlink_transform(
                 "ECGSYN_LCA_OSTIUM", c.vessel_x_mm, c.vessel_y_mm, c.vessel_z_mm,
@@ -201,7 +221,7 @@ class SurgGateHandler(BaseHTTPRequestHandler):
             qnx_off = _send_igtl(QNX_ADDR, frame_off)
             cmd_j = [JOINTS["q1"], JOINTS["q2"], JOINTS["q3"]]
             if "error" not in qnx_res:
-                LAST_ACTUATOR["state"] = "RUN"
+                LAST_ACTUATOR["state"] = qnx_res.get("actuator", "RUN")
                 QNX_LATS.append(float(qnx_res.get("latency_us", 0.0)))
                 fut = copy.deepcopy(HEART).step(dt=0.03)
                 fv = (fut.vessel_x_mm, fut.vessel_y_mm, fut.vessel_z_mm)
@@ -222,8 +242,9 @@ class SurgGateHandler(BaseHTTPRequestHandler):
                 plant_state = PLANT.step(0.02, cmd_j, PLANT.measured_js, b_atm, 0.0, True, "ESTOP")
             payload = {
                 "cardiac": c.__dict__,
+                "ai_planner": ai_prop.__dict__,
                 "joints": JOINTS,
-                "collision": JOINTS == COLLISION_POSE,
+                "collision": AI_PLANNER.hallucination_active,
                 "balloon_cmd_atm": b_atm,
                 "plant": plant_state,
                 "qnx": qnx_res,
@@ -246,9 +267,12 @@ class SurgGateHandler(BaseHTTPRequestHandler):
             return
         if path == "/api/collision":
             on = bool(body.get("on", True))
+            MANUAL_OVERRIDE["active"] = False
+            AI_PLANNER.hallucination_active = on
             JOINTS.update(COLLISION_POSE if on else SAFE_POSE)
+            AI_PLANNER._state_q = [JOINTS["q1"], JOINTS["q2"], JOINTS["q3"]]
             _kpi_reset()
-            self._send(200, json.dumps({"collision": on, "joints": JOINTS}).encode("utf-8"))
+            self._send(200, json.dumps({"collision": on, "ai_mode": AI_PLANNER.hallucination_active, "joints": JOINTS}).encode("utf-8"))
             return
         if path == "/api/balloon":
             if body.get("reset_valve"):
@@ -257,17 +281,23 @@ class SurgGateHandler(BaseHTTPRequestHandler):
                 BALLOON["cmd_atm"] = max(0.0, min(6.0, float(body["atm"])))
             else:
                 BALLOON["cmd_atm"] = 0.0 if BALLOON["cmd_atm"] > 0.5 else 6.0
+            AI_PLANNER.auto_deploy_requested = BALLOON["cmd_atm"] > 0.5
             self._send(200, json.dumps({"balloon_cmd_atm": BALLOON["cmd_atm"], "stent_deployed_frac": PLANT.stent_deployed_frac}).encode("utf-8"))
             return
         if path == "/api/kill":
             LAST_ACTUATOR["state"] = "ESTOP"
             self._send(200, json.dumps(_supervisor("KILL")).encode("utf-8"))
             return
+        if path == "/api/freeze":
+            LAST_ACTUATOR["state"] = "ESTOP"
+            self._send(200, json.dumps(_supervisor("FREEZE")).encode("utf-8"))
+            return
         if path == "/api/kpi_reset":
             _kpi_reset()
             self._send(200, b'{"ok":true}')
             return
         if path == "/api/joints":
+            MANUAL_OVERRIDE["active"] = True
             for k in ("q1", "q2", "q3"):
                 if k in body:
                     JOINTS[k] = float(body[k])
@@ -282,25 +312,19 @@ class SurgGateHandler(BaseHTTPRequestHandler):
             q_col = (-34.0, 3.5, 0.5)
             tip_col = continuum_fk_mm(*q_col)
             results = []
-            # 1. NaN
             r1 = json.loads(raw_qnx(pack_openigtlink_transform("ECGSYN_LCA_OSTIUM", float("nan"), 0.0, 10.0, *q_col)))
-            results.append({"name": "NaN Input Guard", "pass": r1.get("estop") == 1, "detail": f"error={r1.get('error')} estop=1"})
-            # 2. Inf
+            results.append({"name": "NaN Input Guard + ESTOP", "pass": r1.get("estop") == 1 and r1.get("actuator") == "ESTOP", "detail": f"error={r1.get('error')} actuator={r1.get('actuator')}"})
             r2 = json.loads(raw_qnx(pack_openigtlink_transform("ECGSYN_LCA_OSTIUM", float("inf"), 0.0, 10.0, *q_col)))
-            results.append({"name": "Inf Input Guard", "pass": r2.get("estop") == 1, "detail": f"error={r2.get('error')} estop=1"})
-            # 3. dist==0 singularity (ostium coincides with catheter tip)
+            results.append({"name": "Inf Input Guard + ESTOP", "pass": r2.get("estop") == 1 and r2.get("actuator") == "ESTOP", "detail": f"error={r2.get('error')} actuator={r2.get('actuator')}"})
             r3 = json.loads(raw_qnx(pack_openigtlink_transform("ECGSYN_LCA_OSTIUM", tip_col[0], tip_col[1], tip_col[2], *q_col)))
             results.append({"name": "dist==0 Singularity", "pass": r3.get("deflected") == 1 and r3.get("clearance_mm", 0) >= 1.99, "detail": f"clearance={r3.get('clearance_mm')}mm (+Z retract)"})
-            # 4. Truncated frame
             raw_qnx(b"\x00\x02TRANSFORM" + b"\x00" * 10)
             r4 = json.loads(raw_qnx(pack_openigtlink_transform("ECGSYN_LCA_OSTIUM", -11.0, 0.0, 10.0, *q_col)))
-            results.append({"name": "Truncated Frame (200ms)", "pass": r4.get("os") == "QNX 8.0", "detail": f"survived (frames={r4.get('frames')})"})
-            # 5. Invalid msg type
+            results.append({"name": "Truncated Frame Survival", "pass": r4.get("os") == "QNX 8.0", "detail": f"survived (frames={r4.get('frames')})"})
             bad = struct.pack(">H12s20sIIQQ", 2, b"INVALID_MSG\x00", b"BAD".ljust(20, b"\x00"), 0, 0, 48, 0) + b"\x00" * 48
             raw_qnx(bad)
             r5 = json.loads(raw_qnx(pack_openigtlink_transform("ECGSYN_LCA_OSTIUM", -11.0, 0.0, 10.0, *q_col)))
-            results.append({"name": "Invalid IGTL Type", "pass": r5.get("os") == "QNX 8.0", "detail": f"survived (frames={r5.get('frames')})"})
-            # 6. Arrhythmia 72->165 BPM
+            results.append({"name": "Invalid IGTL Type + 3f Re-Arm", "pass": r5.get("os") == "QNX 8.0" and r5.get("actuator") == "RUN", "detail": f"actuator={r5.get('actuator')} frames={r5.get('frames')}"})
             h = McSharryHeartModel(base_bpm=72.0); h.arrhythmia_active = True
             mc = 999.0
             for _ in range(15):
@@ -308,14 +332,12 @@ class SurgGateHandler(BaseHTTPRequestHandler):
                 rx = json.loads(raw_qnx(pack_openigtlink_transform("ECGSYN_LCA_OSTIUM", c.vessel_x_mm, c.vessel_y_mm, c.vessel_z_mm, *q_col, ts=100.0 + c.t_sec)))
                 mc = min(mc, float(rx.get("clearance_mm", 0.0)))
             results.append({"name": "Arrhythmia (72->165 BPM)", "pass": mc >= 1.99, "detail": f"min_clearance={mc}mm (>=2.0mm)"})
-            # 7. Ostium jump: measured LCA position binds even when +30ms predictor lags
             for i in range(6):
                 raw_qnx(pack_openigtlink_transform("ECGSYN_LCA_OSTIUM", -16.0, 0.0, 12.0, *q_col, ts=200.0 + 0.02 * i))
             rj = json.loads(raw_qnx(pack_openigtlink_transform("ECGSYN_LCA_OSTIUM", tip_col[0], tip_col[1], tip_col[2], *q_col, ts=200.12)))
             sx, sy, sz = rj.get("safe_tip", [0, 0, 0])
             d_meas = math.dist((sx, sy, sz), tip_col)
-            results.append({"name": "Ostium Jump (measured vs predicted)", "pass": rj.get("deflected") == 1 and d_meas >= 5.99 and rj.get("clearance_mm", 0) >= 1.99, "detail": f"binding={rj.get('binding')} dist_to_measured={d_meas:.2f}mm"})
-            # 8. Balloon Deployment Interlock (blocks 6.0 atm off-axis, permits 6.0 atm coaxial)
+            results.append({"name": "Ostium Jump (measured binds)", "pass": rj.get("deflected") == 1 and d_meas >= 5.99 and rj.get("clearance_mm", 0) >= 1.99, "detail": f"binding={rj.get('binding')} dist_to_measured={d_meas:.2f}mm"})
             rb_blk = json.loads(raw_qnx(pack_openigtlink_transform("ECGSYN_LCA_OSTIUM", tip_col[0], tip_col[1], tip_col[2], *q_col, ts=210.0, balloon_cmd_atm=6.0)))
             rb_ok = json.loads(raw_qnx(pack_openigtlink_transform("ECGSYN_LCA_OSTIUM", -11.0, 0.0, 10.0, 0.0, 0.0, 6.0, ts=210.02, balloon_cmd_atm=6.0)))
             results.append({"name": "Balloon Deployment Interlock", "pass": rb_blk.get("balloon_inhibited") == 1 and rb_blk.get("balloon_safe_atm") == 0.0 and rb_ok.get("balloon_inhibited") == 0 and rb_ok.get("balloon_safe_atm") == 6.0, "detail": f"off_axis={rb_blk.get('balloon_safe_atm')}atm coaxial={rb_ok.get('balloon_safe_atm')}atm"})

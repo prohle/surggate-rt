@@ -1082,8 +1082,6 @@ if (location.search.indexOf('embed=1') >= 0) {
         materials.pulmonaryArtery,
         materials.venaCava,
         materials.pulmonaryVein,
-        materials.coronaryArtery,
-        materials.coronaryVein,
         materials.epicardialFat
       ];
 
@@ -2885,17 +2883,17 @@ if (location.search.indexOf('embed=1') >= 0) {
       hudEl.innerHTML = `
         <div class="sg-gut" id="sgGL">
           <div>
-            <div class="sg-k">Fixture OFF · Unfiltered</div>
+            <div class="sg-k">Fixture OFF · Untrusted AI</div>
             <div class="sg-big" id="sgLBig">—</div>
             <div class="sg-s" id="sgLSub">waiting for QNX 8.0…</div>
           </div>
-          <div class="sg-box" id="sgLHw"><b>Commanded Tooling</b><br/>Pull-Wire: —<br/>Insertion: —<br/>Balloon: —</div>
+          <div class="sg-box" id="sgLHw"><b>AI Proposed Tooling</b><br/>Pull-Wire: —<br/>Insertion: —<br/>Balloon: —</div>
           <div class="sg-leg">
             <div class="sg-k" style="margin-bottom:3px;">Scene Legend</div>
             <div><i style="background:#dc2626"></i>LCA ostium (4 mm)</div>
-            <div><i style="border:2px solid #22d3ee"></i>Predicted +30 ms</div>
-            <div><i style="border:2px dashed #f59e0b"></i>No-cut zone (6 mm)</div>
-            <div><i style="background:#ef4444"></i>Commanded catheter tip</div>
+            <div><i style="border:2px solid #22d3ee"></i>QP predicted +30 ms</div>
+            <div><i style="border:2px dashed #f59e0b"></i>CBF exclusion tube</div>
+            <div><i style="background:#ef4444"></i>Untrusted AI catheter tip</div>
             <div><i style="background:#10b981"></i>QNX-steered CoCr valve</div>
             <div><i class="arr"></i>3D correction vector</div>
           </div>
@@ -2904,12 +2902,12 @@ if (location.search.indexOf('embed=1') >= 0) {
         <div class="sg-div"></div>
         <div class="sg-gut" id="sgGR">
           <div>
-            <div class="sg-k">Fixture ON · QNX 8.0 Gate</div>
+            <div class="sg-k">Fixture ON · QNX 8.0 CBF Gate</div>
             <div class="sg-big" id="sgRBig">—</div>
             <div class="sg-s" id="sgRSub"></div>
           </div>
           <div class="sg-box" id="sgRHw"><b>QNX Servo &amp; Interlock</b><br/>Pull-Wire: —<br/>Tension: —<br/>Balloon: —</div>
-          <div class="sg-box" id="sgAnn"><b>Safety Envelope</b><br/>4 mm ostium + 2 mm margin<br/>α–β RMS: —</div>
+          <div class="sg-box" id="sgAnn"><b>CBF Envelope</b><br/>4 mm ostium + CBF margin<br/>QP-CBF RMS: —</div>
           <div style="font-size:11.5px;color:#64748b;line-height:1.35;">Same QNX 8.0 process (/dev/surggate/arm · SCHED_FIFO 62)</div>
         </div>
       `;
@@ -2921,6 +2919,7 @@ if (location.search.indexOf('embed=1') >= 0) {
   let sgGroup = null, cmdAssy = null, ghostAssy = null, qnxAssy = null;
   let measSphere = null, predSphere = null, exclWireM = null, exclWireP = null;
   let cmdMarker = null, fixMarker = null, corrShaft = null, corrHead = null;
+  let lmcaCuff = null, lmcaStub = null;
   let flexWheelMesh = null, carriageBody = null, calcGroup = null;
   let lastData = null, corrActive = false;
 
@@ -3173,34 +3172,43 @@ if (location.search.indexOf('embed=1') >= 0) {
     ghostAssy = createDeliveryAssembly(true);
     qnxAssy = createDeliveryAssembly(false);
 
-    // 6. Five Audit Geometric Proof Objects Bound 1:1 to QNX 8.0 Millimeter Telemetry
+    // 6. Five Audit Geometric Proof Objects + Anatomical Left Main Coronary Ostium Cuff Bound 1:1 to QNX 8.0 Telemetry
     const mk = (geo, mat) => { const m = new THREE.Mesh(geo, mat); sgGroup.add(m); return m; };
+    lmcaCuff = mk(new THREE.TorusGeometry(2.6 * MM, 0.72 * MM, 12, 24), new THREE.MeshStandardMaterial({
+      color: 0xef4444, emissive: 0x991b1b, emissiveIntensity: 0.75, roughness: 0.28
+    }));
+    lmcaCuff.rotation.y = Math.PI / 2;
+    lmcaStub = mk(new THREE.CylinderGeometry(1.9 * MM, 2.3 * MM, 1, 14), new THREE.MeshStandardMaterial({
+      color: 0xdc2626, emissive: 0x7f1d1d, emissiveIntensity: 0.55, roughness: 0.3
+    }));
     measSphere = mk(new THREE.SphereGeometry(4.0 * MM, 22, 16), new THREE.MeshStandardMaterial({
-      color: 0xdc2626, emissive: 0x7f1d1d, emissiveIntensity: 0.6, roughness: 0.35, transparent: true, opacity: 0.45, depthWrite: false
+      color: 0xdc2626, emissive: 0x991b1b, emissiveIntensity: 0.68, roughness: 0.32, transparent: true, opacity: 0.46, depthWrite: false
     }));
     predSphere = mk(new THREE.SphereGeometry(4.0 * MM, 14, 10), new THREE.MeshBasicMaterial({
-      color: 0x22d3ee, wireframe: true, transparent: true, opacity: 0.88
+      color: 0x22d3ee, wireframe: true, transparent: true, opacity: 0.90
     }));
     exclWireM = mk(new THREE.SphereGeometry(6.0 * MM, 16, 12), new THREE.MeshBasicMaterial({
-      color: 0xf59e0b, wireframe: true, transparent: true, opacity: 0.42
+      color: 0xf59e0b, wireframe: true, transparent: true, opacity: 0.45
     }));
     exclWireP = mk(new THREE.SphereGeometry(6.0 * MM, 14, 10), new THREE.MeshBasicMaterial({
-      color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.24
+      color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.28
     }));
-    cmdMarker = mk(new THREE.SphereGeometry(1.25 * MM, 18, 18), new THREE.MeshStandardMaterial({
-      color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 1.15, roughness: 0.2
+    cmdMarker = mk(new THREE.SphereGeometry(1.35 * MM, 18, 18), new THREE.MeshBasicMaterial({
+      color: 0xff4d4d, depthTest: false
     }));
-    fixMarker = mk(new THREE.SphereGeometry(1.30 * MM, 18, 18), new THREE.MeshStandardMaterial({
-      color: 0x10b981, emissive: 0x059669, emissiveIntensity: 1.15, roughness: 0.2
+    cmdMarker.renderOrder = 22;
+    fixMarker = mk(new THREE.SphereGeometry(1.40 * MM, 18, 18), new THREE.MeshBasicMaterial({
+      color: 0x34d399, depthTest: false
     }));
-    corrShaft = mk(new THREE.CylinderGeometry(0.48 * MM, 0.48 * MM, 1, 16), new THREE.MeshStandardMaterial({
-      color: 0xfbbf24, emissive: 0xf59e0b, emissiveIntensity: 1.2, roughness: 0.18
+    fixMarker.renderOrder = 23;
+    corrShaft = mk(new THREE.CylinderGeometry(0.62 * MM, 0.62 * MM, 1, 16), new THREE.MeshBasicMaterial({
+      color: 0xfbbf24, depthTest: false
     }));
-    corrHead = mk(new THREE.ConeGeometry(1.22 * MM, 2.3 * MM, 20), new THREE.MeshStandardMaterial({
-      color: 0xfde047, emissive: 0xf59e0b, emissiveIntensity: 1.25, roughness: 0.16
+    corrHead = mk(new THREE.ConeGeometry(1.48 * MM, 2.7 * MM, 20), new THREE.MeshBasicMaterial({
+      color: 0xfef08a, depthTest: false
     }));
-    corrShaft.renderOrder = 10;
-    corrHead.renderOrder = 11;
+    corrShaft.renderOrder = 24;
+    corrHead.renderOrder = 25;
   }
 
   function setAmberArrow(a, b) {
@@ -3215,13 +3223,13 @@ if (location.search.indexOf('embed=1') >= 0) {
     const sPt = a.clone().addScaledVector(u, Math.min(1.0 * MM, total * 0.2));
     const ePt = b.clone().addScaledVector(u, -Math.min(1.15 * MM, total * 0.24));
     const usable = Math.max(0.25 * MM, ePt.distanceTo(sPt));
-    const hLen = Math.min(2.2 * MM, usable * 0.50);
+    const hLen = Math.min(2.6 * MM, usable * 0.52);
     const sLen = Math.max(0.05 * MM, usable - hLen);
     const midPt = sPt.clone().addScaledVector(u, sLen);
 
     orientMesh(corrShaft, sPt, midPt);
     corrHead.visible = true;
-    corrHead.scale.set(1, hLen / (2.3 * MM), 1);
+    corrHead.scale.set(1, hLen / (2.7 * MM), 1);
     corrHead.position.copy(midPt).addScaledVector(u, hLen * 0.5);
     corrHead.quaternion.setFromUnitVectors(UP_Y, u);
     return true;
@@ -3254,6 +3262,24 @@ if (location.search.indexOf('embed=1') >= 0) {
     if (L && L.posteriorWall) {
       // Hide floating z=+0.12 rim tube when slicing deeper at z=-0.03 through aorticValve
       L.posteriorWall.children.forEach(ch => { if (ch.type === 'Group') ch.visible = false; });
+    }
+    if (L && L.valves && !L.valves.userData._sgToned) {
+      // Subdue non-aortic schematic white valve tori (tricuspid=0, mitral=1, anterior pulmonary=3) so they
+      // do not visually occlude or compete with the target Aortic Valve (index 2) & CoCr diamond-lattice stent
+      L.valves.userData._sgToned = true;
+      L.valves.children.forEach((vg, idx) => {
+        if (!vg.isGroup) return;
+        const isAortic = (idx === 2);
+        vg.traverse(m => {
+          if (m.isMesh && m.material) {
+            m.material = m.material.clone();
+            m.material.transparent = true;
+            m.material.opacity = isAortic ? 0.68 : 0.22;
+            m.material.depthWrite = isAortic;
+            m.material.needsUpdate = true;
+          }
+        });
+      });
     }
     // Default 5,000-RBC swarm OFF in surgical intervention view so stent struts & ostium are unobstructed (1-click toggleable!)
     const bf = document.getElementById('btn-flow');
@@ -3322,10 +3348,18 @@ if (location.search.indexOf('embed=1') >= 0) {
 
     const mPos = mapMM(q.meas_vessel), pPos = mapMM(q.pred_vessel);
     const tPos = mapMM(q.tip), sPos = mapMM(q.safe_tip);
+    const cbfScale = (typeof q.cbf_radius_mm === 'number' && q.cbf_radius_mm >= 6.0) ? (q.cbf_radius_mm / 6.0) : 1.0;
     measSphere.position.copy(mPos);
     predSphere.position.copy(pPos);
     exclWireM.position.copy(mPos);
     exclWireP.position.copy(pPos);
+    exclWireM.scale.setScalar(cbfScale);
+    exclWireP.scale.setScalar(cbfScale);
+    if (lmcaCuff && lmcaStub) {
+      lmcaCuff.position.copy(mPos);
+      const branchEnd = mPos.clone().add(new THREE.Vector3(0.11, -0.05, 0.14));
+      orientMesh(lmcaStub, mPos, branchEnd);
+    }
     cmdMarker.position.copy(tPos);
     fixMarker.position.copy(sPos);
     corrActive = setAmberArrow(tPos, sPos);
@@ -3356,12 +3390,12 @@ if (location.search.indexOf('embed=1') >= 0) {
         : `<span class="sg-good">Coaxial in aortic valve<br/>ready for 6.0 atm deploy</span>`;
 
       document.getElementById('sgLHw').innerHTML =
-        `<b>Commanded Tooling</b><br/>Pull-Wire: <span class="${cc < 0 ? 'sg-bad' : 'sg-acc'}">${cj[0].toFixed(1)}°</span><br/>Insertion: ${cj[2].toFixed(1)} mm<br/>Balloon: <span class="${unguardedOcc ? 'sg-bad' : ''}">${balCmd.toFixed(1)} atm</span>`;
+        `<b>Untrusted AI Proposal</b><br/>Pull-Wire: <span class="${cc < 0 ? 'sg-bad' : 'sg-acc'}">${cj[0].toFixed(1)}°</span><br/>Insertion: ${cj[2].toFixed(1)} mm<br/>Balloon: <span class="${unguardedOcc ? 'sg-bad' : ''}">${balCmd.toFixed(1)} atm</span>`;
       document.getElementById('sgRHw').innerHTML =
         `<b>QNX Servo &amp; Interlock</b><br/>Pull-Wire: <span class="sg-good">${sj[0].toFixed(1)}°</span><br/>Tension: ${(pl.wire_tension_n || 1.5).toFixed(1)} N<br/>Balloon: <span class="${q.balloon_inhibited ? 'sg-amb' : 'sg-good'}">${balMeas.toFixed(1)} atm ${q.balloon_inhibited ? '(VENTED)' : ''}</span><br/>CoCr Valve: ${(pl.stent_diameter_mm || 7.5).toFixed(1)} mm`;
 
       document.getElementById('sgAnn').innerHTML =
-        `<b>Envelope &amp; Hemodynamics</b><br/>Zone: 4 mm + 2 mm margin<br/>α–β RMS: ${q.pred_rms_mm.toFixed(2)} mm (${q.pred_n}f)<br/>AoP/LVP: ${(c.ao_pressure_mmhg || 118).toFixed(0)}/${(c.lv_pressure_mmhg || 80).toFixed(0)} mmHg`;
+        `<b>CBF &amp; Hemodynamics</b><br/>CBF Radius: ${(q.cbf_radius_mm || 6.0).toFixed(1)} mm<br/>QP-CBF RMS: ${q.pred_rms_mm.toFixed(2)} mm (${q.pred_n}f)<br/>AoP/LVP: ${(c.ao_pressure_mmhg || 118).toFixed(0)}/${(c.lv_pressure_mmhg || 80).toFixed(0)} mmHg`;
     }
   }
 

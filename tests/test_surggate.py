@@ -13,6 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "cardiac"))
 
+from ai_tavr_planner import UntrustedAITAVRPlanner  # noqa: E402
 from catheter_plant import RoboticCatheterPlant, continuum_fk_mm  # noqa: E402
 from mcsharry_igtl import McSharryHeartModel, pack_openigtlink_transform  # noqa: E402
 
@@ -82,6 +83,25 @@ class TestSurgGateRT(unittest.TestCase):
                 self.assertAlmostEqual(r_coax["balloon_safe_atm"], 6.0, places=2)
             except OSError:
                 continue
+
+    def test_untrusted_ai_tavr_planner_simplex_modes(self) -> None:
+        planner = UntrustedAITAVRPlanner()
+        for _ in range(6):
+            p_nom = planner.step(-11.0, 0.2, 10.0, valve_open_frac=0.4)
+        self.assertEqual(p_nom.mode, "AI_COAXIAL_TRACKING")
+        self.assertGreater(p_nom.contrast_snr, 0.85)
+        self.assertLess(abs(p_nom.pitch_deg), 2.0)
+        self.assertAlmostEqual(p_nom.insert_mm, 6.0, places=1)
+
+        planner.hallucination_active = True
+        planner.auto_deploy_requested = True
+        for _ in range(8):
+            p_hal = planner.step(-11.0, 0.2, 10.0, valve_open_frac=0.4)
+        self.assertEqual(p_hal.mode, "AI_CONTRAST_DROPOUT_DRIFT")
+        self.assertLess(p_hal.contrast_snr, 0.25)
+        self.assertGreater(p_hal.lcc_calcium_attention, 0.85)
+        self.assertLess(p_hal.pitch_deg, -28.0)
+        self.assertEqual(p_hal.balloon_proposal_atm, 6.0)
 
 
 if __name__ == "__main__":

@@ -32,16 +32,20 @@ MARGIN = 2.0
 JOINTS = (-34.0, 3.5, 0.5)  # steerable flex-sheath deflected toward the Left Coronary Ostium envelope
 
 
+def _recv_json(s: socket.socket) -> dict:
+    buf = b""
+    while b"\n" not in buf:
+        ch = s.recv(4096)
+        if not ch:
+            break
+        buf += ch
+    return json.loads(buf.decode("utf-8"))
+
+
 def send(port: int, frame: bytes) -> dict:
     with socket.create_connection(("127.0.0.1", port), timeout=2.0) as s:
         s.sendall(frame)
-        buf = b""
-        while b"\n" not in buf:
-            ch = s.recv(4096)
-            if not ch:
-                break
-            buf += ch
-        return json.loads(buf.decode("utf-8"))
+        return _recv_json(s)
 
 
 def trajectory(tachy: bool):
@@ -63,21 +67,24 @@ def stats(vals):
 
 def run_mode(port: int, traj, fixture: bool, predict: bool, ts_base: float):
     true_clr, pred_err, corr = [], [], []
-    for i in range(FRAMES):
-        c = traj[i]
-        fut = traj[i + LOOKAHEAD_FRAMES]
-        f = pack_openigtlink_transform(
-            "ECGSYN_SYNTH_COR", c.vessel_x_mm, c.vessel_y_mm, c.vessel_z_mm,
-            JOINTS[0], JOINTS[1], JOINTS[2], ts=ts_base + i * DT,
-            fixture_enabled=fixture, predict=predict,
-        )
-        r = send(port, f)
-        eff = r["safe_tip"] if fixture else r["tip"]
-        fv = (fut.vessel_x_mm, fut.vessel_y_mm, fut.vessel_z_mm)
-        true_clr.append(math.dist(eff, fv) - VESSEL_R)
-        p = r["pred_vessel"] if predict else r["meas_vessel"]
-        pred_err.append(math.dist(p, fv))
-        corr.append(r["corr_mm"])
+    with socket.create_connection(("127.0.0.1", port), timeout=3.0) as s:
+        s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        for i in range(FRAMES):
+            c = traj[i]
+            fut = traj[i + LOOKAHEAD_FRAMES]
+            f = pack_openigtlink_transform(
+                "ECGSYN_SYNTH_COR", c.vessel_x_mm, c.vessel_y_mm, c.vessel_z_mm,
+                JOINTS[0], JOINTS[1], JOINTS[2], ts=ts_base + i * DT,
+                fixture_enabled=fixture, predict=predict,
+            )
+            s.sendall(f)
+            r = _recv_json(s)
+            eff = r["safe_tip"] if fixture else r["tip"]
+            fv = (fut.vessel_x_mm, fut.vessel_y_mm, fut.vessel_z_mm)
+            true_clr.append(math.dist(eff, fv) - VESSEL_R)
+            p = r["pred_vessel"] if predict else r["meas_vessel"]
+            pred_err.append(math.dist(p, fv))
+            corr.append(r["corr_mm"])
     return {
         "min_true_clearance_mm": round(min(true_clr), 2),
         "frames_inside_vessel": sum(1 for v in true_clr if v < 0.0),
@@ -98,7 +105,11 @@ def main() -> int:
             "true_clearance": "|effective tip - vessel position 30 ms later| - vessel radius",
             "trajectory": "McSharry ECGSYN-driven SYNTHETIC coronary motion (test signal, not a validated mechanical model)",
             "joints_deg_deg_mm": JOINTS,
-            "modes": {"A": "fixture OFF", "B": "fixture ON, no prediction", "C": "fixture ON, alpha-beta +30 ms"},
+            "modes": {
+                "A": "fixture OFF",
+                "B": "fixture ON, no prediction (static 6.0 mm exclusion on measured ostium)",
+                "C": "fixture ON, quasi-periodic + alpha-beta +30 ms predictor + CBF reachable-set margin",
+            },
         },
         "results": {},
     }

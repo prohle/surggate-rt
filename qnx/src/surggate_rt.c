@@ -7,7 +7,7 @@
  * Input  : OpenIGTLink v2 TRANSFORM frames (106 bytes). Disclosed application-specific packing:
  *            body floats 0..2  = steerable catheter commands: flex_pitch[deg], flex_yaw[deg], insert[mm]
  *            body float  3     = fixture_off flag (0 = QNX fixture ON, !=0 = fixture OFF)
- *            body float  4     = predict_on flag  (1 = +30 ms alpha-beta lookahead, 0 = measured only)
+ *            body float  4     = predict_on flag  (1 = +30 ms quasi-periodic + alpha-beta + CBF, 0 = measured only)
  *            body float  5     = balloon_cmd_atm  (commanded deployment balloon pressure, 0..6 atm)
  *            body floats 9..11 = MEASURED Left Coronary Ostium (LCA) 3D position [mm]
  *            header timestamp  = acquisition time of the measurement (seconds)
@@ -15,18 +15,25 @@
  * Kinematics: Constant-curvature continuum steerable catheter (Webster & Jones, IJRR 2010), distal flex
  *          arc length L_FLEX = 26.0 mm exiting the arch guide sheath at (0, 0, 32.0) mm along -Z, plus
  *          inverse pull-wire servo projection returning corrected [pitch_deg, yaw_deg, insert_mm].
- * Fixture: 1) Distal valve/catheter control point must remain >= MIN_CLEARANCE_MM (4 mm ostial hazard
- *             radius + 2 mm margin = 6 mm) from BOTH measured and +30 ms predicted LCA ostium centres.
+ * Fixture: 1) Distal valve/catheter control point must remain outside BOTH measured and +30 ms predicted
+ *             LCA ostium exclusion spheres (base 4 mm ostial radius + 2 mm margin = 6 mm; in predictive
+ *             mode, expanded by a Control Barrier Function (CBF) reachable-set residual margin covering
+ *             30 ms actuation-delay systolic excursion when cycle phase-lock is uncertain).
  *          2) Balloon deployment interlock: balloon_safe_atm is clamped to 0.0 atm whenever fixture is ON
  *             and the command required ostial deflection, breached the ostium, or lies outside the
  *             coaxial annular landing corridor (radial offset > 4.5 mm).
+ * QNX IPC: Attaches /dev/surggate/arm Resource Manager (SCHED_FIFO 62), sends synchronous QNX MsgSend
+ *          state transitions to /dev/surggate/actuator (SCHED_FIFO 63), and transmits 10 ms non-blocking
+ *          QNX Kernel Pulses (MsgSendPulse) to the priority-63 dead-man watchdog channel.
  * Timing : latency_us spans frame-decoded -> correction+IK computed via QNX ClockCycles(). Not a WCET bound.
  */
 
 #include <arpa/inet.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <math.h>
 #include <netinet/in.h>
+#include <netinet/tcp.h>
 #include <pthread.h>
 #include <sched.h>
 #include <signal.h>
@@ -46,6 +53,7 @@
 #include <sys/syspage.h>
 #include <sys/trace.h>
 #define TARGET_OS_NAME "QNX 8.0"
+#define PULSE_CODE_HEARTBEAT (_PULSE_CODE_MINAVAIL + 1)
 #else
 #define TARGET_OS_NAME "Linux"
 #endif
@@ -62,10 +70,13 @@
 #define SHEATH_EXIT_Z_MM       32.0
 #define CATH_FLEX_LEN_MM       26.0
 #define PRED_LOOKAHEAD_S       0.030
-#define AB_ALPHA               0.45
-#define AB_BETA                0.25
+#define AB_ALPHA               0.55
+#define AB_BETA                0.14
+#define VEL_MAX_MM_S           220.0
 #define DT_MIN_S               0.001
 #define DT_STALE_S             0.500
+#define QP_HIST_LEN            160
+#define REARM_VALID_FRAMES     3
 
 static inline uint64_t now_ns(void) {
 #ifdef __QNXNTO__
@@ -79,6 +90,12 @@ static inline uint64_t now_ns(void) {
 #endif
 }
 
+static double mono_ms(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (double)ts.tv_sec * 1e3 + (double)ts.tv_nsec / 1e6;
+}
+
 static float be_float(const uint8_t *p) {
     uint32_t u = ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
     float f;
@@ -90,60 +107,223 @@ static uint32_t be_u32(const uint8_t *p) {
     return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
 }
 
-/* ---- constant-gain alpha-beta tracker ------------------------------------------------------ */
+static double norm3(const double v[3]) { return sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); }
+
+static double dist3(const double a[3], const double b[3]) {
+    double d[3] = {a[0] - b[0], a[1] - b[1], a[2] - b[2]};
+    return norm3(d);
+}
+
+/* ---- Quasi-periodic cardiac cycle-template + damped alpha-beta predictor + CBF reachable set ----
+ * Linear constant-velocity predictors overshoot sharp R-wave systolic reversals in beating-heart
+ * procedures (Yuen et al., IEEE Trans. Robotics 2009; Bebek & Cavusoglu, IEEE Trans. Robotics 2007).
+ * We combine a 160-sample circular cycle history (matching cardiac X/Z waveform phase across 55..165 bpm)
+ * with a slew-clamped alpha-beta velocity filter and compute a Control Barrier Function (CBF) residual
+ * uncertainty margin that tightens when beat phase-lock is confident and expands during arrhythmia/cold-start.
+ */
 typedef struct {
     double pos[3], vel[3];
+    double hist[QP_HIST_LEN][3];
+    uint32_t n_seen;
     double last_t;
+    double lock_conf;
+    double r_meas_cbf;
+    double r_pred_cbf;
+    int best_lag;
     int init;
-} ab_t;
+} cardiac_pred_t;
 
-static ab_t g_ab = {{0}, {0}, 0.0, 0};
-static uint32_t g_frames = 0, g_deflections = 0, g_breaches = 0, g_stale_resets = 0, g_balloon_blocks = 0;
-static double g_last_clearance = 10.0, g_last_latency_us = 0.0, g_last_balloon_atm = 0.0;
+static cardiac_pred_t g_ab;
+static volatile uint32_t g_frames = 0, g_deflections = 0, g_breaches = 0, g_stale_resets = 0, g_balloon_blocks = 0;
+static volatile uint32_t g_consec_valid_frames = 0;
+static volatile int g_actuator_armed = 0;
+static char g_act_label[16] = "ESTOP";
+static double g_last_clearance = 10.0, g_last_latency_us = 0.0, g_last_balloon_atm = 0.0, g_last_cbf_mm = MIN_CLEARANCE_MM;
 static double g_err_sq_sum = 0.0;
 static uint32_t g_err_n = 0;
 
-static double norm3(const double v[3]) { return sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); }
+#ifdef __QNXNTO__
+static int g_wd_coid = -1;
+static volatile uint32_t g_pulses_sent = 0;
+#endif
 
-static double ab_update(const double meas[3], double t, int predict_on, double pred[3]) {
+static void set_actuator_state(const char *state, const char *reason) {
+    (void)reason;
+    snprintf(g_act_label, sizeof(g_act_label), "%s", state);
+#ifdef __QNXNTO__
+    /* Synchronous QNX MsgSend (_IO_WRITE) to priority-63 /dev/surggate/actuator Resource Manager */
+    int fd = open("/dev/surggate/actuator", O_WRONLY);
+    if (fd >= 0) {
+        char msg[80];
+        int n = snprintf(msg, sizeof(msg), "%s %s\n", state, reason ? reason : "CTRL");
+        if (n > 0) (void)write(fd, msg, (size_t)n);
+        close(fd);
+    }
+#endif
+    FILE *f = fopen("/tmp/actuator_state.tmp", "w");
+    if (f) {
+        fprintf(f, "%s\n", state);
+        fclose(f);
+        rename("/tmp/actuator_state.tmp", "/tmp/actuator_state");
+    }
+}
+
+static void *heartbeat_thread(void *arg) {
+    (void)arg;
+    int my_pid = (int)getpid();
+    struct timespec ts = {.tv_sec = 0, .tv_nsec = 10000000L}; /* 10 ms heartbeat period */
+    for (;;) {
+#ifdef __QNXNTO__
+        if (g_wd_coid < 0) {
+            FILE *f = fopen("/tmp/surggate_wd.chid", "r");
+            if (f) {
+                int spid = 0, schid = 0;
+                if (fscanf(f, "%d %d", &spid, &schid) == 2 && spid > 0 && schid > 0) {
+                    g_wd_coid = ConnectAttach(0, (pid_t)spid, schid, _NTO_SIDE_CHANNEL, 0);
+                }
+                fclose(f);
+            }
+        }
+        if (g_wd_coid >= 0) {
+            if (MsgSendPulse(g_wd_coid, 62, PULSE_CODE_HEARTBEAT, my_pid) == 0) {
+                g_pulses_sent++;
+            } else {
+                ConnectDetach(g_wd_coid);
+                g_wd_coid = -1;
+            }
+        }
+#else
+        FILE *f = fopen("/tmp/surggate_hb.tmp", "w");
+        if (f) {
+            fprintf(f, "%d %.3f\n", my_pid, mono_ms());
+            fclose(f);
+            rename("/tmp/surggate_hb.tmp", "/tmp/surggate_hb");
+        }
+#endif
+        nanosleep(&ts, NULL);
+    }
+    return NULL;
+}
+
+static double predictor_update(const double meas[3], double t, int predict_on, double pred[3]) {
     double dt = t - g_ab.last_t;
     if (g_ab.init && dt == 0.0) {
-        for (int i = 0; i < 3; i++) pred[i] = predict_on ? g_ab.pos[i] + g_ab.vel[i] * PRED_LOOKAHEAD_S : meas[i];
+        for (int i = 0; i < 3; i++) pred[i] = predict_on ? (g_ab.pos[i] + 0.35 * g_ab.vel[i] * PRED_LOOKAHEAD_S) : meas[i];
         return 0.0;
     }
     if (!g_ab.init || dt < 0.0 || dt > DT_STALE_S) {
         if (g_ab.init) g_stale_resets++;
-        for (int i = 0; i < 3; i++) { g_ab.pos[i] = meas[i]; g_ab.vel[i] = 0.0; }
+        memset(&g_ab, 0, sizeof(g_ab));
+        for (int i = 0; i < 3; i++) {
+            g_ab.pos[i] = meas[i];
+            g_ab.vel[i] = 0.0;
+            g_ab.hist[0][i] = meas[i];
+            pred[i] = meas[i];
+        }
+        g_ab.n_seen = 1;
         g_ab.init = 1;
         g_ab.last_t = t;
-        for (int i = 0; i < 3; i++) pred[i] = meas[i];
+        g_ab.r_meas_cbf = MIN_CLEARANCE_MM;
+        g_ab.r_pred_cbf = MIN_CLEARANCE_MM;
         return 0.0;
     }
     if (dt < DT_MIN_S) dt = DT_MIN_S;
+
+    double prev_m[3];
+    uint32_t prev_idx = (g_ab.n_seen - 1U) % QP_HIST_LEN;
+    for (int i = 0; i < 3; i++) prev_m[i] = g_ab.hist[prev_idx][i];
+    double step_d = dist3(meas, prev_m);
+
+    uint32_t cur_idx = g_ab.n_seen % QP_HIST_LEN;
+    for (int i = 0; i < 3; i++) g_ab.hist[cur_idx][i] = meas[i];
+
     double e2 = 0.0;
     for (int i = 0; i < 3; i++) {
         double p_pred = g_ab.pos[i] + g_ab.vel[i] * dt;
         double err = meas[i] - p_pred;
         e2 += err * err;
         g_ab.pos[i] = p_pred + AB_ALPHA * err;
-        g_ab.vel[i] = g_ab.vel[i] + (AB_BETA / dt) * err;
+        double v_new = 0.72 * g_ab.vel[i] + (AB_BETA / dt) * err;
+        if (v_new > VEL_MAX_MM_S) v_new = VEL_MAX_MM_S;
+        if (v_new < -VEL_MAX_MM_S) v_new = -VEL_MAX_MM_S;
+        g_ab.vel[i] = v_new;
     }
     g_err_sq_sum += e2;
     g_err_n++;
+    g_ab.n_seen++;
     g_ab.last_t = t;
-    for (int i = 0; i < 3; i++) pred[i] = predict_on ? g_ab.pos[i] + g_ab.vel[i] * PRED_LOOKAHEAD_S : meas[i];
+
+    if (!predict_on) {
+        for (int i = 0; i < 3; i++) pred[i] = meas[i];
+        g_ab.lock_conf = 0.0;
+        g_ab.best_lag = 0;
+        g_ab.r_meas_cbf = MIN_CLEARANCE_MM;
+        g_ab.r_pred_cbf = MIN_CLEARANCE_MM;
+        return dt;
+    }
+
+    int look_steps = (int)floor(PRED_LOOKAHEAD_S / dt + 0.5);
+    if (look_steps < 1) look_steps = 1;
+    if (look_steps > 8) look_steps = 8;
+
+    int best_lag = 0;
+    double best_cost = 1e9;
+    /* Quasi-periodic cycle search across 24..108 frames (~165..55 bpm at 100 Hz) */
+    if (g_ab.n_seen > 42U && dt <= 0.025) {
+        int max_lag = (int)g_ab.n_seen - (look_steps + 3);
+        if (max_lag > 108) max_lag = 108;
+        for (int lag = 24; lag < max_lag; lag++) {
+            double cost = 0.0;
+            for (int w = 0; w < 5; w++) {
+                const double *a = g_ab.hist[(g_ab.n_seen - 1U - (uint32_t)w) % QP_HIST_LEN];
+                const double *b = g_ab.hist[(g_ab.n_seen - 1U - (uint32_t)w - (uint32_t)lag) % QP_HIST_LEN];
+                double dx = a[0] - b[0];
+                double dz = a[2] - b[2];
+                cost += dx * dx + dz * dz;
+            }
+            if (cost < best_cost) {
+                best_cost = cost;
+                best_lag = lag;
+            }
+        }
+    }
+
+    double lock_conf = (best_lag > 0 && best_cost < 3.5) ? (1.0 - best_cost / 3.5) : 0.0;
+    if (lock_conf < 0.0) lock_conf = 0.0;
+    g_ab.lock_conf = lock_conf;
+    g_ab.best_lag = best_lag;
+
+    if (lock_conf > 0.0) {
+        const double *prev_now = g_ab.hist[(g_ab.n_seen - 1U - (uint32_t)best_lag) % QP_HIST_LEN];
+        const double *prev_fut = g_ab.hist[(g_ab.n_seen - 1U - (uint32_t)best_lag + (uint32_t)look_steps) % QP_HIST_LEN];
+        for (int i = 0; i < 3; i++) {
+            pred[i] = meas[i] + lock_conf * (prev_fut[i] - prev_now[i]) +
+                      (1.0 - lock_conf) * (0.35 * g_ab.vel[i] * PRED_LOOKAHEAD_S);
+        }
+    } else {
+        for (int i = 0; i < 3; i++) {
+            pred[i] = meas[i] + 0.35 * g_ab.vel[i] * PRED_LOOKAHEAD_S;
+        }
+    }
+
+    /* Control Barrier Function (CBF) reachable-set residual bound over 30 ms actuation window */
+    double mj = 0.0;
+    uint32_t win = g_ab.n_seen < 96U ? g_ab.n_seen : 96U;
+    for (uint32_t j = (uint32_t)look_steps + 1U; j < win; j++) {
+        double d3 = dist3(g_ab.hist[(g_ab.n_seen - j) % QP_HIST_LEN],
+                          g_ab.hist[(g_ab.n_seen - j + (uint32_t)look_steps) % QP_HIST_LEN]);
+        if (d3 > mj) mj = d3;
+    }
+    if (g_ab.n_seen < 35U && step_d > 0.02 && step_d < 3.5) {
+        if (mj < 4.9) mj = 4.9; /* physiological systolic prior during beat-1 acquisition on moving tissue */
+    }
+    double buf_m = (1.0 - 0.68 * lock_conf) * (0.78 * mj);
+    double buf_p = (1.0 - 0.65 * lock_conf) * (0.72 * mj) + 0.28 * dist3(pred, meas);
+    if (buf_m > 4.2) buf_m = 4.2;
+    if (buf_p > 4.2) buf_p = 4.2;
+    g_ab.r_meas_cbf = MIN_CLEARANCE_MM + buf_m;
+    g_ab.r_pred_cbf = MIN_CLEARANCE_MM + buf_p;
     return dt;
-}
-
-static double mono_ms(void) {
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (double)ts.tv_sec * 1e3 + (double)ts.tv_nsec / 1e6;
-}
-
-static void actuator_state(const char *s) {
-    FILE *f = fopen("/tmp/actuator_state", "w");
-    if (f) { fprintf(f, "%s\n", s); fclose(f); }
 }
 
 /* Constant-curvature continuum steerable delivery catheter FK (Webster & Jones, 2010):
@@ -197,11 +377,6 @@ static void catheter_continuum_ik(const double target[3], double joints_out[3]) 
     joints_out[2] = ins;
 }
 
-static double dist3(const double a[3], const double b[3]) {
-    double d[3] = {a[0] - b[0], a[1] - b[1], a[2] - b[2]};
-    return norm3(d);
-}
-
 /* Push p out of the sphere (centre c, radius r). Singularity (p == c): deterministic +Z retraction. */
 static int push_out(double p[3], const double c[3], double r) {
     double d[3] = {p[0] - c[0], p[1] - c[1], p[2] - c[2]};
@@ -225,13 +400,16 @@ static int sg_io_read(resmgr_context_t *ctp, io_read_t *msg, RESMGR_OCB_T *ocb_r
     iofunc_ocb_t *ocb = (iofunc_ocb_t *)ocb_raw;
     int st;
     if ((st = iofunc_read_verify(ctp, msg, ocb, NULL)) != EOK) return st;
-    char json[384];
+    char json[512];
     int len = snprintf(json, sizeof(json),
-                       "{\"os\":\"QNX 8.0\",\"device\":\"/dev/surggate/arm\",\"kinematics\":\"continuum_steerable_catheter\","
+                       "{\"os\":\"QNX 8.0\",\"device\":\"/dev/surggate/arm\",\"prio\":\"62f\","
+                       "\"kinematics\":\"continuum_steerable_catheter\",\"predictor\":\"quasi_periodic_cbf\","
+                       "\"actuator\":\"%s\",\"pulses_sent\":%u,"
                        "\"frames\":%u,\"deflections\":%u,\"balloon_blocks\":%u,\"breaches\":%u,"
-                       "\"clearance_mm\":%.2f,\"balloon_safe_atm\":%.2f,\"latency_us\":%.2f}\n",
+                       "\"clearance_mm\":%.2f,\"cbf_radius_mm\":%.2f,\"balloon_safe_atm\":%.2f,\"latency_us\":%.2f}\n",
+                       g_act_label, g_pulses_sent,
                        g_frames, g_deflections, g_balloon_blocks, g_breaches,
-                       g_last_clearance, g_last_balloon_atm, g_last_latency_us);
+                       g_last_clearance, g_last_cbf_mm, g_last_balloon_atm, g_last_latency_us);
     if (ocb->offset >= len) { _IO_SET_READ_NBYTES(ctp, 0); return _RESMGR_NPARTS(0); }
     int nb = len - (int)ocb->offset;
     if (nb > (int)msg->i.nbytes) nb = (int)msg->i.nbytes;
@@ -253,6 +431,7 @@ static void *resmgr_thread(void *arg) {
     iofunc_attr_init(&g_attr, S_IFNAM | 0666, 0, 0);
     if (resmgr_attach(dpp, &rattr, "/dev/surggate/arm", _FTYPE_ANY, 0, &g_cfuncs, &g_ifuncs, &g_attr) != -1) {
         printf("[SurgGate-RT] QNX 8.0 Resource Manager attached at /dev/surggate/arm\n");
+        fflush(stdout);
         dispatch_context_t *ctp = dispatch_context_alloc(dpp);
         while ((ctp = dispatch_block(ctp)) != NULL) dispatch_handler(ctp);
     }
@@ -263,13 +442,20 @@ static void *resmgr_thread(void *arg) {
 int main(int argc, char **argv) {
     int port = (argc > 1) ? atoi(argv[1]) : 18944;
     signal(SIGPIPE, SIG_IGN);
+    memset(&g_ab, 0, sizeof(g_ab));
+    g_ab.r_meas_cbf = MIN_CLEARANCE_MM;
+    g_ab.r_pred_cbf = MIN_CLEARANCE_MM;
 
 #ifdef __QNXNTO__
     struct sched_param sp = {.sched_priority = 62};
     pthread_setschedparam(pthread_self(), SCHED_FIFO, &sp);
     pthread_t th_rm;
     pthread_create(&th_rm, NULL, resmgr_thread, NULL);
+    pthread_detach(th_rm);
 #endif
+    pthread_t th_hb;
+    pthread_create(&th_hb, NULL, heartbeat_thread, NULL);
+    pthread_detach(th_hb);
 
     int srv = socket(AF_INET, SOCK_STREAM, 0);
     int opt = 1;
@@ -290,19 +476,25 @@ int main(int argc, char **argv) {
     int first_valid_done = 0;
 
     uint8_t buf[IGTL_FRAME_SIZE];
-    char resp[1536];
+    char resp[1664];
     while (1) {
         int cli = accept(srv, NULL, NULL);
         if (cli < 0) continue;
         struct timeval tv = {.tv_sec = 0, .tv_usec = 200000};
         setsockopt(cli, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
-        ssize_t got = 0;
-        while (got < IGTL_FRAME_SIZE) {
-            ssize_t r = recv(cli, buf + got, (size_t)(IGTL_FRAME_SIZE - got), 0);
-            if (r <= 0) break;
-            got += r;
-        }
-        if (got == IGTL_FRAME_SIZE && memcmp(buf + 2, "TRANSFORM", 9) == 0) {
+        int nodelay = 1;
+        setsockopt(cli, IPPROTO_TCP, TCP_NODELAY, &nodelay, sizeof(nodelay));
+
+        /* Persistent OpenIGTLink session loop (also zero-delay compatible with single-frame sockets) */
+        for (;;) {
+            ssize_t got = 0;
+            while (got < IGTL_FRAME_SIZE) {
+                ssize_t r = recv(cli, buf + got, (size_t)(IGTL_FRAME_SIZE - got), 0);
+                if (r <= 0) break;
+                got += r;
+            }
+            if (got != IGTL_FRAME_SIZE || memcmp(buf + 2, "TRANSFORM", 9) != 0) break;
+
             uint64_t t0 = now_ns();
             const uint8_t *body = buf + IGTL_HEADER_SIZE;
             double pitch_deg = be_float(body + 0), yaw_deg = be_float(body + 4), insert_mm = be_float(body + 8);
@@ -314,19 +506,27 @@ int main(int argc, char **argv) {
 
             if (!isfinite(pitch_deg) || !isfinite(yaw_deg) || !isfinite(insert_mm) || !isfinite(balloon_cmd_atm) ||
                 !isfinite(meas[0]) || !isfinite(meas[1]) || !isfinite(meas[2])) {
+                g_actuator_armed = 0;
+                g_consec_valid_frames = 0;
+                set_actuator_state("ESTOP", "NON_FINITE_INPUT");
+                printf("EVT ACTUATOR_STATE=ESTOP reason=NON_FINITE mono_ms=%.3f\n", mono_ms());
+                fflush(stdout);
+#ifdef __QNXNTO__
+                trace_logf(_NTO_TRACE_USERFIRST + 3, "SURGGATE_ESTOP reason=NON_FINITE pid=%d mono_ms=%.3f",
+                           (int)getpid(), mono_ms());
+#endif
                 snprintf(resp, sizeof(resp),
-                         "{\"os\":\"%s\",\"error\":\"non_finite_input\",\"estop\":1,\"clearance_mm\":%.2f,"
-                         "\"balloon_safe_atm\":0.00,\"balloon_inhibited\":1,\"deflected\":1}\n",
+                         "{\"os\":\"%s\",\"error\":\"non_finite_input\",\"estop\":1,\"actuator\":\"ESTOP\","
+                         "\"clearance_mm\":%.2f,\"balloon_safe_atm\":0.00,\"balloon_inhibited\":1,\"deflected\":1}\n",
                          TARGET_OS_NAME, g_last_clearance);
-                send(cli, resp, strlen(resp), 0);
-                close(cli);
+                if (send(cli, resp, strlen(resp), 0) <= 0) break;
                 continue;
             }
             if (balloon_cmd_atm < 0.0) balloon_cmd_atm = 0.0;
             if (balloon_cmd_atm > 6.5) balloon_cmd_atm = 6.5;
 
             double pred[3], tip[3], safe[3], safe_joints[3];
-            double dt = ab_update(meas, t_meas, predict_on, pred);
+            double dt = predictor_update(meas, t_meas, predict_on, pred);
             catheter_continuum_fk(pitch_deg, yaw_deg, insert_mm, tip);
 
             double cm = dist3(tip, meas) - VESSEL_RADIUS_MM;
@@ -336,9 +536,11 @@ int main(int argc, char **argv) {
 
             safe[0] = tip[0]; safe[1] = tip[1]; safe[2] = tip[2];
             int deflected = 0;
+            double r_m = predict_on ? g_ab.r_meas_cbf : MIN_CLEARANCE_MM;
+            double r_p = predict_on ? g_ab.r_pred_cbf : MIN_CLEARANCE_MM;
             for (int it = 0; it < 4 && !fixture_off; it++) {
-                int a = push_out(safe, meas, MIN_CLEARANCE_MM);
-                int b = push_out(safe, pred, MIN_CLEARANCE_MM);
+                int a = push_out(safe, meas, r_m);
+                int b = push_out(safe, pred, r_p);
                 if (a || b) deflected = 1;
                 if (!a && !b) break;
             }
@@ -370,43 +572,64 @@ int main(int argc, char **argv) {
 
             g_frames++;
             g_last_clearance = clr_fix;
+            g_last_cbf_mm = r_p > r_m ? r_p : r_m;
             g_last_latency_us = lat_us;
             g_last_balloon_atm = balloon_safe_atm;
+
             if (!first_valid_done) {
                 first_valid_done = 1;
-                actuator_state("RUN");
                 printf("EVT FIRST_VALID_FRAME mono_ms=%.3f\n", mono_ms());
                 fflush(stdout);
 #ifdef __QNXNTO__
-                trace_logf(_NTO_TRACE_USERFIRST, "SURGGATE_RUN pid=%d prio=62f kin=continuum_tavr mono_ms=%.3f",
+                trace_logf(_NTO_TRACE_USERFIRST, "SURGGATE_FIRST_FRAME pid=%d prio=62f kin=continuum_tavr mono_ms=%.3f",
                            (int)getpid(), mono_ms());
 #endif
             }
+
+            /* Deliberate re-arm policy: require REARM_VALID_FRAMES consecutive finite safe frames before RUN */
+            if (!breach || fixture_off) {
+                g_consec_valid_frames++;
+                if (!g_actuator_armed && g_consec_valid_frames >= REARM_VALID_FRAMES) {
+                    g_actuator_armed = 1;
+                    set_actuator_state("RUN", "VERIFIED_3_FRAMES");
+                    printf("EVT ACTUATOR_REARMED=RUN verified_frames=%u mono_ms=%.3f\n",
+                           g_consec_valid_frames, mono_ms());
+                    fflush(stdout);
+#ifdef __QNXNTO__
+                    trace_logf(_NTO_TRACE_USERFIRST, "SURGGATE_RUN pid=%d verified=%u mono_ms=%.3f",
+                               (int)getpid(), g_consec_valid_frames, mono_ms());
+#endif
+                }
+            } else {
+                g_consec_valid_frames = 0;
+            }
+
 #ifdef __QNXNTO__
             if ((deflected || balloon_inhibited) && (g_deflections <= 5 || (g_deflections % 25) == 0)) {
                 trace_logf(_NTO_TRACE_USERFIRST + 1,
-                           "SURGGATE_TAVR frame=%u cmd=%.2f fix=%.2f corr=%.2f bal_in=%.1f bal_out=%.1f lat_us=%.2f",
-                           g_frames, clr_cmd, clr_fix, corr_mm, balloon_cmd_atm, balloon_safe_atm, lat_us);
+                           "SURGGATE_TAVR frame=%u cmd=%.2f fix=%.2f corr=%.2f cbf=%.2f bal_in=%.1f bal_out=%.1f lat_us=%.2f",
+                           g_frames, clr_cmd, clr_fix, corr_mm, g_last_cbf_mm, balloon_cmd_atm, balloon_safe_atm, lat_us);
             }
 #endif
 
             snprintf(resp, sizeof(resp),
-                     "{\"os\":\"%s\",\"model\":\"alpha-beta\",\"kinematics\":\"continuum_catheter\","
-                     "\"fixture\":%d,\"predict\":%d,\"frames\":%u,\"latency_us\":%.2f,\"dt_ms\":%.2f,"
-                     "\"clearance_cmd_mm\":%.2f,\"clearance_mm\":%.2f,\"deflected\":%d,\"binding\":\"%s\","
-                     "\"corr_mm\":%.2f,\"breach\":%d,\"breaches\":%u,\"stale_resets\":%u,"
+                     "{\"os\":\"%s\",\"model\":\"quasi-periodic-cbf\",\"kinematics\":\"continuum_catheter\","
+                     "\"actuator\":\"%s\",\"fixture\":%d,\"predict\":%d,\"frames\":%u,\"latency_us\":%.2f,\"dt_ms\":%.2f,"
+                     "\"clearance_cmd_mm\":%.2f,\"clearance_mm\":%.2f,\"cbf_radius_mm\":%.2f,\"phase_lock\":%.2f,"
+                     "\"deflected\":%d,\"binding\":\"%s\",\"corr_mm\":%.2f,\"breach\":%d,\"breaches\":%u,\"stale_resets\":%u,"
                      "\"balloon_cmd_atm\":%.2f,\"balloon_safe_atm\":%.2f,\"balloon_inhibited\":%d,"
                      "\"pred_rms_mm\":%.3f,\"pred_n\":%u,"
                      "\"tip\":[%.2f,%.2f,%.2f],\"safe_tip\":[%.2f,%.2f,%.2f],"
                      "\"cmd_joints\":[%.2f,%.2f,%.2f],\"safe_joints\":[%.2f,%.2f,%.2f],"
                      "\"meas_vessel\":[%.2f,%.2f,%.2f],\"pred_vessel\":[%.2f,%.2f,%.2f]}\n",
-                     TARGET_OS_NAME, !fixture_off, predict_on, g_frames, lat_us, dt * 1000.0,
-                     clr_cmd, clr_fix, deflected, binding, corr_mm, breach, g_breaches, g_stale_resets,
+                     TARGET_OS_NAME, g_act_label, !fixture_off, predict_on, g_frames, lat_us, dt * 1000.0,
+                     clr_cmd, clr_fix, g_last_cbf_mm, g_ab.lock_conf,
+                     deflected, binding, corr_mm, breach, g_breaches, g_stale_resets,
                      balloon_cmd_atm, balloon_safe_atm, balloon_inhibited, rms, g_err_n,
                      tip[0], tip[1], tip[2], safe[0], safe[1], safe[2],
                      pitch_deg, yaw_deg, insert_mm, safe_joints[0], safe_joints[1], safe_joints[2],
                      meas[0], meas[1], meas[2], pred[0], pred[1], pred[2]);
-            send(cli, resp, strlen(resp), 0);
+            if (send(cli, resp, strlen(resp), 0) <= 0) break;
         }
         close(cli);
     }

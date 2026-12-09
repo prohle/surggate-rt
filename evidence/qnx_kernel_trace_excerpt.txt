@@ -1,7 +1,7 @@
 TRACEPRINTER version 1.02
 TRACEPARSER LIBRARY version 1.02
  -- HEADER FILE INFORMATION -- 
-            TRACE_DATE:: Wed Dec  9 19:16:11 2026
+            TRACE_DATE:: Wed Dec  9 21:40:39 2026
        TRACE_VER_MAJOR:: 2
        TRACE_VER_MINOR:: 01
    TRACE_LITTLE_ENDIAN:: TRUE
@@ -17,102 +17,132 @@ TRACEPARSER LIBRARY version 1.02
   TRACE_KERNEL_VERSION:: 2.8.0
      TRACE_SYSPAGE_LEN:: 2384
        TRACE_FILE_NAME:: /tmp/surggate.kev
-TRACE_TRACELOGGER_ARGS:: /system/bin/tracelogger -s 4 -f /tmp/surggate.kev
+TRACE_TRACELOGGER_ARGS:: /system/bin/tracelogger -s 5 -f /tmp/surggate.kev
  -- KERNEL EVENTS -- 
-t:0x1230a0293395 CPU:01 CONTROL         :TIME               msb:0x00001230 lsb(offset):0xa0293395
-t:0x1230a0293395 CPU:01 CONTROL         :BUFFER             sequence = 1, num_events = 1011
+t:0x2974c71ac2ef CPU:00 CONTROL         :TIME               msb:0x00002974 lsb(offset):0xc71ac2ef
+t:0x2974c71ac2ef CPU:00 CONTROL         :BUFFER             sequence = 1, num_events = 1011
 
-t:0x1230a0293395 CPU:01 THREAD          :THRUNNING          pid:2289684 tid:1 
-t:0x1230a02b0d35 CPU:00 CONTROL         :TIME               msb:0x00001230 lsb(offset):0xa02b0d35
-t:0x1230a02b0d35 CPU:00 CONTROL         :BUFFER             sequence = 1, num_events = 1009
+t:0x2974c71ac2ef CPU:00 THREAD          :THRUNNING          pid:1 tid:3 
+t:0x2974c71f3ed1 CPU:01 CONTROL         :TIME               msb:0x00002974 lsb(offset):0xc71f3ed1
+t:0x2974c71f3ed1 CPU:01 CONTROL         :BUFFER             sequence = 1, num_events = 1011
 
-t:0x1230a02b0d35 CPU:00 THREAD          :THRUNNING          pid:1 tid:3 
-t:0x1230a02ca777 CPU:00 THREAD          :THINTR             pid:1 tid:3 
-t:0x1230a02ccbb9 CPU:00 THREAD          :THRUNNING          pid:1 tid:1 
-t:0x1230a02dfb4f CPU:01 PROCESS         :PROCCREATE_NAME   
-                      ppid:0
-                       pid:1
-                      name:/proc/boot/procnto-smp-instr
-t:0x1230a02e82c1 CPU:01 THREAD          :THCREATE           pid:1 tid:1
+t:0x2974c71f3ed1 CPU:01 THREAD          :THRUNNING          pid:4218900 tid:1 
+t:0x2974c7394faf CPU:00 THREAD          :THINTR             pid:1 tid:3 
+t:0x2974c739a8df CPU:00 THREAD          :THRUNNING          pid:1 tid:1 
+t:0x2974c745b791 CPU:01 INTERRUPT       :INT_DELIVER       intr_id:0x80010000(2147549184)
+t:0x2974c76fec73 CPU:00 INTERRUPT       :INT_DELIVER       intr_id:0x80010000(2147549184)
+t:0x2974c778fb7e CPU:01 THREAD          :THREADY            pid:1 tid:6 
+t:0x2974c7903db3 CPU:00 THREAD          :THREADY            pid:1 tid:5 
+t:0x2974c79c6cab CPU:00 THREAD          :THREADY            pid:1 tid:1 
 
---- FILTERED SURGGATE & PATH-MANAGER KERNEL EVENTS ---
+--- FILTERED SURGGATE USREVENT, PULSE & RESOURCE-MANAGER KERNEL EVENTS ---
      TRACE_SYSPAGE_LEN:: 2384
        TRACE_FILE_NAME:: /tmp/surggate.kev
-TRACE_TRACELOGGER_ARGS:: /system/bin/tracelogger -s 4 -f /tmp/surggate.kev
+TRACE_TRACELOGGER_ARGS:: /system/bin/tracelogger -s 5 -f /tmp/surggate.kev
  -- KERNEL EVENTS -- 
 --
-                       pid:2191376
+                       pid:4202512
                       name:tmp/surggate_supervisor
-t:0x1230a0642b1b CPU:01 THREAD          :THCREATE           pid:2191376 tid:1
+t:0x2974c8e8dfff CPU:00 THREAD          :THCREATE           pid:4202512 tid:1
 --
-                       pid:2195475
+                       pid:4210707
                       name:tmp/surggate_rt
-t:0x1230a066a667 CPU:01 THREAD          :THCREATE           pid:2195475 tid:1
+t:0x2974c8eae1ef CPU:00 THREAD          :THCREATE           pid:4210707 tid:1
 --
-                     owner:851983
-t:0x1231caa7e325 CPU:01 USREVENT        :EVENT:2            STR:"EVT FAULT_INJECT sig=9 mono_ms=6776463.674", d0:0x20545645 d1:0x4c554146 d2:0x4e495f54 d3:0x5443454a d4:0x67697320 d5:0x6d20393d d6:0x5f6f6e6f d7:0x363d736d d8:0x34363737 d9:0x362e3336 d10:0x00003437 d11:0x00000000
-t:0x1231caa7ef13 CPU:00 KER_EXIT        :SYNC_RWLOCK/77     ret_val:0 empty:0x00000000
+t:0x2975283710e5 CPU:00 THREAD          :THRUNNING          pid:49157 tid:1 
+t:0x297528371862 CPU:01 USREVENT        :EVENT:2            STR:"EVT FAULT_INJECT=SIGKILL sig=9 mono_ms=15443140.722", d0:0x20545645 d1:0x4c554146 d2:0x4e495f54 d3:0x5443454a d4:0x4749533d d5:0x4c4c494b d6:0x67697320 d7:0x6d20393d d8:0x5f6f6e6f d9:0x313d736d d10:0x33343435 d11:0x2e303431 d12:0x00323237 d13:0x00000000
+t:0x29752837a337 CPU:00 COMM            :REC_PULSE          scoid:0x00010001 pid:49157
 --
-t:0x1231cc0dbce9 CPU:00 KER_CALL        :INTERRUPT_UNMASK/60 intr:4 id:1
-t:0x1231cc0dc38b CPU:01 USREVENT        :EVENT:2            STR:"EVT EXIT_DETECTED sig=9 mono_ms=6776469.681", d0:0x20545645 d1:0x54495845 d2:0x5445445f d3:0x45544345 d4:0x69732044 d5:0x20393d67 d6:0x6f6e6f6d d7:0x3d736d5f d8:0x36373736 d9:0x2e393634 d10:0x00313836 d11:0x00000000
-t:0x1231cc0e221d CPU:00 KER_EXIT        :INTERRUPT_UNMASK/60 mask_level:0x00000000 empty:0x00000000
+                   rmsg[0]:"" (0x00000000 0x00000000 0x00000000)
+t:0x29752a89a559 CPU:01 USREVENT        :EVENT:2            STR:"EVT EXIT_DETECTED sig=9 mono_ms=15443150.719", d0:0x20545645 d1:0x54495845 d2:0x5445445f d3:0x45544345 d4:0x69732044 d5:0x20393d67 d6:0x6f6e6f6d d7:0x3d736d5f d8:0x34343531 d9:0x30353133 d10:0x3931372e d11:0x00000000
+t:0x29752a8e3793 CPU:00 KER_CALL        :CONNECT_DETACH/40  coid:0x00010009 empty:0x00000000
 --
-t:0x1231cc5b7c2a CPU:01 KER_EXIT        :MSG_REPLYV/15      ret_val:0 empty:0x00000000
-t:0x1231cc5b8a9b CPU:00 USREVENT        :EVENT:2            STR:"EVT ACTUATOR_STATE=ESTOP mono_ms=6776473.617", d0:0x20545645 d1:0x55544341 d2:0x524f5441 d3:0x4154535f d4:0x453d4554 d5:0x504f5453 d6:0x6e6f6d20 d7:0x736d5f6f d8:0x3737363d d9:0x33373436 d10:0x3731362e d11:0x00000000
-t:0x1231cc5bdf6e CPU:01 KER_CALL        :MSG_RECEIVEV/14   
+t:0x29752a9ee515 CPU:00 THREAD          :THRUNNING          pid:49157 tid:2 
+t:0x29752a9eff0b CPU:01 USREVENT        :EVENT:2            STR:"EVT ACTUATOR_STATE=ESTOP reason=EXIT mono_ms=15443155.572", d0:0x20545645 d1:0x55544341 d2:0x524f5441 d3:0x4154535f d4:0x453d4554 d5:0x504f5453 d6:0x61657220 d7:0x3d6e6f73 d8:0x54495845 d9:0x6e6f6d20 d10:0x736d5f6f d11:0x3435313d d12:0x35313334 d13:0x37352e35 d14:0x00000032 d15:0x00000000
+t:0x29752a9f03a9 CPU:00 COMM            :SND_PULSE_EXE      scoid:0x00010001 pid:49157
 --
-t:0x1231d59735ff CPU:00 THREAD          :THREADY            pid:49157 tid:1 
-t:0x1231d5974327 CPU:01 USREVENT        :EVENT:2            STR:"EVT RESPAWN n=1 mono_ms=6776527.087", d0:0x20545645 d1:0x50534552 d2:0x204e5741 d3:0x20313d6e d4:0x6f6e6f6d d5:0x3d736d5f d6:0x36373736 d7:0x2e373235 d8:0x00373830 d9:0x00000000
-t:0x1231d5978a2b CPU:00 THREAD          :THRUNNING          pid:49157 tid:2 
---
-                       pid:2297875
-                      name:tmp/surggate_supervisor
-t:0x1231d6b11799 CPU:01 KER_CALL        :SIGNAL_PROCMASK/30 pid:2297875 tid:1
---
-t:0x1231d71a49d5 CPU:00 KER_CALL        :MSG_SEND_PULSE/20  coid:0x40000001 code:0x00000000
-t:0x1231d71a7e4d CPU:01 USREVENT        :EVENT:2            STR:"EVT SPAWNED pid=2297875 mono_ms=6776536.066", d0:0x20545645 d1:0x57415053 d2:0x2044454e d3:0x3d646970 d4:0x37393232 d5:0x20353738 d6:0x6f6e6f6d d7:0x3d736d5f d8:0x36373736 d9:0x2e363335 d10:0x00363630 d11:0x00000000
-t:0x1231d71ae30b CPU:00 COMM            :SND_PULSE          scoid:0x00010001 pid:49157
+                   rmsg[0]:"" (0x00000000 0x00000000 0x00000000)
+t:0x297533c0a2f2 CPU:01 USREVENT        :EVENT:2            STR:"EVT RESPAWN n=2 mono_ms=15443207.528", d0:0x20545645 d1:0x50534552 d2:0x204e5741 d3:0x20323d6e d4:0x6f6e6f6d d5:0x3d736d5f d6:0x34343531 d7:0x37303233 d8:0x3832352e d9:0x00000000
+t:0x297533c13b9a CPU:01 KER_CALL        :MSG_SENDVNC/12     coid:0x40000000 msg[0]:"" (0x00020100)
 --
                        tid:1
                       path:/tmp/surggate_rt
-t:0x1231d76557a7 CPU:00 KER_CALL        :MSG_REPLYV/15      rcvid:0x00000014 status:0x800b0000
+t:0x29753563eafc CPU:01 THREAD          :THRECEIVE          pid:163853 tid:41 
 --
                        tid:1
                       path:/data/var/tmp/surggate_rt
-t:0x1231d76e10a2 CPU:01 THREAD          :THREADY            pid:1 tid:2 
+t:0x2975356b6efd CPU:00 KER_CALL        :MSG_REPLYV/15      rcvid:0x00000010 status:0x800b0000
 --
-                       len:12944
+                       len:17284
                       name:/data/var/tmp/surggate_rt
-t:0x1231d7ffa2d9 CPU:01 KER_CALL        :MSG_REPLYV/15      rcvid:0x00000014 status:0x00000000
+t:0x2975361c3063 CPU:01 THREAD          :THREADY            pid:4202512 tid:3 
 --
-                       len:960
+                       len:1088
                       name:/data/var/tmp/surggate_rt
-t:0x1231d81a45db CPU:00 KER_CALL        :MSG_REPLYV/15      rcvid:0x00000014 status:0x00000000
+t:0x297536315812 CPU:00 KER_CALL        :MSG_REPLYV/15      rcvid:0x00000010 status:0x00000000
 --
-                       pid:2297875
+                       pid:4227091
                       name:tmp/surggate_rt
-t:0x1231d913291d CPU:00 CONTROL         :BUFFER_END         cookie1 = e6e6e6e6, cookie2 = e6e6e6e6
+t:0x297536d3bdf3 CPU:01 KER_CALL        :SIGNAL_PROCMASK/30 pid:4227091 tid:1
+--
+                   rmsg[0]:"" (0x00000000 0x00000000 0x00000000)
+t:0x297537373c73 CPU:00 USREVENT        :EVENT:2            STR:"EVT SPAWNED pid=4227091 via=posix_spawn mono_ms=15443227.057", d0:0x20545645 d1:0x57415053 d2:0x2044454e d3:0x3d646970 d4:0x37323234 d5:0x20313930 d6:0x3d616976 d7:0x69736f70 d8:0x70735f78 d9:0x206e7761 d10:0x6f6e6f6d d11:0x3d736d5f d12:0x34343531 d13:0x37323233 d14:0x3735302e d15:0x00000000
+t:0x2975373885f7 CPU:00 KER_CALL        :MSG_SENDV/11       coid:0x40000000 msg[0]:"" (0x00010011)
+--
+                       tid:3
+                      path:/tmp/surggate_wd.chid
+t:0x29753c111983 CPU:01 KER_CALL        :MSG_REPLYV/15      rcvid:0x00020010 status:0x800b0000
+--
+                       tid:3
+                      path:/data/var/tmp/surggate_wd.chid
+t:0x29753c59eb7f CPU:01 KER_CALL        :MSG_REPLYV/15      rcvid:0x00020010 status:0x800b0000
 --
                        tid:2
                       path:/dev/surggate/arm
-t:0x1231ddf3e82f CPU:00 KER_CALL        :MSG_REPLYV/15      rcvid:0x00010014 status:0x800b0000
+t:0x29753c7c1cb5 CPU:01 KER_CALL        :SYNC_CREATE/78    
 --
-t:0x1231ec1cbfe0 CPU:01 KER_EXIT        :MSG_REPLYV/15      ret_val:0 empty:0x00000000
-t:0x1231ec1ccf60 CPU:00 USREVENT        :EVENT:0           , d0:0x47525553 d1:0x45544147 d2:0x4e55525f d3:0x64697020 d4:0x3932323d d5:0x35373837 d6:0x69727020 d7:0x32363d6f d8:0x696b2066 d9:0x6f633d6e d10:0x6e69746e d11:0x5f6d7575 d12:0x72766174 d13:0x6e6f6d20 d14:0x736d5f6f d15:0x3737363d d16:0x35353636 d17:0x3735332e
-t:0x1231ec1cd0b8 CPU:01 KER_CALL        :MSG_RECEIVEV/14   
+t:0x297541a2bc20 CPU:00 KER_EXIT        :MSG_RECEIVEV/14    rcvid:0x00040001 rmsg[0]:"" (0x00000101)
+t:0x297541a2f217 CPU:01 USREVENT        :EVENT:0            STR:"SURGGATE_FIRST_FRAME pid=4227091 prio=62f kin=continuum_tavr mono_ms=15443286.477", d0:0x47525553 d1:0x45544147 d2:0x5249465f d3:0x465f5453 d4:0x454d4152 d5:0x64697020 d6:0x3232343d d7:0x31393037 d8:0x69727020 d9:0x32363d6f d10:0x696b2066 d11:0x6f633d6e d12:0x6e69746e d13:0x5f6d7575 d14:0x72766174 d15:0x6e6f6d20 d16:0x736d5f6f d17:0x3435313d d18:0x38323334 d19:0x37342e36 d20:0x00000037 d21:0x00000000
+t:0x297541a3041c CPU:00 KER_CALL        :MSG_REPLYV/15      rcvid:0x00040001 status:0x00000001
 --
-t:0x1231ec43bcfe CPU:00 COMM            :SND_MESSAGE        rcvid:0x00020001 pid:143370
-t:0x1231ec43c7f2 CPU:01 USREVENT        :EVENT:1            STR:"SURGGATE_TAVR frame=1 cmd=1.40 fix=2.00 corr=0.60 bal_in=6.0 bal_out=0.0 lat_us=1273.02", d0:0x47525553 d1:0x45544147 d2:0x5641545f d3:0x72662052 d4:0x3d656d61 d5:0x6d632031 d6:0x2e313d64 d7:0x66203034 d8:0x323d7869 d9:0x2030302e d10:0x72726f63 d11:0x362e303d d12:0x61622030 d13:0x6e695f6c d14:0x302e363d d15:0x6c616220 d16:0x74756f5f d17:0x302e303d d18:0x74616c20 d19:0x3d73755f d20:0x33373231 d21:0x0032302e
-t:0x1231ec43e43a CPU:00 THREAD          :THREPLY            pid:2191376 tid:3 
+                       tid:1
+                      path:/dev/surggate/actuator
+t:0x297547738de1 CPU:00 KER_CALL        :MSG_REPLYV/15      rcvid:0x00000010 status:0x800b0000
 --
-t:0x1231fab989c7 CPU:01 KER_EXIT        :SYNC_RWLOCK/77     ret_val:0 empty:0x00000000
-t:0x1231fabcbb6b CPU:00 USREVENT        :EVENT:1            STR:"SURGGATE_TAVR frame=3 cmd=1.27 fix=2.00 corr=0.73 bal_in=6.0 bal_out=0.0 lat_us=319.42", d0:0x47525553 d1:0x45544147 d2:0x5641545f d3:0x72662052 d4:0x3d656d61 d5:0x6d632033 d6:0x2e313d64 d7:0x66203732 d8:0x323d7869 d9:0x2030302e d10:0x72726f63 d11:0x372e303d d12:0x61622033 d13:0x6e695f6c d14:0x302e363d d15:0x6c616220 d16:0x74756f5f d17:0x302e303d d18:0x74616c20 d19:0x3d73755f d20:0x2e393133 d21:0x00003234
-t:0x1231fac015a3 CPU:01 KER_CALL        :SYNC_RWLOCK/77    
+                   rmsg[0]:"" (0x00000000 0x00000000 0x00000000)
+t:0x2975493824f7 CPU:00 USREVENT        :EVENT:0           , d0:0x47525553 d1:0x45544147 d2:0x4e55525f d3:0x64697020 d4:0x3232343d d5:0x31393037 d6:0x72657620 d7:0x65696669 d8:0x20333d64 d9:0x6f6e6f6d d10:0x3d736d5f d11:0x34343531 d12:0x39323333 d13:0x3033382e
+t:0x29754945abb5 CPU:00 KER_CALL        :MSG_SENDV/11       coid:0x00000004 msg[0]:"" (0x00180102)
 --
-t:0x123208ee2f01 CPU:01 THREAD          :THRUNNING          pid:1 tid:2 
-t:0x123208f9a78f CPU:00 USREVENT        :EVENT:1            STR:"SURGGATE_TAVR frame=5 cmd=0.99 fix=2.00 corr=1.01 bal_in=6.0 bal_out=0.0 lat_us=38.47", d0:0x47525553 d1:0x45544147 d2:0x5641545f d3:0x72662052 d4:0x3d656d61 d5:0x6d632035 d6:0x2e303d64 d7:0x66203939 d8:0x323d7869 d9:0x2030302e d10:0x72726f63 d11:0x302e313d d12:0x61622031 d13:0x6e695f6c d14:0x302e363d d15:0x6c616220 d16:0x74756f5f d17:0x302e303d d18:0x74616c20 d19:0x3d73755f d20:0x342e3833 d21:0x00000037
-t:0x1232090c6101 CPU:00 KER_CALL        :MSG_SENDV/11       coid:0x00000005 msg[0]:"" (0x00180102)
+t:0x29765df0caaf CPU:00 THREAD          :THREADY            pid:163853 tid:41 
+t:0x29765df10dba CPU:01 USREVENT        :EVENT:2            STR:"EVT FAULT_INJECT=SIGSTOP sig=19 mono_ms=15444902.674", d0:0x20545645 d1:0x4c554146 d2:0x4e495f54 d3:0x5443454a d4:0x4749533d d5:0x504f5453 d6:0x67697320 d7:0x2039313d d8:0x6f6e6f6d d9:0x3d736d5f d10:0x34343531 d11:0x32303934 d12:0x3437362e d13:0x00000000
+t:0x29765df14285 CPU:00 THREAD          :THREPLY            pid:4227091 tid:1 
 --
-t:0x123216a10414 CPU:00 THREAD          :THRUNNING          pid:1 tid:1 
-t:0x123216a935fd CPU:01 USREVENT        :EVENT:1            STR:"SURGGATE_TAVR frame=7 cmd=0.53 fix=2.00 corr=1.47 bal_in=6.0 bal_out=0.0 lat_us=40.61", d0:0x47525553 d1:0x45544147 d2:0x5641545f d3:0x72662052 d4:0x3d656d61 d5:0x6d632037 d6:0x2e303d64 d7:0x66203335 d8:0x323d7869 d9:0x2030302e d10:0x72726f63 d11:0x342e313d d12:0x61622037 d13:0x6e695f6c d14:0x302e363d d15:0x6c616220 d16:0x74756f5f d17:0x302e303d d18:0x74616c20 d19:0x3d73755f d20:0x362e3034 d21:0x00000031
-t:0x123216c0c977 CPU:01 KER_CALL        :MSG_SENDV/11       coid:0x00000005 msg[0]:"" (0x00180102)
+t:0x297661de9e0e CPU:01 KER_EXIT        :MSG_RECEIVEV/14    rcvid:0x00000000 rmsg[0]:"" (0x00000000)
+t:0x297661e1a5c1 CPU:00 USREVENT        :EVENT:3            STR:"SURGGATE_WD_TRIP pid=4227091 gap_ms=30.01 trips=2 mono_ms=15444922.376", d0:0x47525553 d1:0x45544147 d2:0x5f44575f d3:0x50495254 d4:0x64697020 d5:0x3232343d d6:0x31393037 d7:0x70616720 d8:0x3d736d5f d9:0x302e3033 d10:0x72742031 d11:0x3d737069 d12:0x6f6d2032 d13:0x6d5f6f6e d14:0x35313d73 d15:0x39343434 d16:0x332e3232 d17:0x00003637
+t:0x297661e3c751 CPU:00 KER_CALL        :MSG_SENDV/11       coid:0x00000001 msg[0]:"" (0x00000102)
+--
+                   rmsg[0]:"" (0x00000000 0x00000000 0x00000000)
+t:0x297661eec5a5 CPU:00 USREVENT        :EVENT:2            STR:"EVT WATCHDOG_TIMEOUT gap_ms=30.009 pulses=38210 mono_ms=15444922.376", d0:0x20545645 d1:0x43544157 d2:0x474f4448 d3:0x4d49545f d4:0x54554f45 d5:0x70616720 d6:0x3d736d5f d7:0x302e3033 d8:0x70203930 d9:0x65736c75 d10:0x38333d73 d11:0x20303132 d12:0x6f6e6f6d d13:0x3d736d5f d14:0x34343531 d15:0x32323934 d16:0x3637332e d17:0x00000000
+t:0x297661f068f1 CPU:01 KER_CALL        :MSG_SEND_PULSE/20  coid:0x40000001 code:0x00000000
+--
+                   rmsg[0]:"" (0x00000000 0x00000000 0x00000000)
+t:0x297661f996d5 CPU:01 USREVENT        :EVENT:2            STR:"EVT ACTUATOR_STATE=ESTOP reason=WATCHDOG mono_ms=15444925.298", d0:0x20545645 d1:0x55544341 d2:0x524f5441 d3:0x4154535f d4:0x453d4554 d5:0x504f5453 d6:0x61657220 d7:0x3d6e6f73 d8:0x43544157 d9:0x474f4448 d10:0x6e6f6d20 d11:0x736d5f6f d12:0x3435313d d13:0x32393434 d14:0x39322e35 d15:0x00000038
+t:0x297661f9e291 CPU:01 KER_CALL        :SIGNAL_KILL/26     pid:4227091 signo:9
+--
+                   rmsg[0]:"" (0x00000000 0x00000000 0x00000000)
+t:0x297662bdd453 CPU:00 USREVENT        :EVENT:2            STR:"EVT EXIT_DETECTED sig=9 mono_ms=15444929.877", d0:0x20545645 d1:0x54495845 d2:0x5445445f d3:0x45544345 d4:0x69732044 d5:0x20393d67 d6:0x6f6e6f6d d7:0x3d736d5f d8:0x34343531 d9:0x39323934 d10:0x3737382e d11:0x00000000
+t:0x297662be4b7f CPU:00 KER_CALL        :TIMER_TIMEOUT/75   timeout_flags:0x00001000 ntime(sec):0
+--
+t:0x29766bd4d00d CPU:00 THREAD          :THRUNNING          pid:49157 tid:1 
+t:0x29766bd51ffb CPU:01 USREVENT        :EVENT:2            STR:"EVT RESPAWN n=3 mono_ms=15444981.482", d0:0x20545645 d1:0x50534552 d2:0x204e5741 d3:0x20333d6e d4:0x6f6e6f6d d5:0x3d736d5f d6:0x34343531 d7:0x31383934 d8:0x3238342e d9:0x00000000
+t:0x29766bd59f1b CPU:00 INTERRUPT       :INT_DELIVER       intr_id:0x4(4)
+--
+                       tid:1
+                      path:/tmp/surggate_rt
+t:0x29766c58632d CPU:00 KER_CALL        :MSG_REPLYV/15      rcvid:0x00000010 status:0x800b0000
+--
+                       tid:1
+                      path:/data/var/tmp/surggate_rt
+t:0x29766c6539a9 CPU:00 THREAD          :THREADY            pid:163853 tid:15 
+--
+                       len:17284

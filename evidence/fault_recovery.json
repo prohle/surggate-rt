@@ -1,45 +1,173 @@
 {
-  "clock": "QNX CLOCK_MONOTONIC (supervisor and controller on the same guest)",
+  "clock": "QNX CLOCK_MONOTONIC (priority-63 supervisor + priority-62 controller on same QNX 8.0 guest)",
+  "ipc": "QNX /dev/surggate/actuator Resource Manager (SCHED_FIFO 63) + 10 ms MsgSendPulse / 30 ms SIGEV_PULSE dead-man watchdog + posix_spawn",
+  "rearm_policy": "Actuator remains clamped in ESTOP after restart until 3 consecutive finite safe frames are verified",
   "timeline_ms_from_fault_injection": [
     {
-      "event": "FAULT_INJECT",
+      "event": "FAULT_INJECT=SIGKILL",
       "t_ms": 0.0
     },
     {
       "event": "EXIT_DETECTED",
-      "t_ms": 3.637
+      "t_ms": 9.997
     },
     {
       "event": "ACTUATOR_STATE=ESTOP",
-      "t_ms": 5.421
+      "t_ms": 14.85
     },
     {
       "event": "RESPAWN",
-      "t_ms": 56.429
+      "t_ms": 66.806
     },
     {
       "event": "SPAWNED",
-      "t_ms": 58.113
+      "t_ms": 86.335
     },
     {
       "event": "CONTROLLER_START",
-      "t_ms": 87.482
+      "t_ms": 124.134
     },
     {
       "event": "FIRST_VALID_FRAME",
-      "t_ms": 99.126
+      "t_ms": 145.123
+    },
+    {
+      "event": "ACTUATOR_REARMED=RUN",
+      "t_ms": 187.626
     }
   ],
   "client_view": {
-    "first_failed_request_host_ms": 1341.44,
-    "first_ok_request_after_host_ms": 1423.38,
-    "client_observed_outage_ms": 81.9,
+    "first_failed_request_host_ms": 330.41,
+    "first_ok_request_after_host_ms": 456.34,
+    "first_run_rearmed_host_ms": 496.99,
+    "client_observed_outage_ms": 125.9,
     "controller_frame_counter_after_restart": 1,
-    "failed_requests": 6
+    "failed_requests": 8
+  },
+  "sigkill_crash": {
+    "mode": "KILL",
+    "supervisor_fault_summary_ms": {
+      "mode": "SIGKILL",
+      "detect_ms": 9.997,
+      "estop_ms": 14.851,
+      "respawn_ms": 66.806,
+      "ready_ms": 124.134,
+      "first_valid_ms": 145.123,
+      "rearm_run_ms": 187.626,
+      "recovery_ms": 145.123
+    },
+    "hb_pulses": 38147,
+    "watchdog_trips": 1,
+    "actuator_after_recovery": "RUN",
+    "timeline_ms_from_fault_injection": [
+      {
+        "event": "FAULT_INJECT=SIGKILL",
+        "t_ms": 0.0
+      },
+      {
+        "event": "EXIT_DETECTED",
+        "t_ms": 9.997
+      },
+      {
+        "event": "ACTUATOR_STATE=ESTOP",
+        "t_ms": 14.85
+      },
+      {
+        "event": "RESPAWN",
+        "t_ms": 66.806
+      },
+      {
+        "event": "SPAWNED",
+        "t_ms": 86.335
+      },
+      {
+        "event": "CONTROLLER_START",
+        "t_ms": 124.134
+      },
+      {
+        "event": "FIRST_VALID_FRAME",
+        "t_ms": 145.123
+      },
+      {
+        "event": "ACTUATOR_REARMED=RUN",
+        "t_ms": 187.626
+      }
+    ],
+    "client_view": {
+      "first_failed_request_host_ms": 330.41,
+      "first_ok_request_after_host_ms": 456.34,
+      "first_run_rearmed_host_ms": 496.99,
+      "client_observed_outage_ms": 125.9,
+      "controller_frame_counter_after_restart": 1,
+      "failed_requests": 8
+    }
+  },
+  "sigstop_freeze_watchdog": {
+    "mode": "FREEZE",
+    "supervisor_fault_summary_ms": {
+      "mode": "SIGSTOP",
+      "detect_ms": 19.702,
+      "estop_ms": 22.625,
+      "respawn_ms": 78.809,
+      "ready_ms": 120.38,
+      "first_valid_ms": 138.381,
+      "rearm_run_ms": 185.406,
+      "recovery_ms": 138.381
+    },
+    "hb_pulses": 38294,
+    "watchdog_trips": 2,
+    "actuator_after_recovery": "RUN",
+    "timeline_ms_from_fault_injection": [
+      {
+        "event": "FAULT_INJECT=SIGSTOP",
+        "t_ms": 0.0
+      },
+      {
+        "event": "WATCHDOG_TIMEOUT",
+        "t_ms": 19.702
+      },
+      {
+        "event": "ACTUATOR_STATE=ESTOP",
+        "t_ms": 22.624
+      },
+      {
+        "event": "EXIT_DETECTED",
+        "t_ms": 27.203
+      },
+      {
+        "event": "RESPAWN",
+        "t_ms": 78.808
+      },
+      {
+        "event": "SPAWNED",
+        "t_ms": 85.847
+      },
+      {
+        "event": "CONTROLLER_START",
+        "t_ms": 120.38
+      },
+      {
+        "event": "FIRST_VALID_FRAME",
+        "t_ms": 138.381
+      },
+      {
+        "event": "ACTUATOR_REARMED=RUN",
+        "t_ms": 185.406
+      }
+    ],
+    "client_view": {
+      "first_failed_request_host_ms": 342.34,
+      "first_ok_request_after_host_ms": 476.58,
+      "first_run_rearmed_host_ms": 514.71,
+      "client_observed_outage_ms": 134.2,
+      "controller_frame_counter_after_restart": 1,
+      "failed_requests": 5
+    }
   },
   "notes": [
-    "Actuator is a SIMULATED state file (/tmp/actuator_state), not a hardware relay.",
+    "Actuator is a native QNX Resource Manager (/dev/surggate/actuator) mirrored to /tmp/actuator_state (SIMULATED hardware boundary, not a physical safety relay).",
+    "On SIGSTOP freeze, POSIX waitpid() never wakes; only the priority-63 QNX kernel-pulse dead-man timer detects missed 10 ms heartbeats at ~30 ms, clamps ESTOP, kills the hung process, and respawns via posix_spawn().",
     "The 50 ms respawn delay is a deliberate settle time in the supervisor.",
-    "Runs in QEMU; timings are emulated-guest observations, not hardware figures."
+    "Runs in QEMU; timings are emulated-guest observations, not physical hardware WCET bounds."
   ]
 }

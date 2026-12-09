@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SurgGate-RT — QNX 8.0 Steerable Transcatheter Heart-Valve Gate</title>
+  <title>SurgGate-RT — QNX 8.0 Simplex Gate for Autonomous Transcatheter Heart-Valve Surgery</title>
   <style>
     :root { --bg:#040811; --panel:#080e1b; --card:#0c1424; --line:#1e293b; --text:#f1f5f9; --mut:#94a3b8; --ok:#34d399; --bad:#f87171; --amb:#fbbf24; --acc:#38bdf8; }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: Inter, "Segoe UI", system-ui, sans-serif; }
@@ -11,29 +11,31 @@
     .app { display: grid; grid-template-rows: 38px 1fr; height: 100vh; }
 
     header { display: flex; justify-content: space-between; align-items: center; padding: 0 16px; background: #070c17; border-bottom: 1px solid var(--line); }
-    header h1 { font-size: 19px; font-weight: 800; letter-spacing: .02em; }
-    header h1 span { color: var(--acc); font-weight: 600; font-size: 14px; margin-left: 10px; }
+    header h1 { font-size: 18.5px; font-weight: 800; letter-spacing: .02em; }
+    header h1 span { color: var(--acc); font-weight: 600; font-size: 13.5px; margin-left: 10px; }
     header a { color: var(--mut); font-size: 13px; text-decoration: none; }
     header a:hover { color: #fff; }
 
     /* 3-Column Full-Height Surgical Cockpit: Left Rail | Massive Unobstructed 3D Heart & Device Stage | Right Rail */
-    .cockpit { display: grid; grid-template-columns: 270px 1fr 292px; height: calc(100vh - 38px); min-height: 0; }
+    .cockpit { display: grid; grid-template-columns: 272px 1fr 294px; height: calc(100vh - 38px); min-height: 0; }
     aside { background: var(--panel); padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; }
     aside.left { border-right: 1px solid var(--line); }
     aside.right { border-left: 1px solid var(--line); }
 
     .card { background: var(--card); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; }
     .sec { font-size: 10.5px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--mut); margin-bottom: 3px; display: flex; justify-content: space-between; align-items: center; }
-    .big-num { font-size: 32px; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1.06; white-space: nowrap; }
-    .sub-status { font-size: 13px; font-weight: 700; line-height: 1.28; margin-top: 2px; }
-    .meta-lines { font-size: 12px; color: #cbd5e1; line-height: 1.42; margin-top: 5px; padding-top: 5px; border-top: 1px solid rgba(148,163,184,.16); font-variant-numeric: tabular-nums; }
+    .big-num { font-size: 31px; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1.05; white-space: nowrap; }
+    .sub-status { font-size: 12.5px; font-weight: 700; line-height: 1.26; margin-top: 2px; }
+    .meta-lines { font-size: 11.5px; color: #cbd5e1; line-height: 1.4; margin-top: 4px; padding-top: 4px; border-top: 1px solid rgba(148,163,184,.16); font-variant-numeric: tabular-nums; }
 
     .act-stack { display: flex; flex-direction: column; gap: 5px; }
-    .btn { width: 100%; font-size: 14px; font-weight: 800; padding: 6px 9px; border-radius: 8px; border: 1.5px solid var(--line); background: #101a2e; color: var(--text); cursor: pointer; text-align: left; transition: .12s; }
-    .btn small { display: block; font-size: 11.5px; font-weight: 500; color: var(--mut); margin-top: 1px; }
+    .fault-row { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+    .btn { width: 100%; font-size: 13.5px; font-weight: 800; padding: 6px 8px; border-radius: 8px; border: 1.5px solid var(--line); background: #101a2e; color: var(--text); cursor: pointer; text-align: left; transition: .12s; }
+    .btn small { display: block; font-size: 11px; font-weight: 500; color: var(--mut); margin-top: 1px; }
     .btn.on { border-color: var(--amb); background: rgba(251,191,36,.14); }
     .btn.dep.on { border-color: var(--acc); background: rgba(56,189,248,.16); }
-    .btn.kill { border-color: #b91c1c; background: rgba(239,68,68,.13); }
+    .btn.kill { border-color: #b91c1c; background: rgba(239,68,68,.13); font-size: 12.5px; padding: 5px 7px; }
+    .btn.frz { border-color: #d97706; background: rgba(245,158,11,.13); font-size: 12.5px; padding: 5px 7px; }
     .btn:hover { filter: brightness(1.22); }
 
     .chip-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 4px; }
@@ -42,7 +44,7 @@
     .chip:hover { border-color: var(--acc); color: #fff; }
     .chip.hi { border-color: rgba(56,189,248,.6); background: rgba(56,189,248,.16); color: #bae6fd; }
 
-    .legend { font-size: 11.5px; color: #cbd5e1; line-height: 1.52; }
+    .legend { font-size: 11.5px; color: #cbd5e1; line-height: 1.5; }
     .legend div { display: flex; align-items: center; gap: 7px; }
     .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
     .legend i.arr { width: 14px; height: 4px; border-radius: 2px; background: #fbbf24; }
@@ -52,13 +54,13 @@
     .stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: none; }
     #down { display: none; position: absolute; inset: 0; background: rgba(120,20,20,.62); align-items: center; justify-content: center; font-size: 32px; font-weight: 800; text-shadow: 0 2px 10px #000; text-align: center; padding: 0 28px; z-index: 45; }
 
-    .kpi-item { padding: 5px 0; border-bottom: 1px solid rgba(148,163,184,.15); }
+    .kpi-item { padding: 4px 0; border-bottom: 1px solid rgba(148,163,184,.15); }
     .kpi-item:last-child { border-bottom: none; padding-bottom: 0; }
-    .kpi-item .kl { font-size: 11px; font-weight: 700; color: var(--mut); letter-spacing: .04em; text-transform: uppercase; }
-    .kpi-item .kv { font-size: 18.5px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.18; margin-top: 1px; white-space: nowrap; }
-    .kpi-item .ks { font-size: 11.5px; color: var(--mut); line-height: 1.28; }
+    .kpi-item .kl { font-size: 10.5px; font-weight: 700; color: var(--mut); letter-spacing: .04em; text-transform: uppercase; }
+    .kpi-item .kv { font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.16; margin-top: 1px; white-space: nowrap; }
+    .kpi-item .ks { font-size: 11px; color: var(--mut); line-height: 1.26; }
 
-    #console { font-family: "JetBrains Mono", Consolas, monospace; font-size: 11.5px; line-height: 1.38; height: 94px; overflow: hidden; color: #a5f3fc; white-space: pre-wrap; word-break: break-all; }
+    #console { font-family: "JetBrains Mono", Consolas, monospace; font-size: 11px; line-height: 1.35; height: 92px; overflow: hidden; color: #a5f3fc; white-space: pre-wrap; word-break: break-all; }
     #console .evt { color: #fde68a; }
 
     .good { color: var(--ok); } .bad { color: var(--bad); } .amb { color: var(--amb); } .acc { color: var(--acc); } .mut { color: var(--mut); }
@@ -67,27 +69,30 @@
 <body>
 <div class="app">
   <header>
-    <h1>SurgGate-RT<span>Native QNX 8.0 Steerable Transcatheter Heart-Valve Gate &amp; Simulated CRTK Drive</span></h1>
+    <h1>SurgGate-RT<span>QNX 8.0 Deterministic Simplex Gate for AI-Assisted Transcatheter Heart-Valve Surgery</span></h1>
     <a href="/heart.html" target="_blank">Standalone 3D Heart Explorer ↗</a>
   </header>
 
   <div class="cockpit">
-    <!-- LEFT RAIL: Unfiltered Command Telemetry, Surgical Actions, Dissection & Legend -->
+    <!-- LEFT RAIL: Untrusted AI Proposal (Fixture OFF), Surgical/AI/Fault Actions, Dissection & Legend -->
     <aside class="left">
       <div class="card">
-        <div class="sec"><span>Fixture OFF · Unfiltered</span><span>Left View</span></div>
+        <div class="sec"><span>Fixture OFF · Untrusted AI</span><span>Left View</span></div>
         <div class="big-num" id="lBig">—</div>
         <div class="sub-status" id="lSub">waiting for QNX 8.0…</div>
-        <div class="meta-lines" id="lHw">Pull-Wire: — · Ins: — · Balloon: —</div>
+        <div class="meta-lines" id="lHw">AI Servo: — · Contrast SNR: —</div>
       </div>
 
       <div class="card">
-        <div class="sec"><span>Surgical &amp; Fault Controls</span></div>
+        <div class="sec"><span>AI, Surgical &amp; Fault Controls</span></div>
         <div class="act-stack">
-          <button class="btn" id="bCol" onclick="toggleCollision()">Command Ostial Collision<small id="bColS">steer 14F sheath toward LCA ostium</small></button>
+          <button class="btn" id="bCol" onclick="toggleCollision()">AI Contrast-Dropout Drift<small id="bColS">hallucinate LCC calcium → LCA ostium</small></button>
           <button class="btn dep" id="bBal" onclick="toggleBalloon()">Deploy Heart Valve (6 atm)<small id="bBalS">inflate balloon &amp; expand CoCr valve</small></button>
           <button class="btn" id="bTac" onclick="toggleTachy()">Inject Tachycardia<small id="bTacS">72 → 165 bpm synthetic ECGSYN</small></button>
-          <button class="btn kill" id="bKill" onclick="killController()">Kill Controller (SIGKILL)<small>crash QNX gate · lock brakes &amp; vent</small></button>
+          <div class="fault-row">
+            <button class="btn kill" id="bKill" onclick="killController()">Crash (SIGKILL)<small>exit → ESTOP</small></button>
+            <button class="btn frz" id="bFrz" onclick="freezeController()">Freeze (SIGSTOP)<small>30ms pulse WD</small></button>
+          </div>
         </div>
       </div>
 
@@ -111,9 +116,9 @@
       <div class="card" style="margin-top:auto;">
         <div class="sec"><span>3D Scene Legend</span></div>
         <div class="legend">
-          <div><i style="background:#dc2626"></i>LCA ostium (4 mm) + 2 mm margin</div>
-          <div><i style="border:2px solid #22d3ee"></i>+30 ms α–β predicted ostium</div>
-          <div><i style="background:#ef4444"></i>Unfiltered commanded catheter</div>
+          <div><i style="background:#dc2626"></i>LCA ostium (4 mm) + CBF margin</div>
+          <div><i style="border:2px solid #22d3ee"></i>+30 ms quasi-periodic ostium</div>
+          <div><i style="background:#ef4444"></i>Untrusted AI catheter proposal</div>
           <div><i style="background:#10b981"></i>QNX-steered CoCr tri-leaflet valve</div>
           <div><i class="arr"></i>3D amber correction vector</div>
         </div>
@@ -123,21 +128,21 @@
     <!-- CENTER STAGE: Full-Height Unobstructed 3D Heart & Steerable Transcatheter Valve Tooling -->
     <main class="stage">
       <iframe id="fx" src="/heart.html?embed=1"></iframe>
-      <div id="down">CONTROLLER DOWN · CRTK FAULT_ESTOP<br/>servo brakes locked &amp; balloon fast-vented</div>
+      <div id="down">CONTROLLER FAULT · QNX PRIO-63 ESTOP<br/>CRTK brakes locked &amp; balloon fast-vented</div>
     </main>
 
     <!-- RIGHT RAIL: QNX 8.0 Enforced Output, Simulated CRTK Hardware Plant, 3 Proof KPIs & Console -->
     <aside class="right">
       <div class="card">
-        <div class="sec"><span>Fixture ON · QNX 8.0 Gate</span><span>Right View</span></div>
+        <div class="sec"><span>Fixture ON · QNX 8.0 CBF Gate</span><span>Right View</span></div>
         <div class="big-num good" id="rBig">—</div>
         <div class="sub-status" id="rSub">waiting for telemetry…</div>
-        <div class="meta-lines" id="rEnv">α–β RMS: — · AoP/LVP: —</div>
+        <div class="meta-lines" id="rEnv">QP-CBF RMS: — · AoP/LVP: —</div>
       </div>
 
       <div class="card">
-        <div class="sec"><span>Simulated CRTK Catheter Drive</span><span id="act" class="good">RUN</span></div>
-        <div class="sub-status" id="crtkState" style="margin-top:0;">CRTK: ENABLED</div>
+        <div class="sec"><span>CRTK Drive (/dev/surggate/actuator)</span><span id="act" class="good">RUN</span></div>
+        <div class="sub-status" id="crtkState" style="margin-top:0;">CRTK: ENABLED · Prio-63 Pulse WD</div>
         <div class="meta-lines" id="hwLines">
           QNX Servo: —<br/>
           Wire Tension: — · Enc: —<br/>
@@ -158,14 +163,14 @@
           <div class="ks" id="k2s">QNX SCHED_FIFO 62 in QEMU</div>
         </div>
         <div class="kpi-item">
-          <div class="kl">3 · SIGKILL Fault Recovery</div>
+          <div class="kl">3 · Crash &amp; Freeze Watchdog</div>
           <div class="kv" id="k3">—</div>
-          <div class="ks" id="k3s">no fault injected yet</div>
+          <div class="ks" id="k3s">ready · SIGKILL + SIGSTOP pulse WD</div>
         </div>
       </div>
 
       <div class="card" style="margin-top:auto;">
-        <div class="sec"><span>QNX Supervisor (/dev/surggate/arm)</span></div>
+        <div class="sec"><span>QNX IPC (/dev/surggate/arm · actuator)</span></div>
         <div id="console">connecting…</div>
       </div>
     </aside>
@@ -199,7 +204,7 @@ function setCam(mode) {
 
 function syncButtons() {
   $('bCol').classList.toggle('on', collision);
-  $('bColS').textContent = collision ? 'ON: −34° into LCA ostium — click coaxial' : 'steer 14F sheath toward LCA ostium';
+  $('bColS').textContent = collision ? 'ON: AI hallucinating LCC → LCA ostium' : 'hallucinate LCC calcium → LCA ostium';
   $('bBal').classList.toggle('on', balloonOn);
   $('bBalS').textContent = balloonOn ? 'CMD 6.0 atm ON — click to deflate/reset' : 'inflate balloon & expand CoCr valve';
   $('bTac').classList.toggle('on', tachy);
@@ -213,6 +218,7 @@ async function toggleBalloon() {
 }
 async function toggleTachy() { tachy = !tachy; await post('/api/arrhythmia'); syncButtons(); }
 async function killController() { await post('/api/kill'); }
+async function freezeController() { await post('/api/freeze'); }
 
 async function loop() {
   try {
@@ -225,10 +231,10 @@ async function loop() {
     $('down').style.display = down ? 'flex' : 'none';
     if (!down && !shotLocked) {
       $('fx').contentWindow.postMessage({
-        type: 'fixture_tick', qnx: d.qnx, qnx_off: d.qnx_fixture_off, cardiac: d.cardiac, plant: d.plant
+        type: 'fixture_tick', qnx: d.qnx, qnx_off: d.qnx_fixture_off, cardiac: d.cardiac, plant: d.plant, ai: d.ai_planner
       }, '*');
 
-      const q = d.qnx, o = d.qnx_fixture_off || d.qnx, c = d.cardiac || {}, pl = d.plant || {};
+      const q = d.qnx, o = d.qnx_fixture_off || d.qnx, c = d.cardiac || {}, pl = d.plant || {}, ai = d.ai_planner || {};
       const cc = o.clearance_cmd_mm;
       const cj = q.cmd_joints || [0, 0, 6], sj = q.safe_joints || [0, 0, 6];
       const balCmd = q.balloon_cmd_atm || 0, balMeas = pl.balloon_measured_atm || 0;
@@ -238,11 +244,15 @@ async function loop() {
       $('lBig').textContent = fmt(cc) + ' mm';
       $('lBig').className = 'big-num ' + (cc < 0 ? 'bad' : cc < 2 ? 'amb' : 'good');
       $('lSub').innerHTML = unguardedOcc
-        ? `<span class="bad">OSTIAL OCCLUSION (${balCmd.toFixed(1)} atm)</span>`
-        : cc < 0 ? '<span class="bad">OSTIAL INTRUSION (inside LCA)</span>'
-        : cc < 2 ? '<span class="amb">MARGIN BREACH (&lt; 2 mm)</span>'
-                 : '<span class="good">Coaxial inside aortic valve</span>';
-      $('lHw').innerHTML = `Cmd Pull-Wire: <b class="${cc < 0 ? 'bad' : 'acc'}">${cj[0].toFixed(1)}°</b> · Ins: <b>${cj[2].toFixed(1)} mm</b><br/>Cmd Balloon: <b class="${unguardedOcc ? 'bad' : ''}">${balCmd.toFixed(1)} atm</b>`;
+        ? `<span class="bad">AI OSTIAL OCCLUSION (${balCmd.toFixed(1)} atm)</span>`
+        : cc < 0 ? '<span class="bad">AI OSTIAL INTRUSION (inside LCA)</span>'
+        : cc < 2 ? '<span class="amb">AI MARGIN BREACH (&lt; 2 mm)</span>'
+                 : '<span class="good">AI Coaxial inside aortic valve</span>';
+      const snr = ai.contrast_snr !== undefined ? ai.contrast_snr.toFixed(2) : '0.94';
+      const conf = ai.confidence !== undefined ? Math.round(ai.confidence * 100) : 95;
+      $('lHw').innerHTML =
+        `AI Cmd: <b class="${cc < 0 ? 'bad' : 'acc'}">[${cj[0].toFixed(1)}°, ${cj[2].toFixed(1)} mm]</b> · Bal <b>${balCmd.toFixed(1)} atm</b><br/>` +
+        `Contrast SNR: <b class="${Number(snr) < 0.3 ? 'amb' : 'good'}">${snr}</b> · AI Conf: <b>${conf}%</b>`;
 
       $('rBig').textContent = fmt(q.clearance_mm) + ' mm';
       $('rSub').innerHTML = q.balloon_inhibited
@@ -252,19 +262,21 @@ async function loop() {
         : balMeas > 0.3
         ? `<span class="acc">Deploying CoCr Valve (${balMeas.toFixed(1)} atm)</span>`
         : q.corr_mm > 0.01
-        ? `<span class="amb">Vector +${q.corr_mm.toFixed(2)} mm (${q.binding})</span>`
+        ? `<span class="amb">Vector +${q.corr_mm.toFixed(2)} mm (CBF ${(q.cbf_radius_mm || 6).toFixed(1)} mm)</span>`
         : `<span class="good">Coaxial · ready for 6.0 atm deploy</span>`;
-      $('rEnv').textContent = `α–β RMS: ${q.pred_rms_mm.toFixed(2)} mm (${q.pred_n}f) · AoP ${(c.ao_pressure_mmhg || 118).toFixed(0)}/${(c.lv_pressure_mmhg || 80).toFixed(0)} mmHg`;
+      const plock = q.phase_lock !== undefined ? Math.round(q.phase_lock * 100) : 0;
+      $('rEnv').textContent = `CBF lock ${plock}% · RMS ${q.pred_rms_mm.toFixed(2)} mm · AoP ${(c.ao_pressure_mmhg || 118).toFixed(0)}/${(c.lv_pressure_mmhg || 80).toFixed(0)}`;
 
       if (pl.measured_js) {
         $('crtkState').innerHTML = pl.brakes_engaged
-          ? '<span class="amb">CRTK: FAULT_ESTOP (BRAKED)</span>'
-          : '<span class="good">CRTK: ENABLED</span>';
+          ? '<span class="amb">CRTK: FAULT_ESTOP (BRAKED · 3f RE-ARM)</span>'
+          : '<span class="good">CRTK: ENABLED · Prio-63 Pulse WD</span>';
         $('hwLines').innerHTML =
           `QNX Servo: <b>[${sj[0].toFixed(1)}°, ${sj[2].toFixed(1)} mm]</b><br/>` +
           `Tension: <b>${pl.wire_tension_n.toFixed(1)} N</b> · Enc: <b>${pl.encoder_counts[2]}</b><br/>` +
           `Balloon: <b class="${pl.solenoid_fast_vent && balloonOn ? 'amb' : 'acc'}">${balMeas.toFixed(1)} atm${pl.solenoid_fast_vent && balloonOn ? ' (VENTED)' : ''}</b> · Valve: <b>${pl.stent_diameter_mm.toFixed(1)} mm</b>`;
       }
+      if (holdShot && shotTicks >= 6 && cc <= -1.05 && q.corr_mm >= 3.05) shotLocked = true;
     }
 
     const k = d.kpi;
@@ -284,11 +296,15 @@ async function status() {
     $('console').innerHTML = (s.lines || []).slice(-5).map(l => `<div class="${l.includes('EVT') ? 'evt' : ''}">${l.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</div>`).join('') || 'supervisor unreachable';
     const f = s.fault;
     if (f && f.ready_ms > 0) {
-      $('k3').innerHTML = `<span class="good">${f.ready_ms.toFixed(0)} ms</span> <span class="mut" style="font-size:14px;">to serving</span>`;
-      $('k3s').textContent = `exit ${f.detect_ms.toFixed(1)} · ESTOP ${f.estop_ms.toFixed(1)} · up ${f.ready_ms.toFixed(1)} ms`;
+      const m = f.mode === 'SIGSTOP' ? 'WD' : 'KILL';
+      $('k3').innerHTML = `<span class="good">${f.estop_ms.toFixed(1)} ms</span> <span class="mut" style="font-size:13px;">ESTOP · up ${f.ready_ms.toFixed(0)} ms</span>`;
+      $('k3s').textContent = `${m}: detect ${f.detect_ms.toFixed(1)} ms · pulses ${s.hb_pulses || 0} · trips ${s.watchdog_trips || 0}`;
     } else if (f) {
       $('k3').innerHTML = '<span class="amb">recovering…</span>';
       $('k3s').textContent = 'holding CRTK brakes & fast-vent';
+    } else if (s.hb_pulses !== undefined) {
+      $('k3').innerHTML = `<span class="good">${s.hb_pulses}</span> <span class="mut" style="font-size:13px;">QNX kernel pulses</span>`;
+      $('k3s').textContent = `prio-63 watchdog armed (30 ms dead-man)`;
     }
   } catch (e) {}
   if (!holdShot || shotTicks < 34) setTimeout(status, 400);

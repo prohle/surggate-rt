@@ -1,10 +1,11 @@
-=== uname -a ===
 QNX noname 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
-=== cat /dev/surggate/arm ===
-{"os":"QNX 8.0","device":"/dev/surggate/arm","kinematics":"continuum_steerable_catheter","frames":82,"deflections":35,"balloon_blocks":41,"breaches":0,"clearance_mm":0.54,"balloon_safe_atm":6.00,"latency_us":26.53}
-=== pidin threads & scheduling ===
+--- /dev/surggate/arm ---
+{"os":"QNX 8.0","device":"/dev/surggate/arm","prio":"62f","kinematics":"continuum_steerable_catheter","predictor":"quasi_periodic_cbf","actuator":"RUN","pulses_sent":240,"frames":57,"deflections":6,"balloon_blocks":6,"breaches":0,"clearance_mm":2.00,"cbf_radius_mm":6.00,"balloon_safe_atm":0.00,"latency_us":47.61}
+--- /dev/surggate/actuator ---
+{"os":"QNX 8.0","device":"/dev/surggate/actuator","prio":"63f","state":"RUN","reason":"VERIFIED_3_FRAMES","controller_pid":4231187,"hb_pulses":38453,"watchdog_trips":2,"watchdog_timeout_ms":30.0}
+--- pidin ---
      pid tid prio STATE          name              
- 2297875   1  62f REPLY          surggate_rt       
- 2297875   2  10f RECEIVE        surggate_rt       
- 2322452   1  10r REPLY          pidin             
--rw-r--r--  1 root root 1.2M 2026-12-09 19:16 /tmp/surggate.kev
+ 4231187   1  62f REPLY          surggate_rt       
+ 4231187   2  10f RECEIVE        surggate_rt       
+ 4231187   3  62f NANOSLEEP      surggate_rt       
+ 4259860   1  10r REPLY          pidin             

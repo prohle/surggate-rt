@@ -15,6 +15,6 @@ else
   echo "QNX SDP env not found; skipping qcc builds"
 fi
 gcc -O2 -Wall -Wextra -o build/linux/surggate_rt_linux src/surggate_rt.c -lpthread -lm
-gcc -O2 -Wall -Wextra -o build/linux/surggate_supervisor_linux src/surggate_supervisor.c
+gcc -O2 -Wall -Wextra -o build/linux/surggate_supervisor_linux src/surggate_supervisor.c -lpthread
 gcc -O2 -Wall -Wextra -o build/linux/rt_jitter_bench_linux src/rt_jitter_bench.c -lpthread -lm
 echo BUILD_OK

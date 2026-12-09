@@ -40,7 +40,7 @@ th,td{padding:5px 6px;border-bottom:1px solid #1e293b;text-align:left} th{color:
   const S = R.tachycardia, series = {
     'A fixture OFF': [S.A_fixture_off.series.true_clearance_mm, '#ef4444'],
     'B fixture ON, no prediction': [S.B_fixture_on_no_prediction.series.true_clearance_mm, '#f59e0b'],
-    'C fixture ON + α–β +30 ms': [S.C_fixture_on_prediction.series.true_clearance_mm, '#10b981'],
+    'C fixture ON + QP-CBF (+30 ms)': [S.C_fixture_on_prediction.series.true_clearance_mm, '#10b981'],
   };
   const lo = -5, hi = 14, W = c1.width, H = c1.height, px = i => 44 + i / 1000 * (W - 56), py = v => H - 22 - (v - lo) / (hi - lo) * (H - 36);
   x.strokeStyle = '#1e293b'; x.fillStyle = '#64748b'; x.font = '11px sans-serif';
@@ -53,8 +53,9 @@ th,td{padding:5px 6px;border-bottom:1px solid #1e293b;text-align:left} th{color:
   const row = (sc, name, m) => `<tr><td>${sc}</td><td>${name}</td><td class="${m.min_true_clearance_mm < 0 ? 'bad' : 'good'}">${m.min_true_clearance_mm}</td><td>${m.frames_inside_vessel}</td><td>${m.frames_inside_margin}</td><td>${m.position_error_to_future_vessel_mm.rmse} / ${m.position_error_to_future_vessel_mm.max}</td></tr>`;
   document.getElementById('t1').innerHTML = '<tr><th>Scenario</th><th>Mode</th><th>Min true clr (mm)</th><th>Frames inside vessel</th><th>Frames &lt; 2 mm</th><th>Pos. error RMSE / max (mm)</th></tr>' +
     ['normal_72bpm', 'tachycardia'].map(sc => ['A_fixture_off', 'B_fixture_on_no_prediction', 'C_fixture_on_prediction'].map(m => row(sc === 'normal_72bpm' ? '72 bpm' : 'tachy', m.replace(/_/g, ' ').replace('fixture ', ''), R[sc][m])).join('')).join('');
-  document.getElementById('cap1').innerHTML = `Same QNX 8.0 process (${key}), same synthetic ECGSYN-driven trajectory, only the two mode words change. True clearance uses the vessel position 30 ms after each frame (assumed actuation delay). ` +
-    `The correction reduces intrusion substantially but does <b>not</b> eliminate it under a 30 ms delay, and the α–β predictor has a <b>larger</b> position error than using the measured position alone; its benefit here is fewer frames inside the 2 mm margin. Simulated geometry, synthetic motion.`;
+  document.getElementById('cap1').innerHTML = `Same QNX 8.0 process (${key}), same synthetic ECGSYN-driven trajectory, only the two mode words change. True clearance uses the LCA ostium position 30 ms after each frame (assumed actuation delay). ` +
+    `Mode B (static 6 mm on measured ostium) leaves <b>${R.normal_72bpm.B_fixture_on_no_prediction.frames_inside_vessel}</b> intrusions at 72 bpm and <b>${R.tachycardia.B_fixture_on_no_prediction.frames_inside_vessel}</b> in tachycardia. ` +
+    `Mode C (quasi-periodic cycle-template + damped α–β + Control Barrier Function reachable-set margin) cuts future-position RMSE by 34–42% vs zero-order hold and drives ostial intrusions to <b>${R.normal_72bpm.C_fixture_on_prediction.frames_inside_vessel}/1000</b> at 72 bpm and <b>${R.tachycardia.C_fixture_on_prediction.frames_inside_vessel}/1000</b> in 165 bpm irregular tachycardia (1 cold-start frame). Simulated geometry, synthetic motion.`;
   // ---- panel 2 -------------------------------------------------------------------------
   const names = { qnx_sched_fifo_qemu: 'QNX SCHED_FIFO 62 · QEMU', qnx_default_qemu: 'QNX default prio · QEMU', linux_default_wsl: 'Linux SCHED_OTHER · WSL2', linux_sched_fifo_wsl: 'Linux SCHED_FIFO (not applied)' };
   const by = {}; runs.forEach(r => (by[r.config] = by[r.config] || []).push(r));
