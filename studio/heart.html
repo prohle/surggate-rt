@@ -2772,29 +2772,89 @@
       }
     })();
   
-// === SurgGate-RT Live QNX 8.0 Surgical Arm & BPM Sync Bridge ===
+// === SurgGate-RT Live QNX 8.0 Articulated Surgical Instrument & Virtual-Fixture Bridge ===
 (function() {
-  let sgGroup = null, sgTip = null, sgShaft = null, sgZone = null;
+  let sgGroup = null, sgShaft = null, sgWrist = null, sgJawL = null, sgJawR = null;
+  let sgGhostTip = null, sgDeflectLine = null, sgZone = null, sgHalo = null;
+  const TROCAR = new THREE.Vector3(2.85, 1.95, 2.95);
+  const UP = new THREE.Vector3(0, 1, 0);
+
   function ensureSurgArm() {
     if (sgGroup || typeof THREE === 'undefined' || typeof scene === 'undefined') return;
     sgGroup = new THREE.Group();
+
+    // 1. Coronary No-Cut Virtual-Fixture Volume + Pulsing Safety Halo
     sgZone = new THREE.Mesh(
-      new THREE.SphereGeometry(0.42, 20, 20),
-      new THREE.MeshBasicMaterial({ color: 0xef4444, wireframe: true, transparent: true, opacity: 0.45 })
+      new THREE.SphereGeometry(0.42, 24, 24),
+      new THREE.MeshBasicMaterial({ color: 0xef4444, wireframe: true, transparent: true, opacity: 0.35 })
     );
     sgZone.position.set(0.65, 0.25, 1.35);
     sgGroup.add(sgZone);
 
-    sgTip = new THREE.Mesh(
-      new THREE.SphereGeometry(0.11, 16, 16),
-      new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x065f46, roughness: 0.2 })
+    sgHalo = new THREE.Mesh(
+      new THREE.TorusGeometry(0.45, 0.018, 12, 36),
+      new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.7 })
     );
-    sgGroup.add(sgTip);
+    sgHalo.position.copy(sgZone.position);
+    sgGroup.add(sgHalo);
 
-    const shaftGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(2.8, 1.8, 2.8), new THREE.Vector3(0.9, 0.3, 1.6)]);
-    sgShaft = new THREE.Line(shaftGeo, new THREE.LineBasicMaterial({ color: 0x38bdf8 }));
+    // 2. Trocar / Robotic Entry Cannula
+    const trocar = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.085, 0.085, 0.45, 16),
+      new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.85, roughness: 0.2 })
+    );
+    trocar.position.copy(TROCAR);
+    sgGroup.add(trocar);
+
+    // 3. Articulated Carbon-Fiber Robotic Shaft
+    sgShaft = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.032, 0.038, 1.0, 14),
+      new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7, roughness: 0.3 })
+    );
     sgGroup.add(sgShaft);
+
+    // 4. EndoWrist Titanium Micro-Joint + Dual Micro-Scalpel/Forceps Jaws
+    sgWrist = new THREE.Group();
+    const clevis = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.048, 0.042, 0.14, 12),
+      new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.9, roughness: 0.15 })
+    );
+    sgWrist.add(clevis);
+
+    const jawMat = new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x064e3b, metalness: 0.8, roughness: 0.2 });
+    sgJawL = new THREE.Mesh(new THREE.ConeGeometry(0.024, 0.24, 8), jawMat);
+    sgJawL.position.set(-0.025, -0.16, 0);
+    sgJawL.rotation.z = Math.PI - 0.12;
+    sgWrist.add(sgJawL);
+
+    sgJawR = new THREE.Mesh(new THREE.ConeGeometry(0.024, 0.24, 8), jawMat);
+    sgJawR.position.set(0.025, -0.16, 0);
+    sgJawR.rotation.z = Math.PI + 0.12;
+    sgWrist.add(sgJawR);
+    sgGroup.add(sgWrist);
+
+    // 5. Ghost Commanded Tooltip (shows where unguarded scalpel WOULD have cut) + Deflection Vector
+    sgGhostTip = new THREE.Mesh(
+      new THREE.SphereGeometry(0.075, 14, 14),
+      new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.65 })
+    );
+    sgGhostTip.visible = false;
+    sgGroup.add(sgGhostTip);
+
+    const defGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+    sgDeflectLine = new THREE.Line(defGeo, new THREE.LineBasicMaterial({ color: 0xf59e0b }));
+    sgDeflectLine.visible = false;
+    sgGroup.add(sgDeflectLine);
+
     scene.add(sgGroup);
+  }
+
+  function mapMM(pt) {
+    return new THREE.Vector3(
+      0.65 + (pt[0] - 22.0) * 0.045,
+      0.25 + (pt[1] - 12.0) * 0.045,
+      1.35 + (pt[2] - 6.0) * 0.045
+    );
   }
 
   window.addEventListener('message', (ev) => {
@@ -2804,18 +2864,36 @@
       bpm = Math.max(40, Math.min(180, Math.round(d.bpm)));
     }
     ensureSurgArm();
-    if (!sgTip || !d.safe_tip) return;
-    // Map QNX 8.0 mm coordinates around coronary epicardial surface
-    const sx = 0.65 + (d.safe_tip[0] - 22.0) * 0.045;
-    const sy = 0.25 + (d.safe_tip[1] - 12.0) * 0.045;
-    const sz = 1.35 + (d.safe_tip[2] - 6.0) * 0.045;
-    sgTip.position.set(sx, sy, sz);
-    sgTip.material.color.setHex(d.deflected ? 0xf59e0b : 0x10b981);
-    sgZone.material.opacity = d.deflected ? 0.85 : 0.35;
-    sgShaft.geometry.setFromPoints([new THREE.Vector3(2.8, 1.8, 2.8), new THREE.Vector3(sx, sy, sz)]);
+    if (!sgWrist || !d.safe_tip) return;
+
+    const safePos = mapMM(d.safe_tip);
+    const cmdPos = d.tip ? mapMM(d.tip) : safePos;
+
+    // Orient shaft from Trocar -> Safe Tooltip
+    const dir = new THREE.Vector3().subVectors(safePos, TROCAR);
+    const len = dir.length();
+    sgShaft.scale.set(1, len, 1);
+    sgShaft.position.copy(TROCAR).addScaledVector(dir, 0.5);
+    sgShaft.quaternion.setFromUnitVectors(UP, dir.clone().normalize());
+
+    // Position & orient EndoWrist + micro-forceps jaws
+    sgWrist.position.copy(safePos);
+    sgWrist.quaternion.setFromUnitVectors(UP, dir.clone().normalize().negate());
+    sgJawL.material.color.setHex(d.deflected ? 0xf59e0b : 0x10b981);
+    sgJawL.material.emissive.setHex(d.deflected ? 0x78350f : 0x064e3b);
+
+    // Show Ghost Commanded Position + Force-Deflection Vector when QNX 8.0 intervenes
+    sgGhostTip.visible = !!d.deflected;
+    sgDeflectLine.visible = !!d.deflected;
+    if (d.deflected) {
+      sgGhostTip.position.copy(cmdPos);
+      sgDeflectLine.geometry.setFromPoints([cmdPos, safePos]);
+    }
+    sgZone.material.opacity = d.deflected ? 0.85 : 0.30;
+    sgHalo.rotation.y += 0.05;
+    sgHalo.material.color.setHex(d.deflected ? 0xef4444 : 0x38bdf8);
   });
 })();
 </script>
-
 </body>
 </html>
