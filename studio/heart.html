@@ -2794,7 +2794,7 @@ if (location.search.indexOf('embed=1') >= 0) {
 (function() {
   let sgGroup = null, sgShaft = null, sgWrist = null, sgJawL = null, sgJawR = null;
   let sgGhostTip = null, sgDeflectLine = null, sgZone = null, sgHalo = null;
-  let sgStent = null, sgCutRing = null, sgStentDeploy = 0.0;
+  let sgStent = null, sgCutRing = null, sgBalloon = null, sgCalcified = null, sgStentDeploy = 0.0;
   let sgCalloutSvg = null, sgCalloutLine = null, sgCalloutDot = null, sgCalloutBox = null, sgLabelsVisible = false;
   const TROCAR = new THREE.Vector3(3.1, 2.2, 3.6);
   const UP = new THREE.Vector3(0, 1, 0);
@@ -2928,6 +2928,28 @@ if (location.search.indexOf('embed=1') >= 0) {
     sgStent.scale.set(0.85, 0.85, 0.85);
     sgGroup.add(sgStent);
 
+    // 6b. Translucent Deployment Balloon (inflates inside stent-valve, then deflates)
+    sgBalloon = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.46, 0.46, 0.92, 20),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.45, transparent: true, opacity: 0.48, roughness: 0.15 })
+    );
+    sgBalloon.position.set(0.20, 0.42, 1.55);
+    sgBalloon.visible = false;
+    sgGroup.add(sgBalloon);
+
+    // 6c. Calcified Native Stenotic Aortic Leaflets (pushed outward against aortic wall during balloon expansion)
+    sgCalcified = new THREE.Group();
+    const calcMat = new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.9, side: THREE.DoubleSide });
+    for (let k = 0; k < 3; k++) {
+      const cLeaf = new THREE.Mesh(new THREE.DodecahedronGeometry(0.18, 0), calcMat);
+      const ang = (k * 2 * Math.PI) / 3;
+      cLeaf.position.set(Math.cos(ang) * 0.24, 0, Math.sin(ang) * 0.24);
+      cLeaf.userData.ang = ang;
+      sgCalcified.add(cLeaf);
+    }
+    sgCalcified.position.set(0.20, 0.42, 1.55);
+    sgGroup.add(sgCalcified);
+
     // 7. Precision Surgical Resection / Annulus Cut Guide Ring
     sgCutRing = new THREE.Mesh(
       new THREE.TorusGeometry(0.62, 0.032, 14, 40),
@@ -2990,8 +3012,23 @@ if (location.search.indexOf('embed=1') >= 0) {
         sgStentDeploy = Math.max(0, Math.min(1, Number(d.value) || 0));
         if (sgStent) {
           sgStent.visible = sgStentDeploy > 0.02;
-          const sc = 0.25 + sgStentDeploy * 0.85;
-          sgStent.scale.set(sc, 0.6 + sgStentDeploy * 0.4, sc);
+          const sc = 0.28 + sgStentDeploy * 0.72;
+          sgStent.scale.set(sc, 0.65 + sgStentDeploy * 0.35, sc);
+        }
+        // Balloon inflates during 0.20..0.95 and deflates once deployed (>= 0.98)
+        if (sgBalloon) {
+          const inflating = sgStentDeploy > 0.18 && sgStentDeploy < 0.98;
+          sgBalloon.visible = inflating;
+          const bsc = 0.25 + sgStentDeploy * 0.82;
+          sgBalloon.scale.set(bsc, 1.0, bsc);
+        }
+        // Calcified native leaflets get pushed outward against the aortic wall as stent expands
+        if (sgCalcified) {
+          const rad = 0.22 + sgStentDeploy * 0.38;
+          sgCalcified.children.forEach(cLeaf => {
+            const ang = cLeaf.userData.ang || 0;
+            cLeaf.position.set(Math.cos(ang) * rad, 0, Math.sin(ang) * rad);
+          });
         }
         if (sgCutRing) {
           sgCutRing.visible = sgStentDeploy > 0.02;
