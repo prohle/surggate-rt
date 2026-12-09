@@ -199,6 +199,16 @@ int main(int argc, char **argv) {
             double vy = be_float(body + 40);
             double vz = be_float(body + 44);
 
+            /* Edge-case guard: reject NaN/Inf inputs before kinematics */
+            if (!isfinite(q1) || !isfinite(q2) || !isfinite(q3) || !isfinite(vx) || !isfinite(vy) || !isfinite(vz)) {
+                snprintf(resp, sizeof(resp),
+                         "{\"os\":\"%s\",\"error\":\"non_finite_input\",\"estop\":1,\"clearance_mm\":%.2f,\"deflected\":1}\n",
+                         TARGET_OS_NAME, g_last_clearance);
+                send(cli, resp, strlen(resp), 0);
+                close(cli);
+                continue;
+            }
+
             double pred[3], tip[3], safe_tip[3];
             kalman_update_and_predict(vx, vy, vz, 0.01, 0.03, pred);
             surgical_arm_fk(q1, q2, q3, tip);
@@ -216,10 +226,17 @@ int main(int argc, char **argv) {
             if (dist < MIN_CLEARANCE_MM) {
                 deflected = 1;
                 g_deflections++;
-                double scale = (dist > 1e-6) ? (MIN_CLEARANCE_MM / dist) : 1.0;
-                safe_tip[0] = pred[0] + dx * scale;
-                safe_tip[1] = pred[1] + dy * scale;
-                safe_tip[2] = pred[2] + dz * scale;
+                if (dist > 1e-6) {
+                    double scale = MIN_CLEARANCE_MM / dist;
+                    safe_tip[0] = pred[0] + dx * scale;
+                    safe_tip[1] = pred[1] + dy * scale;
+                    safe_tip[2] = pred[2] + dz * scale;
+                } else {
+                    /* Singularity guard (dist == 0): deterministic +Z retraction */
+                    safe_tip[0] = pred[0];
+                    safe_tip[1] = pred[1];
+                    safe_tip[2] = pred[2] + MIN_CLEARANCE_MM;
+                }
                 clearance = SAFETY_MARGIN_MM;
             }
 
