@@ -6,100 +6,316 @@
   <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    html, body { width: 100%; height: 100%; overflow: hidden; background: #04070d; font-family: Inter, system-ui, sans-serif; color: #f1f5f9; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #04070d; font-family: Inter, "Segoe UI", system-ui, sans-serif; color: #f1f5f9; }
     canvas { display: block; width: 100%; height: 100%; }
-    .half { position: fixed; top: 0; bottom: 0; width: 50%; pointer-events: none; }
-    #L { left: 0; border-right: 1px solid rgba(148,163,184,.35); } #R { left: 50%; }
-    .cap { position: absolute; top: 8px; left: 16px; text-shadow: 0 2px 8px #000; }
-    .cap .t { font-size: 20px; font-weight: 700; letter-spacing: .04em; color: #cbd5e1; }
-    .cap .big { font-size: 60px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.05; }
-    .cap .s { font-size: 22px; font-weight: 600; }
+    .half { position: fixed; top: 0; bottom: 68px; width: 50%; pointer-events: none; }
+    #L { left: 0; border-right: 2px solid rgba(148,163,184,.38); } #R { left: 50%; }
+    .cap { position: absolute; top: 10px; left: 18px; right: 16px; text-shadow: 0 2px 10px rgba(0,0,0,.95); }
+    .cap .t { font-size: 21px; font-weight: 800; letter-spacing: .04em; color: #e2e8f0; text-transform: uppercase; }
+    .cap .big { font-size: 62px; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1.04; margin-top: 2px; }
+    .cap .s { font-size: 23px; font-weight: 700; margin-top: 2px; }
     .bad { color: #f87171; } .good { color: #34d399; } .amb { color: #fbbf24; } .mut { color: #94a3b8; }
-    #bot { position: fixed; left: 0; right: 0; bottom: 0; padding: 6px 16px 8px; background: rgba(4,7,13,.88); border-top: 1px solid rgba(148,163,184,.25); }
-    #ann { font-size: 21px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    #leg { font-size: 19px; margin-top: 3px; white-space: nowrap; }
-    #leg span { margin-right: 22px; } #leg i { display: inline-block; width: 13px; height: 13px; border-radius: 50%; margin-right: 7px; vertical-align: -1px; }
+    #bot { position: fixed; left: 0; right: 0; bottom: 0; padding: 8px 18px 10px; background: rgba(4,7,13,.93); border-top: 1px solid rgba(148,163,184,.32); }
+    #ann { font-size: 21px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #leg { font-size: 19px; font-weight: 600; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #leg span { margin-right: 20px; }
+    #leg i { display: inline-block; width: 14px; height: 14px; border-radius: 50%; margin-right: 7px; vertical-align: -2px; }
+    #leg i.arr { width: 18px; height: 5px; border-radius: 2px; vertical-align: 2px; background: #fbbf24; }
   </style>
 </head>
 <body>
-<div class="half" id="L"><div class="cap"><div class="t">FIXTURE OFF · commanded tip applied</div><div class="big" id="lBig">—</div><div class="s" id="lSub">waiting for frames…</div></div></div>
-<div class="half" id="R"><div class="cap"><div class="t">FIXTURE ON · corrected tip applied</div><div class="big" id="rBig">—</div><div class="s" id="rSub"></div></div></div>
+<div class="half" id="L">
+  <div class="cap">
+    <div class="t">FIXTURE OFF · commanded tip applied</div>
+    <div class="big" id="lBig">—</div>
+    <div class="s" id="lSub">waiting for QNX 8.0 frames…</div>
+  </div>
+</div>
+<div class="half" id="R">
+  <div class="cap">
+    <div class="t">FIXTURE ON · QNX corrected tip applied</div>
+    <div class="big" id="rBig">—</div>
+    <div class="s" id="rSub"></div>
+  </div>
+</div>
 <div id="bot">
   <div id="ann">waiting for controller frames…</div>
   <div id="leg">
-    <span><i style="background:#dc2626"></i>measured vessel</span>
-    <span><i style="border:2px solid #22d3ee"></i>predicted +30 ms</span>
-    <span><i style="border:2px dashed #f59e0b"></i>exclusion volume</span>
+    <span><i style="background:#dc2626"></i>measured vessel (4 mm)</span>
+    <span><i style="border:2.5px solid #22d3ee"></i>predicted +30 ms</span>
+    <span><i style="border:2.5px dashed #f59e0b"></i>no-cut volume (6 mm)</span>
     <span><i style="background:#ef4444"></i>commanded tip</span>
     <span><i style="background:#10b981"></i>corrected tip</span>
-    <span class="mut">simulated geometry</span>
+    <span><i class="arr"></i>correction vector</span>
+    <span class="mut">· simulated geometry</span>
   </div>
 </div>
 <script>
-const scene = new THREE.Scene(); scene.background = new THREE.Color(0x04070d);
-const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 400);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x04070d);
+const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 400);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
-renderer.setScissorTest(true); document.body.appendChild(renderer.domElement);
-scene.add(new THREE.AmbientLight(0xffffff, 0.75));
-const dl = new THREE.DirectionalLight(0xffffff, 0.9); dl.position.set(30, -40, 60); scene.add(dl);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.setScissorTest(true);
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.AmbientLight(0xffffff, 0.85));
+const dl1 = new THREE.DirectionalLight(0xffffff, 1.05); dl1.position.set(28, -36, 55); scene.add(dl1);
+const dl2 = new THREE.DirectionalLight(0x93c5fd, 0.45); dl2.position.set(-20, 30, 25); scene.add(dl2);
 
 const R_VESSEL = 4.0, R_EXCL = 6.0;
+const UP = new THREE.Vector3(0, 1, 0);
 const mk = (geo, mat) => { const m = new THREE.Mesh(geo, mat); scene.add(m); return m; };
-const S = (r, w = 28) => new THREE.SphereGeometry(r, w, w);
-const measured = mk(S(R_VESSEL), new THREE.MeshStandardMaterial({ color: 0xdc2626, emissive: 0x450a0a, roughness: .4, transparent: true, opacity: 0.55 }));
-const predicted = mk(S(R_VESSEL, 20), new THREE.MeshBasicMaterial({ color: 0x22d3ee, wireframe: true, transparent: true, opacity: .8 }));
-const exclM = mk(S(R_EXCL), new THREE.MeshBasicMaterial({ color: 0xf59e0b, wireframe: true, transparent: true, opacity: .28 }));
-const exclP = mk(S(R_EXCL), new THREE.MeshBasicMaterial({ color: 0xf59e0b, wireframe: true, transparent: true, opacity: .14 }));
-const cmd = mk(S(1.7), new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xb91c1c, emissiveIntensity: 1.1 }));
-const fix = mk(S(1.7), new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x059669, emissiveIntensity: 1.0 }));
-const base = mk(S(1.5), new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: .8, roughness: .3 })); base.position.set(0, 0, 6);
-const elbow = mk(S(1.0), new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: .8, roughness: .25 }));
-const line = (c) => { const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: c })); scene.add(l); return l; };
-const link1 = line(0x94a3b8), link2 = line(0xef4444), linkFix = line(0x10b981), corr = line(0xf59e0b);
-const grid = new THREE.GridHelper(80, 16, 0x1e293b, 0x111827); grid.rotation.x = Math.PI / 2; grid.position.set(20, 14, 0); scene.add(grid);
+const S = (r, w = 32) => new THREE.SphereGeometry(r, w, w);
+
+/* 1. Current measured vessel position (4 mm radius + inner core) */
+const measured = mk(S(R_VESSEL), new THREE.MeshStandardMaterial({
+  color: 0xdc2626, emissive: 0x7f1d1d, emissiveIntensity: 0.55, roughness: 0.35, transparent: true, opacity: 0.60, depthWrite: false
+}));
+const measuredCore = mk(S(1.4, 20), new THREE.MeshStandardMaterial({
+  color: 0x991b1b, emissive: 0x450a0a, roughness: 0.4, transparent: true, opacity: 0.75
+}));
+
+/* 2. +30 ms predicted vessel position (cyan wireframe ghost, clean 14x10 grid) */
+const predicted = mk(new THREE.SphereGeometry(R_VESSEL, 14, 10), new THREE.MeshBasicMaterial({
+  color: 0x22d3ee, wireframe: true, transparent: true, opacity: 0.82
+}));
+
+/* 3. Moving exclusion volume (4 mm vessel + 2 mm margin = 6 mm radius, clean 16x12 grid so interior is unobstructed) */
+const exclShell = mk(S(R_EXCL, 32), new THREE.MeshStandardMaterial({
+  color: 0xf59e0b, emissive: 0x78350f, emissiveIntensity: 0.35, roughness: 0.5, transparent: true, opacity: 0.13, depthWrite: false
+}));
+const exclM = mk(new THREE.SphereGeometry(R_EXCL, 16, 11), new THREE.MeshBasicMaterial({
+  color: 0xf59e0b, wireframe: true, transparent: true, opacity: 0.34
+}));
+const exclP = mk(new THREE.SphereGeometry(R_EXCL, 14, 10), new THREE.MeshBasicMaterial({
+  color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.20
+}));
+
+/* 4. Red commanded tooltip + ghost wireframe for right panel (realistic ~2.1 mm surgical tip diameter) */
+const cmd = mk(S(1.05), new THREE.MeshStandardMaterial({
+  color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 1.05, roughness: 0.25
+}));
+const cmdGhostWire = mk(S(1.08, 16), new THREE.MeshBasicMaterial({
+  color: 0xf87171, wireframe: true, transparent: true, opacity: 0.90
+}));
+
+/* 5. Green corrected tooltip */
+const fix = mk(S(1.12), new THREE.MeshStandardMaterial({
+  color: 0x10b981, emissive: 0x059669, emissiveIntensity: 1.05, roughness: 0.22
+}));
+
+/* Articulated 3-DOF arm joints & thick 3D cylinder links */
+const base = mk(S(1.15, 20), new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.75, roughness: 0.3 }));
+base.position.set(0, 0, 6);
+const elbow = mk(S(1.0, 20), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.75, roughness: 0.25 }));
+
+function makeTube(radius, color, emissive = 0x000000, emissiveIntensity = 0.0) {
+  const geo = new THREE.CylinderGeometry(radius, radius, 1, 18, 1);
+  const mat = new THREE.MeshStandardMaterial({ color, emissive, emissiveIntensity, metalness: 0.35, roughness: 0.32 });
+  const mesh = new THREE.Mesh(geo, mat);
+  scene.add(mesh);
+  return mesh;
+}
+
+function setTube(mesh, a, b) {
+  const dir = new THREE.Vector3().subVectors(b, a);
+  const len = dir.length();
+  if (len < 1e-4) { mesh.visible = false; return; }
+  mesh.visible = true;
+  mesh.position.copy(a).addScaledVector(dir, 0.5);
+  mesh.scale.set(1, len, 1);
+  mesh.quaternion.setFromUnitVectors(UP, dir.normalize());
+}
+
+const link1 = makeTube(0.34, 0x94a3b8);
+const link2 = makeTube(0.28, 0xef4444, 0x991b1b, 0.45);
+const linkFix = makeTube(0.34, 0x10b981, 0x047857, 0.55);
+
+/* Bold 3D amber correction vector (shaft + cone arrowhead from commanded tip -> corrected tip) */
+const corrShaft = makeTube(0.38, 0xfbbf24, 0xf59e0b, 1.10);
+const corrHead = mk(new THREE.ConeGeometry(0.96, 1.85, 22), new THREE.MeshStandardMaterial({
+  color: 0xfde047, emissive: 0xf59e0b, emissiveIntensity: 1.15, roughness: 0.18
+}));
+corrShaft.renderOrder = 5;
+corrHead.renderOrder = 6;
+
+function setArrow(a, b) {
+  const dir = new THREE.Vector3().subVectors(b, a);
+  const total = dir.length();
+  if (total < 0.15) {
+    corrShaft.visible = false;
+    corrHead.visible = false;
+    return total;
+  }
+  const u = dir.clone().normalize();
+  /* Start at surface of red ghost sphere (0.95 mm) and end right at surface of green corrected sphere (-1.08 mm) */
+  const startPt = a.clone().addScaledVector(u, Math.min(0.92, total * 0.22));
+  const tipEnd = b.clone().addScaledVector(u, -Math.min(1.05, total * 0.25));
+  const usable = Math.max(0.2, tipEnd.distanceTo(startPt));
+  const headLen = Math.min(1.80, usable * 0.50);
+  const shaftLen = Math.max(0.05, usable - headLen);
+  const shaftEnd = startPt.clone().addScaledVector(u, shaftLen);
+
+  setTube(corrShaft, startPt, shaftEnd);
+  corrHead.visible = true;
+  corrHead.scale.set(1, headLen / 1.85, 1);
+  corrHead.position.copy(shaftEnd).addScaledVector(u, headLen * 0.5);
+  corrHead.quaternion.setFromUnitVectors(UP, u);
+  return total;
+}
+
+const grid = new THREE.GridHelper(64, 16, 0x1e293b, 0x0f172a);
+grid.rotation.x = Math.PI / 2;
+grid.position.set(18, 12, 0);
+scene.add(grid);
 
 const V = (a) => new THREE.Vector3(a[0], a[1], a[2]);
-const setLine = (l, a, b) => l.geometry.setFromPoints([a, b]);
-const fmt = (x, d = 2) => (x >= 0 ? '+' : '') + Number(x).toFixed(d);
+const fmt = (x, d = 2) => (x >= 0 ? '+' : '−') + Math.abs(Number(x)).toFixed(d);
 let last = null;
+let corrActive = false;
+const camCenter = new THREE.Vector3(19.0, 11.5, 6.0);
 
-addEventListener('message', (ev) => {
-  const d = ev.data;
-  if (!d || d.type !== 'fixture_tick' || !d.qnx || d.qnx.error) return;
+function applyTick(d) {
+  if (!d || !d.qnx || d.qnx.error) return;
   last = d;
   const q = d.qnx, o = d.qnx_off || d.qnx, j = d.joints || { q1: 18, q2: 22, q3: 0 };
   const m = V(q.meas_vessel), p = V(q.pred_vessel), t = V(q.tip), s = V(q.safe_tip);
-  measured.position.copy(m); predicted.position.copy(p); exclM.position.copy(m); exclP.position.copy(p);
-  cmd.position.copy(t); fix.position.copy(s);
+  measured.position.copy(m);
+  measuredCore.position.copy(m);
+  predicted.position.copy(p);
+  exclShell.position.copy(m);
+  exclM.position.copy(m);
+  exclP.position.copy(p);
+  cmd.position.copy(t);
+  cmdGhostWire.position.copy(t);
+  fix.position.copy(s);
+
   const el = new THREE.Vector3(18 * Math.cos(j.q1 * Math.PI / 180), 18 * Math.sin(j.q1 * Math.PI / 180), 6);
   elbow.position.copy(el);
-  setLine(link1, new THREE.Vector3(0, 0, 6), el); setLine(link2, el, t); setLine(linkFix, el, s); setLine(corr, t, s);
+  setTube(link1, base.position, el);
+  setTube(link2, el, t);
+  setTube(linkFix, el, s);
+  corrActive = setArrow(t, s) >= 0.15;
+
+  /* Smoothly frame around the vessel + tooltip interaction region */
+  const focus = new THREE.Vector3().copy(m).multiplyScalar(0.62).addScaledVector(s, 0.38);
+  focus.x = Math.max(14, Math.min(24, focus.x));
+  focus.y = Math.max(7, Math.min(16, focus.y));
+  focus.z = Math.max(4.5, Math.min(8.5, focus.z));
+  camCenter.lerp(focus, 0.22);
+
   const cc = o.clearance_cmd_mm;
-  const lb = document.getElementById('lBig'); lb.textContent = fmt(cc) + ' mm';
+  const lb = document.getElementById('lBig');
+  lb.textContent = fmt(cc) + ' mm';
   lb.className = 'big ' + (cc < 0 ? 'bad' : cc < 2 ? 'amb' : 'good');
-  document.getElementById('lSub').innerHTML = cc < 0 ? '<span class="bad">INSIDE the vessel</span>' : cc < 2 ? '<span class="amb">inside the 2 mm margin</span>' : '<span class="good">outside the zone</span>';
-  const rb = document.getElementById('rBig'); rb.textContent = fmt(q.clearance_mm) + ' mm'; rb.className = 'big good';
-  document.getElementById('rSub').innerHTML = `<span class="good">corrected by ${q.corr_mm.toFixed(2)} mm</span> <span class="mut">(${q.binding} binds)</span>`;
+  document.getElementById('lSub').innerHTML =
+    cc < 0 ? '<span class="bad">INTRUSION — tip inside 4 mm vessel</span>' :
+    cc < 2 ? '<span class="amb">MARGIN BREACH — inside 2 mm safety margin</span>' :
+             '<span class="good">outside 6 mm exclusion volume</span>';
+
+  const rb = document.getElementById('rBig');
+  rb.textContent = fmt(q.clearance_mm) + ' mm';
+  rb.className = 'big good';
+  document.getElementById('rSub').innerHTML =
+    q.corr_mm > 0.01
+      ? `<span class="amb">amber vector +${q.corr_mm.toFixed(2)} mm</span> <span class="mut">(${q.binding} sphere binds)</span>`
+      : `<span class="good">no deflection required</span>`;
+
   document.getElementById('ann').innerHTML =
-    `No-cut volume 4 mm + 2 mm · commanded <span class="${cc < 0 ? 'bad' : ''}">${fmt(cc)}</span> → corrected <span class="good">${fmt(q.clearance_mm)} mm</span> · ` +
-    `α–β error ${q.pred_rms_mm.toFixed(2)} mm RMS / ${q.pred_n} frames`;
+    `No-cut volume: 4 mm vessel radius + 2 mm margin · ` +
+    `Commanded: <span class="${cc < 0 ? 'bad' : cc < 2 ? 'amb' : 'good'}">${fmt(cc)} mm</span> → ` +
+    `Corrected: <span class="good">${fmt(q.clearance_mm)} mm</span> · ` +
+    `Prediction error: ${q.pred_rms_mm.toFixed(2)} mm RMS over ${q.pred_n} frames`;
+}
+
+const params = new URLSearchParams(location.search);
+const holdIntrusion = params.get('hold_intrusion') === '1';
+let lockedIntrusion = false;
+
+function isCleanProfileIntrusion(d) {
+  const q = d && d.qnx, o = d && (d.qnx_off || d.qnx);
+  if (!q || !o || typeof o.clearance_cmd_mm !== 'number' || o.clearance_cmd_mm > -2.6) return false;
+  const dy = q.safe_tip[1] - q.tip[1], dz = q.safe_tip[2] - q.tip[2];
+  return Math.hypot(dy, dz) >= 4.0;
+}
+
+addEventListener('message', (ev) => {
+  if (lockedIntrusion) return;
+  if (ev.data && ev.data.type === 'fixture_tick') {
+    applyTick(ev.data);
+    if (holdIntrusion && isCleanProfileIntrusion(ev.data)) {
+      const m = V(ev.data.qnx.meas_vessel), s = V(ev.data.qnx.safe_tip);
+      camCenter.copy(m).multiplyScalar(0.58).addScaledVector(s, 0.42);
+      lockedIntrusion = true;
+    }
+  }
 });
 
-const target = new THREE.Vector3(15, 9, 6);
+/* Standalone mode (for direct browser open or 02_fixture_before_after.png capture) */
+async function standalonePoll() {
+  if (lockedIntrusion) return;
+  try {
+    const d = await (await fetch('/api/tick')).json();
+    if (!d.qnx.error) {
+      const pkt = { qnx: d.qnx, qnx_off: d.qnx_fixture_off, joints: d.joints };
+      applyTick(pkt);
+      if (holdIntrusion && isCleanProfileIntrusion(pkt)) {
+        /* Snap camera center immediately on locked hero frame */
+        const m = V(d.qnx.meas_vessel), s = V(d.qnx.safe_tip);
+        camCenter.copy(m).multiplyScalar(0.58).addScaledVector(s, 0.42);
+        lockedIntrusion = true;
+        return;
+      }
+    }
+  } catch (e) {}
+  setTimeout(standalonePoll, holdIntrusion ? 35 : 110);
+}
+if (window.parent === window) standalonePoll();
+
 function renderHalf(x, w, h, right) {
-  renderer.setViewport(x, 0, w, h); renderer.setScissor(x, 0, w, h);
-  camera.aspect = w / h; camera.updateProjectionMatrix();
-  camera.position.set(target.x + 2, target.y - 50, target.z + 28); camera.lookAt(target.x, target.y + 2, target.z);
+  renderer.setViewport(x, 0, w, h);
+  renderer.setScissor(x, 0, w, h);
+  const aspect = w / Math.max(1, h);
+  camera.aspect = aspect;
+  camera.updateProjectionMatrix();
+
+  /* Broadside +X elevation camera so the +Y radial amber correction vector stretches left-to-right across the screen with zero foreshortening */
+  const distScale = aspect < 1.35 ? Math.min(1.48, 1.35 / Math.max(aspect, 0.72)) : 1.0;
+  camera.position.set(
+    camCenter.x + 26.5 * distScale,
+    camCenter.y - 3.2 * distScale,
+    camCenter.z + 10.5 * distScale
+  );
+  camera.lookAt(camCenter.x, camCenter.y + 0.8, camCenter.z + 0.2);
+
   const o = last ? (last.qnx_off || last.qnx) : null;
   const intr = o && o.clearance_cmd_mm < 0;
-  predicted.visible = right; exclP.visible = right;
-  fix.visible = right; linkFix.visible = right; corr.visible = right;
+  const breach = o && o.clearance_cmd_mm < 2.0;
+
+  predicted.visible = right;
+  exclP.visible = right;
+  fix.visible = right;
+  linkFix.visible = right;
+  corrShaft.visible = right && corrActive;
+  corrHead.visible = right && corrActive;
+  cmdGhostWire.visible = right && corrActive;
+
   exclM.material.color.setHex(!right && intr ? 0xef4444 : 0xf59e0b);
-  exclM.material.opacity = !right && intr ? 0.5 : 0.28;
-  cmd.material.transparent = right; cmd.material.opacity = right ? 0.45 : 1.0; cmd.scale.setScalar(right ? 0.75 : 1.0);
+  exclM.material.opacity = !right && intr ? 0.62 : (!right && breach ? 0.48 : 0.36);
+  exclShell.material.color.setHex(!right && intr ? 0xef4444 : 0xf59e0b);
+  exclShell.material.opacity = !right && intr ? 0.22 : 0.12;
+
+  cmd.material.transparent = right;
+  cmd.material.opacity = right ? 0.36 : 1.0;
+  cmd.scale.setScalar(right ? 0.84 : 1.0);
+  link2.material.transparent = right;
+  link2.material.opacity = right ? 0.32 : 0.95;
+
   renderer.render(scene, camera);
 }
+
 function frame() {
   requestAnimationFrame(frame);
   const W = innerWidth, H = innerHeight, hw = Math.floor(W / 2);

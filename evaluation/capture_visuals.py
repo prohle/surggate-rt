@@ -21,7 +21,10 @@ SHOTS = {
         ("03_prediction_and_timing.png", 1600, 900, "/visuals/prediction_and_timing.html", 3000),
         ("04_fault_recovery.png", 1600, 620, "/visuals/fault_recovery.html", 3000),
     ],
-    "live": [("02_fixture_before_after.png", 1600, 900, "/", 9000)],
+    "live": [
+        ("02_fixture_before_after.png", 1600, 820, "/fixture_scene.html?hold_intrusion=1", 7000),
+        ("05_live_workstation.png", 1600, 900, "/?hold_intrusion=1", 8000),
+    ],
 }
 
 

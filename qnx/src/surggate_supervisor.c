@@ -25,6 +25,9 @@
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
+#ifdef __QNXNTO__
+#include <sys/trace.h>
+#endif
 
 #define RING 40
 #define LINE 220
@@ -52,6 +55,11 @@ static void push_line(const char *line) {
     g_ring_n++;
     printf("%s\n", line);
     fflush(stdout);
+#ifdef __QNXNTO__
+    if (strncmp(line, "EVT ", 4) == 0) {
+        trace_logf(_NTO_TRACE_USERFIRST + 2, "%s", line);
+    }
+#endif
     pthread_mutex_unlock(&g_mx);
 }
 

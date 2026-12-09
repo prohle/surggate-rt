@@ -76,30 +76,35 @@
 <script>
 let collision = false, tachy = false;
 const $ = (id) => document.getElementById(id);
+if (location.search.includes('hold_intrusion=1')) $('fx').src = '/fixture_scene.html?hold_intrusion=1';
 const post = (p, b) => fetch(p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b || {}) }).then(r => r.json());
 const fmt = (x, d = 2) => (x >= 0 ? '+' : '') + Number(x).toFixed(d);
 
-async function toggleCollision() {
-  collision = !collision; await post('/api/collision', { on: collision });
+function syncButtons() {
   $('bCol').classList.toggle('on', collision);
   $('bColS').textContent = collision ? 'ON: commanded tip is inside the zone — click to release' : 'send the tip into the moving no-cut zone';
-}
-async function toggleTachy() {
-  tachy = !tachy; await post('/api/arrhythmia');
   $('bTac').classList.toggle('on', tachy);
   $('bTacS').textContent = tachy ? 'ON: ~165 bpm — click to restore 72 bpm' : '72 → 165 bpm synthetic ECGSYN rhythm';
+}
+async function toggleCollision() {
+  collision = !collision; await post('/api/collision', { on: collision }); syncButtons();
+}
+async function toggleTachy() {
+  tachy = !tachy; await post('/api/arrhythmia'); syncButtons();
 }
 async function killController() { await post('/api/kill'); }
 
 async function loop() {
   try {
     const d = await (await fetch('/api/tick')).json();
+    collision = !!d.collision; tachy = !!(d.cardiac && d.cardiac.arrhythmia); syncButtons();
     const down = !!d.qnx.error;
     $('down').style.display = down ? 'flex' : 'none';
     if (!down) $('fx').contentWindow.postMessage({ type: 'fixture_tick', qnx: d.qnx, qnx_off: d.qnx_fixture_off, joints: d.joints }, '*');
     const k = d.kpi;
     $('k1off').textContent = k.min_true_clearance_off_mm === null ? '—' : fmt(k.min_true_clearance_off_mm) + ' mm';
     $('k1on').textContent = k.min_true_clearance_on_mm === null ? '—' : fmt(k.min_true_clearance_on_mm) + ' mm';
+    $('k1on').className = k.min_true_clearance_on_mm === null || k.min_true_clearance_on_mm >= 0 ? 'good' : 'amb';
     $('k1s').textContent = `${k.frames} frames · inside vessel: off ${k.frames_inside_off}, on ${k.frames_inside_on} · simulated geometry`;
   } catch (e) {}
   setTimeout(loop, 110);

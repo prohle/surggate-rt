@@ -37,7 +37,13 @@ def stream(port: int, seconds: float, out: Path) -> None:
             try:
                 with socket.create_connection(("127.0.0.1", port), timeout=0.25) as s:
                     s.sendall(frame)
-                    r = json.loads(s.recv(4096).decode("utf-8"))
+                    buf = b""
+                    while b"\n" not in buf:
+                        ch = s.recv(4096)
+                        if not ch:
+                            break
+                        buf += ch
+                    r = json.loads(buf.decode("utf-8"))
                 rec.update(ok=True, frames=r["frames"], clearance_mm=r["clearance_mm"])
             except Exception as exc:  # noqa: BLE001
                 rec.update(ok=False, err=type(exc).__name__)

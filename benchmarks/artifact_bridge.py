@@ -22,7 +22,9 @@ class H(BaseHTTPRequestHandler):
     def do_POST(self):
         n = int(self.headers.get("Content-Length", 0))
         name = Path(self.path.lstrip("/")).name
-        (OUT / name).write_bytes(self.rfile.read(n))
+        dest_dir = (ROOT / "evidence") if name.endswith((".kev", ".txt")) else OUT
+        dest_dir.mkdir(parents=True, exist_ok=True)
+        (dest_dir / name).write_bytes(self.rfile.read(n))
         self.send_response(200)
         self.end_headers()
         self.wfile.write(b"OK")

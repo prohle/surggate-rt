@@ -309,7 +309,16 @@ int main(int argc, char **argv) {
                 actuator_state("RUN");
                 printf("EVT FIRST_VALID_FRAME mono_ms=%.3f\n", mono_ms());
                 fflush(stdout);
+#ifdef __QNXNTO__
+                trace_logf(_NTO_TRACE_USERFIRST, "SURGGATE_RUN pid=%d prio=62f mono_ms=%.3f", (int)getpid(), mono_ms());
+#endif
             }
+#ifdef __QNXNTO__
+            if (deflected && (g_deflections <= 5 || (g_deflections % 25) == 0)) {
+                trace_logf(_NTO_TRACE_USERFIRST + 1, "SURGGATE_DEFLECT frame=%u cmd=%.2f fix=%.2f corr=%.2f lat_us=%.2f",
+                           g_frames, clr_cmd, clr_fix, corr_mm, lat_us);
+            }
+#endif
 
             snprintf(resp, sizeof(resp),
                      "{\"os\":\"%s\",\"model\":\"alpha-beta\",\"fixture\":%d,\"predict\":%d,\"frames\":%u,\"latency_us\":%.2f,\"dt_ms\":%.2f,"

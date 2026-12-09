@@ -6,6 +6,7 @@ dist/
 build/
 .venv/
 *.kev
+!evidence/surggate.kev
 *.o
 target/build/
 reports/

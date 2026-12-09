@@ -1,0 +1,10 @@
+=== uname -a ===
+QNX noname 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+=== cat /dev/surggate/arm ===
+{"os":"QNX 8.0","device":"/dev/surggate/arm","frames":551,"deflections":276,"breaches":0,"clearance_mm":2.00,"latency_us":28.09}
+=== pidin threads & scheduling ===
+     pid tid prio STATE          name              
+ 1900563   1  62f REPLY          surggate_rt       
+ 1900563   2  10f RECEIVE        surggate_rt       
+ 1925140   1  10r REPLY          pidin             
+-rw-r--r--  1 root root 856K 2026-12-09 18:54 /tmp/surggate.kev

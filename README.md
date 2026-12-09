@@ -101,6 +101,8 @@ python studio/server.py            # http://127.0.0.1:8790
 
 The workstation has three actions and three KPIs: **Command Collision** (sends the commanded tip into the moving no-cut zone), **Inject Tachycardia** (72 → ~165 bpm synthetic rhythm), **Kill Controller** (SIGKILL on the QNX process through the supervisor); **minimum true clearance** (fixture off vs on, measured against the vessel 30 ms later), **scheduling jitter** (p99 / max from the stored benchmark artifacts) and **recovery time** (SIGKILL to listening and to first valid frame). A strip at the bottom shows the supervisor's live console lines and the simulated actuator state.
 
+![Live recording-sized 1600×900 workstation](docs/media/05_live_workstation.png)
+
 ```bash
 python evaluation/run_fixture_eval.py            # Proof 1 -> evidence/fixture_eval.json
 python tests/test_edge_cases.py 18944            # live edge cases
@@ -115,10 +117,11 @@ Frames are 106-byte OpenIGTLink v2 `TRANSFORM` messages with an **application-sp
 
 ## Where the QNX-specific parts are
 
-- `qnx/src/surggate_rt.c` — resource manager `/dev/surggate/arm` (`dispatch_create`, `resmgr_attach`, `iofunc_*`), `SCHED_FIFO` 62, `ClockCycles()` timing, process-local alpha-beta tracker and exclusion-zone projection.
-- `qnx/src/surggate_supervisor.c` — `waitpid()` supervision, controller stdout captured through a pipe, `CLOCK_MONOTONIC` event log, simulated actuator state, and a demo control port (`KILL` / `STATUS`).
+- `qnx/src/surggate_rt.c` — resource manager `/dev/surggate/arm` (`dispatch_create`, `resmgr_attach`, `iofunc_*`), `SCHED_FIFO` 62 (`62f` in `pidin`), `ClockCycles()` timing, `trace_logf(_NTO_TRACE_USERFIRST, ...)` kernel trace events, process-local alpha-beta tracker and exclusion-zone projection.
+- `qnx/src/surggate_supervisor.c` — `waitpid()` supervision, controller stdout captured through a pipe, `CLOCK_MONOTONIC` event log + `trace_logf` user trace events, simulated actuator state, and a demo control port (`KILL` / `STATUS`).
 - `qnx/src/rt_jitter_bench.c` — standalone periodic benchmark (`ClockPeriod`, `clock_nanosleep`).
-- `qnx/build.sh` — `qcc -Vgcc_ntox86_64` build for all three.
+- `qnx/build.sh` & `qnx/Makefile` — `qcc -Vgcc_ntox86_64` build for all three.
+- `evidence/surggate.kev` & `evidence/qnx_kernel_trace_excerpt.txt` — 4-second QNX 8.0.0 (`procnto-smp-instr`) kernel trace captured on the guest with `/system/bin/tracelogger` and decoded with `traceprinter` (shows `KER_CALL :SIGNAL_KILL/26`, `USREVENT` deflection/fault markers, and `/dev/surggate/arm` path-manager attachment), alongside `evidence/qnx_guest_inspect.txt` (`uname -a`, `cat /dev/surggate/arm`, `pidin` thread states).
 
 ## Other material
 

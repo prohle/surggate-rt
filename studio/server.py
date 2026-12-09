@@ -42,11 +42,25 @@ def _kpi_snapshot() -> dict:
             "frames_inside_on": KPI["inside_on"], "frames_inside_off": KPI["inside_off"]}
 
 
+def _recv_line(s: socket.socket, limit: int = 65536) -> str:
+    chunks: list[bytes] = []
+    total = 0
+    while total < limit:
+        chunk = s.recv(4096)
+        if not chunk:
+            break
+        chunks.append(chunk)
+        total += len(chunk)
+        if b"\n" in chunk:
+            break
+    return b"".join(chunks).decode("utf-8", errors="replace").strip()
+
+
 def _supervisor(cmd: str) -> dict:
     try:
         with socket.create_connection(SUP_ADDR, timeout=1.5) as s:
             s.sendall((cmd + "\n").encode())
-            return json.loads(s.recv(16384).decode("utf-8", errors="replace").strip())
+            return json.loads(_recv_line(s))
     except Exception as exc:  # noqa: BLE001
         return {"ok": False, "error": str(exc), "lines": [], "fault": None, "actuator": "UNREACHABLE"}
 
@@ -65,8 +79,7 @@ def _send_igtl(addr: tuple[str, int], frame: bytes) -> dict:
     try:
         with socket.create_connection(addr, timeout=1.0) as s:
             s.sendall(frame)
-            raw = s.recv(4096).decode("utf-8", errors="replace").strip()
-            return json.loads(raw)
+            return json.loads(_recv_line(s))
     except Exception as exc:
         return {"error": str(exc), "latency_us": 0.0, "clearance_mm": 0.0, "deflected": 0, "breaches": 0}
 
@@ -193,6 +206,7 @@ class SurgGateHandler(BaseHTTPRequestHandler):
             payload = {
                 "cardiac": c.__dict__,
                 "joints": JOINTS,
+                "collision": JOINTS == COLLISION_POSE,
                 "qnx": qnx_res,
                 "qnx_fixture_off": qnx_off,
                 "qnx_stats": _stats(QNX_LATS),
@@ -235,7 +249,7 @@ class SurgGateHandler(BaseHTTPRequestHandler):
             def raw_qnx(data: bytes) -> str:
                 with socket.create_connection(QNX_ADDR, timeout=1.5) as s:
                     s.sendall(data)
-                    return s.recv(4096).decode("utf-8", errors="replace").strip()
+                    return _recv_line(s)
             results = []
             # 1. NaN
             r1 = json.loads(raw_qnx(pack_openigtlink_transform("PhysioNet_ECGSYN", float("nan"), 12.0, 6.0, 18.0, 22.0, 0.0)))
