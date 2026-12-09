@@ -137,7 +137,7 @@
 <script>
 if (location.search.indexOf('embed=1') >= 0) {
   const st = document.createElement('style');
-  st.textContent = '#pins-layer,.pin-marker,#ui,#hud,.panel,.controls,#controls,#sidebar,#overlay,#legend,#ecg-container,#header,header,aside,.hud,.ui-panel,.floating-panel,div[id*="panel"],div[class*="panel"]{display:none!important;}';
+  st.textContent = '#pins-layer,.pin-marker,#ui,#hud,.panel,.controls,#controls,#sidebar,#overlay,#legend,#ecg-container,#header,header,aside,footer,.hud,.ui-panel,.floating-panel,div[id*="panel"],div[class*="panel"]{display:none!important;}';
   document.head.appendChild(st);
 }
 </script>
@@ -1074,6 +1074,8 @@ if (location.search.indexOf('embed=1') >= 0) {
         materials.pericardium,
         materials.myocardiumLV,
         materials.myocardiumRV,
+        materials.endocardium,
+        materials.septum,
         materials.atriumRight,
         materials.atriumLeft,
         materials.aorta,
@@ -2558,7 +2560,7 @@ if (location.search.indexOf('embed=1') >= 0) {
       let loopStarted = false;
 
       function animate() {
-        requestAnimationFrame(animate);
+        if (!window._sgStopAnim) requestAnimationFrame(animate);
 
         const dt = Math.min(clock.getDelta(), 0.05);
 
@@ -2765,7 +2767,11 @@ if (location.search.indexOf('embed=1') >= 0) {
 
         controls.update();
         updateProjectedPins();
-        renderer.render(scene, camera);
+        if (window._sgCustomRender) {
+          window._sgCustomRender(renderer, scene, camera, controls);
+        } else {
+          renderer.render(scene, camera);
+        }
       }
 
       // =========================================================================
@@ -2790,301 +2796,695 @@ if (location.search.indexOf('embed=1') >= 0) {
         window.addEventListener('load', startSimulation);
       }
     })();
-  
-// === SurgGate-RT Live QNX 8.0 Articulated Surgical Instrument & Virtual-Fixture Bridge ===
+
+// === SurgGate-RT Live QNX 8.0 Steerable TAVR, CoCr Heart Valve & Split/Full Bridge ON heart.html ===
 (function() {
-  let sgGroup = null, sgShaft = null, sgWrist = null, sgJawL = null, sgJawR = null;
-  let sgGhostTip = null, sgDeflectLine = null, sgZone = null, sgHalo = null;
-  let sgStent = null, sgCutRing = null, sgBalloon = null, sgCalcified = null, sgArchCurve = null, sgCatheter = null, sgGuidewire = null, sgStentDeploy = 0.0;
-  let sgCalloutSvg = null, sgCalloutLine = null, sgCalloutDot = null, sgCalloutBox = null, sgLabelsVisible = false;
-  const TROCAR = new THREE.Vector3(3.1, 2.2, 3.6);
-  const UP = new THREE.Vector3(0, 1, 0);
+  const params = new URLSearchParams(location.search);
+  const isEmbed = params.get('embed') === '1';
+  const holdIntrusion = params.get('hold_intrusion') === '1';
+  const holdDeployed = params.get('hold_deployed') === '1';
+  let splitMode = params.get('split') !== '0' && (isEmbed || holdIntrusion || holdDeployed);
+  let lockedFrame = false;
 
-  function ensureCallout() {
-    if (sgCalloutSvg) return;
-    sgCalloutSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    sgCalloutSvg.setAttribute('style', 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:40;');
-    sgCalloutSvg.innerHTML = '<defs><marker id="sgArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/></marker></defs><line id="sgLine" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="3,2" marker-end="url(#sgArrow)"/><circle id="sgDot" r="4" fill="#38bdf8"/>';
-    document.body.appendChild(sgCalloutSvg);
-    sgCalloutLine = sgCalloutSvg.querySelector('#sgLine');
-    sgCalloutDot = sgCalloutSvg.querySelector('#sgDot');
+  // Exact anatomical anchor inside heart.html's heartRoot:
+  //   aorticValve center = (0.06, 0.72, -0.02), radius = 0.22 (= 12.0 mm human aortic annulus)
+  const AV_ORIGIN = new THREE.Vector3(0.06, 0.72, -0.02);
+  const MM = 0.22 / 12.0; // 0.0183333 heartRoot units per millimeter
+  const UP_Y = new THREE.Vector3(0, 1, 0);
 
-    sgCalloutBox = document.createElement('div');
-    sgCalloutBox.setAttribute('style', 'position:fixed;pointer-events:none;z-index:41;padding:6px 11px;border-radius:8px;background:rgba(7,11,20,0.82);backdrop-filter:blur(10px);border:1px solid rgba(56,189,248,0.45);color:#f1f5f9;font:600 11px Inter,sans-serif;letter-spacing:0.04em;white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,0.5);');
-    document.body.appendChild(sgCalloutBox);
-  }
-
-  function ensureSurgArm() {
-    const sc = window._sgScene;
-    if (sgGroup || typeof THREE === 'undefined' || !sc) return;
-    sgGroup = new THREE.Group();
-
-    // 1. Coronary Ostia No-Cut Virtual-Fixture Volume at Exact Aortic Valve (0.06, 0.72, -0.02)
-    sgZone = new THREE.Mesh(
-      new THREE.SphereGeometry(0.32, 24, 24),
-      new THREE.MeshBasicMaterial({ color: 0xef4444, wireframe: true, transparent: true, opacity: 0.35 })
-    );
-    sgZone.position.set(0.06, 0.72, -0.02);
-    sgGroup.add(sgZone);
-
-    sgHalo = new THREE.Mesh(
-      new THREE.TorusGeometry(0.34, 0.018, 12, 36),
-      new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.85 })
-    );
-    sgHalo.position.copy(sgZone.position);
-    sgHalo.rotation.x = Math.PI / 2;
-    sgGroup.add(sgHalo);
-
-    // 2. Exact Aorta Centerline from heart.html (Descending Aorta -> Arch -> Ascending Aorta -> Aortic Valve)
-    sgArchCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0.32, -1.64, -0.90),
-      new THREE.Vector3(0.44,  1.15, -0.86),
-      new THREE.Vector3(0.46,  2.08, -0.52),
-      new THREE.Vector3(0.10,  2.18, -0.10),
-      new THREE.Vector3(-0.08, 1.48,  0.04),
-      new THREE.Vector3(0.06,  0.72, -0.02)
-    ]);
-    sgCatheter = new THREE.Mesh(
-      new THREE.TubeGeometry(sgArchCurve, 64, 0.085, 14, false),
-      new THREE.MeshStandardMaterial({ color: 0x2563eb, emissive: 0x1d4ed8, emissiveIntensity: 0.35, roughness: 0.25, metalness: 0.2 })
-    );
-    sgCatheter.geometry.setDrawRange(0, 0);
-    sgGroup.add(sgCatheter);
-
-    // Exact Extra-Stiff Guidewire running through Aorta -> Aortic Valve -> Left Ventricle Apex
-    const wireCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0.32, -1.64, -0.90),
-      new THREE.Vector3(0.44,  1.15, -0.86),
-      new THREE.Vector3(0.46,  2.08, -0.52),
-      new THREE.Vector3(0.10,  2.18, -0.10),
-      new THREE.Vector3(-0.08, 1.48,  0.04),
-      new THREE.Vector3(0.06,  0.72, -0.02),
-      new THREE.Vector3(0.18, -0.15,  0.12),
-      new THREE.Vector3(0.35, -1.05,  0.18)
-    ]);
-    sgGuidewire = new THREE.Mesh(
-      new THREE.TubeGeometry(wireCurve, 72, 0.024, 8, false),
-      new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0x94a3b8, emissiveIntensity: 0.35, metalness: 0.95, roughness: 0.12 })
-    );
-    sgGuidewire.geometry.setDrawRange(0, 0);
-    sgGroup.add(sgGuidewire);
-
-    // 3. Secondary straight shaft hidden in Transfemoral TAVR mode (catheter + guidewire traverse the Aortic Arch)
-    sgShaft = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.065, 0.075, 1.0, 14),
-      new THREE.MeshStandardMaterial({ color: 0x64748b, emissive: 0x0f172a, metalness: 0.85, roughness: 0.2 })
-    );
-    sgShaft.visible = false;
-    sgGroup.add(sgShaft);
-
-    // 4. Hidden in Transfemoral TAVR mode
-    sgWrist = new THREE.Group();
-    sgWrist.visible = false;
-    const jawMat = new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x059669, emissiveIntensity: 0.45, metalness: 0.8, roughness: 0.18 });
-    sgJawL = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.48, 12), jawMat);
-    sgJawR = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.48, 12), jawMat);
-    sgWrist.add(sgJawL, sgJawR);
-    sgGroup.add(sgWrist);
-
-    // 5. Ghost Commanded Tooltip + Deflection Vector
-    sgGhostTip = new THREE.Mesh(
-      new THREE.SphereGeometry(0.14, 16, 16),
-      new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.78 })
-    );
-    sgGhostTip.visible = false;
-    sgGroup.add(sgGhostTip);
-
-    const defGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
-    sgDeflectLine = new THREE.Line(defGeo, new THREE.LineBasicMaterial({ color: 0xf59e0b }));
-    sgDeflectLine.visible = false;
-    sgGroup.add(sgDeflectLine);
-
-    // 6. Accurate Balloon-Expandable Cobalt-Chromium Stent-Valve sized to real Aorta (r=0.28) at Exact Aortic Valve (0.06, 0.72, -0.02)
-    sgStent = new THREE.Group();
-    const stentMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.28, 0.28, 0.38, 16, 4, true),
-      new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0x38bdf8, emissiveIntensity: 0.45, wireframe: true, metalness: 0.95, roughness: 0.1 })
-    );
-    const petSkirt = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.285, 0.285, 0.16, 24, 1, true),
-      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7, side: THREE.DoubleSide })
-    );
-    petSkirt.position.y = -0.11;
-    const noseCone = new THREE.Mesh(
-      new THREE.ConeGeometry(0.07, 0.18, 14),
-      new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.3 })
-    );
-    noseCone.position.y = -0.26; noseCone.rotation.x = Math.PI;
-    const leafletMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, side: THREE.DoubleSide, roughness: 0.35 });
-    for (let k = 0; k < 3; k++) {
-      const lf = new THREE.Mesh(new THREE.CircleGeometry(0.24, 16, 0, Math.PI * 0.62), leafletMat);
-      lf.rotation.x = Math.PI / 2 - 0.25;
-      lf.rotation.z = (k * 2 * Math.PI) / 3;
-      sgStent.add(lf);
-    }
-    sgStent.add(stentMesh, petSkirt, noseCone);
-    sgStent.position.set(0.06, 0.72, -0.02);
-    sgStent.visible = false;
-    sgGroup.add(sgStent);
-
-    // 6b. Translucent Deployment Balloon inside Exact Aortic Valve (0.06, 0.72, -0.02)
-    sgBalloon = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.26, 0.26, 0.52, 20),
-      new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.5, transparent: true, opacity: 0.52, roughness: 0.12 })
-    );
-    sgBalloon.position.set(0.06, 0.72, -0.02);
-    sgBalloon.visible = false;
-    sgGroup.add(sgBalloon);
-
-    // 6c. Calcified Native Stenotic Aortic Leaflets at Exact Aortic Valve
-    sgCalcified = new THREE.Group();
-    const calcMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.85, side: THREE.DoubleSide });
-    for (let k = 0; k < 3; k++) {
-      const cLeaf = new THREE.Mesh(new THREE.DodecahedronGeometry(0.09, 0), calcMat);
-      const ang = (k * 2 * Math.PI) / 3;
-      cLeaf.position.set(Math.cos(ang) * 0.12, 0, Math.sin(ang) * 0.12);
-      cLeaf.userData.ang = ang;
-      sgCalcified.add(cLeaf);
-    }
-    sgCalcified.position.set(0.06, 0.72, -0.02);
-    sgGroup.add(sgCalcified);
-
-    // 7. Precision Surgical Annulus Ring at Exact Aortic Valve
-    sgCutRing = new THREE.Mesh(
-      new THREE.TorusGeometry(0.30, 0.016, 12, 36),
-      new THREE.MeshBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.9 })
-    );
-    sgCutRing.position.set(0.06, 0.72, -0.02);
-    sgCutRing.rotation.x = Math.PI / 2;
-    sgCutRing.visible = true;
-    sgGroup.add(sgCutRing);
-
-    (window._sgHeartRoot || sc).add(sgGroup);
-  }
-
-  // Auto-open the heart on load in ?embed=1 mode so chambers, valves & surgical arm are immediately visible
-  if (location.search.indexOf('embed=1') >= 0) {
-    setTimeout(() => {
-      const ant = document.querySelector('button[data-layer="anteriorWall"]');
-      if (ant && ant.classList.contains('active')) ant.click();
-      const peri = document.querySelector('button[data-layer="pericardium"]');
-      if (peri && peri.classList.contains('active')) peri.click();
-      const sl = document.getElementById('cutaway-slider');
-      if (sl) { sl.value = '60'; sl.dispatchEvent(new Event('input', { bubbles: true })); }
-      ensureSurgArm();
-    }, 600);
-  }
+  // Orthonormal basis (EX, EY, EZ) in heartRoot space:
+  //   +Z (EZ) = Ascending Aorta axis from aorticValve (0.06, 0.72, -0.02) -> (-0.08, 1.48, 0.04)
+  //   -X      = Left Main Coronary Ostium direction toward ladMesh (0.24, 0.78, 0.16) so LCA collision is in clear profile!
+  const EZ = new THREE.Vector3(-0.14, 0.76, 0.06).normalize();
+  const lcaRaw = new THREE.Vector3(0.22, 0.06, 0.16);
+  lcaRaw.addScaledVector(EZ, -lcaRaw.dot(EZ)).normalize();
+  const EX = lcaRaw.clone().negate(); // -X in surggate_rt.c (-11 mm) maps straight onto heart.html's Left Coronary Ostium!
+  const EY = new THREE.Vector3().crossVectors(EZ, EX).normalize();
 
   function mapMM(pt) {
-    return new THREE.Vector3(
-      0.65 + (pt[0] - 22.0) * 0.045,
-      0.25 + (pt[1] - 12.0) * 0.045,
-      1.35 + (pt[2] - 6.0) * 0.045
+    return new THREE.Vector3()
+      .copy(AV_ORIGIN)
+      .addScaledVector(EX, pt[0] * MM)
+      .addScaledVector(EY, pt[1] * MM)
+      .addScaledVector(EZ, pt[2] * MM);
+  }
+
+  function orientMesh(mesh, a, b) {
+    const dir = new THREE.Vector3().subVectors(b, a);
+    const len = dir.length();
+    if (len < 1e-5) { mesh.visible = false; return; }
+    mesh.visible = true;
+    mesh.position.copy(a).addScaledVector(dir, 0.5);
+    mesh.scale.set(1, len, 1);
+    mesh.quaternion.setFromUnitVectors(UP_Y, dir.normalize());
+  }
+
+  // Build crisp Split/Full HUD overlay inside heart.html when embedded or capturing
+  let hudEl = null;
+  function ensureHud() {
+    if (hudEl || (!isEmbed && !holdIntrusion && !holdDeployed)) return;
+    const st = document.createElement('style');
+    st.textContent = `
+      #sg-hud { position:fixed; inset:0; pointer-events:none; z-index:35; font-family:Inter,"Segoe UI",system-ui,sans-serif; color:#f1f5f9; }
+      #sg-hud .sg-half { position:absolute; top:0; bottom:66px; width:50%; }
+      #sg-hud #sgL { left:0; border-right:2px solid rgba(148,163,184,.42); }
+      #sg-hud #sgR { left:50%; }
+      #sg-hud.full #sgL { display:none; }
+      #sg-hud.full #sgR { left:0; width:100%; }
+      #sg-hud .sg-cap { position:absolute; top:0; left:0; right:0; padding:8px 16px 12px; background:linear-gradient(180deg,rgba(4,7,15,.88) 0%,rgba(4,7,15,.52) 72%,transparent 100%); text-shadow:0 2px 10px rgba(0,0,0,.95); }
+      #sg-hud .sg-t { font-size:18px; font-weight:800; letter-spacing:.04em; color:#e2e8f0; text-transform:uppercase; }
+      #sg-hud .sg-big { font-size:48px; font-weight:900; font-variant-numeric:tabular-nums; line-height:1.03; margin-top:2px; }
+      #sg-hud .sg-s { font-size:19px; font-weight:700; margin-top:2px; }
+      #sg-hud .sg-hw { position:absolute; bottom:10px; left:16px; font-size:15px; font-weight:700; color:#cbd5e1; background:rgba(6,10,20,.82); border:1px solid rgba(148,163,184,.3); border-radius:8px; padding:4px 10px; font-variant-numeric:tabular-nums; }
+      #sg-hud .sg-bot { position:absolute; left:0; right:0; bottom:0; padding:6px 16px 8px; background:rgba(5,8,16,.92); border-top:1px solid rgba(148,163,184,.32); }
+      #sg-hud #sgAnn { font-size:19px; font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+      #sg-hud #sgLeg { font-size:16.5px; font-weight:600; margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+      #sg-hud #sgLeg span { margin-right:16px; }
+      #sg-hud #sgLeg i { display:inline-block; width:12px; height:12px; border-radius:50%; margin-right:6px; vertical-align:-1px; }
+      #sg-hud #sgLeg i.arr { width:16px; height:5px; border-radius:2px; vertical-align:2px; background:#fbbf24; }
+      .sg-bad { color:#f87171; } .sg-good { color:#34d399; } .sg-amb { color:#fbbf24; } .sg-acc { color:#38bdf8; } .sg-mut { color:#94a3b8; }
+    `;
+    document.head.appendChild(st);
+    hudEl = document.createElement('div');
+    hudEl.id = 'sg-hud';
+    if (!splitMode) hudEl.classList.add('full');
+    hudEl.innerHTML = `
+      <div class="sg-half" id="sgL">
+        <div class="sg-cap">
+          <div class="sg-t">FIXTURE OFF · Unfiltered 14F Steerable Catheter</div>
+          <div class="sg-big" id="sgLBig">—</div>
+          <div class="sg-s" id="sgLSub">waiting for QNX 8.0 frames…</div>
+        </div>
+        <div class="sg-hw" id="sgLHw">Cmd Pull-Wire: — · Balloon: —</div>
+      </div>
+      <div class="sg-half" id="sgR">
+        <div class="sg-cap">
+          <div class="sg-t" id="sgRTitle">FIXTURE ON · QNX 8.0 Gate + Balloon Interlock</div>
+          <div class="sg-big" id="sgRBig">—</div>
+          <div class="sg-s" id="sgRSub"></div>
+        </div>
+        <div class="sg-hw" id="sgRHw">QNX Pull-Wire: — · Interlock: —</div>
+      </div>
+      <div class="sg-bot">
+        <div id="sgAnn">waiting for QNX 8.0 controller telemetry…</div>
+        <div id="sgLeg">
+          <span><i style="background:#dc2626"></i>LCA ostium (4 mm)</span>
+          <span><i style="border:2px solid #22d3ee"></i>predicted +30 ms</span>
+          <span><i style="border:2px dashed #f59e0b"></i>ostial no-cut zone (6 mm)</span>
+          <span><i style="background:#ef4444"></i>commanded catheter tip</span>
+          <span><i style="background:#10b981"></i>QNX-steered CoCr valve</span>
+          <span><i class="arr"></i>correction vector</span>
+          <span class="sg-mut">· drag to orbit · scroll to zoom · simulated anatomy &amp; CRTK drive</span>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(hudEl);
+  }
+
+  let sgBuilt = false;
+  let sgGroup = null, cmdAssy = null, ghostAssy = null, qnxAssy = null;
+  let measSphere = null, predSphere = null, exclWireM = null, exclWireP = null;
+  let cmdMarker = null, fixMarker = null, corrShaft = null, corrHead = null;
+  let flexWheelMesh = null, carriageBody = null, calcGroup = null;
+  let lastData = null, corrActive = false;
+
+  function createDeliveryAssembly(isGhost) {
+    const grp = new THREE.Group();
+    const flexMat = isGhost
+      ? new THREE.MeshBasicMaterial({ color: 0xef4444, wireframe: true, transparent: true, opacity: 0.48 })
+      : new THREE.MeshPhysicalMaterial({ color: 0x2563eb, emissive: 0x1e40af, emissiveIntensity: 0.28, roughness: 0.22, clearcoat: 0.7 });
+    const flexSegs = [];
+    for (let i = 0; i < 14; i++) {
+      const seg = new THREE.Mesh(new THREE.CylinderGeometry(2.05 * MM, 2.05 * MM, 1, 14), flexMat);
+      grp.add(seg);
+      flexSegs.push(seg);
+    }
+    const roBand = new THREE.Mesh(
+      new THREE.CylinderGeometry(2.22 * MM, 2.22 * MM, 1, 16),
+      new THREE.MeshStandardMaterial({ color: isGhost ? 0xf87171 : 0xfbbf24, metalness: 0.92, roughness: 0.16, transparent: isGhost, opacity: isGhost ? 0.45 : 1.0 })
     );
+    grp.add(roBand);
+    const innerShaft = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.05 * MM, 1.05 * MM, 1, 12),
+      new THREE.MeshStandardMaterial({ color: isGhost ? 0xef4444 : 0xe2e8f0, metalness: 0.82, roughness: 0.2, transparent: isGhost, opacity: isGhost ? 0.42 : 1.0 })
+    );
+    grp.add(innerShaft);
+
+    const head = new THREE.Group();
+    grp.add(head);
+
+    // Translucent Coaxial Dog-Bone Deployment Balloon (scaled in MM)
+    const balPts = [
+      new THREE.Vector2(1.1 * MM, -11.0 * MM),
+      new THREE.Vector2(5.4 * MM,  -7.2 * MM),
+      new THREE.Vector2(4.9 * MM,   0.0),
+      new THREE.Vector2(5.4 * MM,   7.2 * MM),
+      new THREE.Vector2(1.1 * MM,  11.0 * MM),
+    ];
+    const balloon = new THREE.Mesh(
+      new THREE.LatheGeometry(balPts, 24),
+      new THREE.MeshPhysicalMaterial({
+        color: isGhost ? 0xef4444 : 0x38bdf8,
+        emissive: isGhost ? 0x991b1b : 0x0284c7,
+        emissiveIntensity: 0.4, roughness: 0.12, clearcoat: 0.85,
+        transparent: true, opacity: isGhost ? 0.24 : 0.46, depthWrite: false
+      })
+    );
+    head.add(balloon);
+
+    // 72-Strut Cobalt-Chromium Open-Cell Diamond-Lattice Stent Frame (12 crowns x 3 rows)
+    const stentGroup = new THREE.Group();
+    const strutMat = isGhost
+      ? new THREE.MeshBasicMaterial({ color: 0xf87171, transparent: true, opacity: 0.42 })
+      : new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0x64748b, emissiveIntensity: 0.25, metalness: 0.95, roughness: 0.1 });
+    const struts = [];
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 12; c++) {
+        for (const dir of [0, 1]) {
+          const st = new THREE.Mesh(new THREE.CylinderGeometry(0.22 * MM, 0.22 * MM, 1, 7), strutMat);
+          stentGroup.add(st);
+          struts.push({ mesh: st, r, c, dir });
+        }
+      }
+    }
+
+    // White PET Inflow Sealing Skirt
+    const petSkirt = new THREE.Mesh(
+      new THREE.CylinderGeometry(1, 1, 1, 28, 1, true),
+      new THREE.MeshStandardMaterial({
+        color: isGhost ? 0xfca5a5 : 0xffffff, roughness: 0.65, side: THREE.DoubleSide,
+        transparent: isGhost, opacity: isGhost ? 0.28 : 0.95
+      })
+    );
+    stentGroup.add(petSkirt);
+
+    // 3 Bioprosthetic Pericardial Leaflets inside the stent frame
+    const bioLeaflets = [];
+    if (!isGhost) {
+      const bioMat = new THREE.MeshPhysicalMaterial({
+        color: 0xfef3c7, emissive: 0x451a03, emissiveIntensity: 0.14, roughness: 0.3, clearcoat: 0.35, side: THREE.DoubleSide
+      });
+      for (let k = 0; k < 3; k++) {
+        const piv = new THREE.Group();
+        piv.rotation.y = (k * 2 * Math.PI) / 3;
+        const lf = new THREE.Mesh(new THREE.CircleGeometry(0.92, 16, 0, Math.PI * 0.64), bioMat);
+        lf.rotation.x = Math.PI / 2;
+        piv.add(lf);
+        stentGroup.add(piv);
+        bioLeaflets.push(lf);
+      }
+    }
+    head.add(stentGroup);
+
+    // Yellow Atraumatic Tapered Distal Nosecone
+    const nosecone = new THREE.Mesh(
+      new THREE.ConeGeometry(1.65 * MM, 5.0 * MM, 16),
+      new THREE.MeshStandardMaterial({
+        color: isGhost ? 0xef4444 : 0xeab308, emissive: isGhost ? 0x7f1d1d : 0x713f12, emissiveIntensity: 0.25,
+        roughness: 0.28, transparent: isGhost, opacity: isGhost ? 0.38 : 1.0
+      })
+    );
+    nosecone.rotation.z = Math.PI;
+    nosecone.position.y = -11.4 * MM;
+    head.add(nosecone);
+
+    sgGroup.add(grp);
+    return { grp, flexSegs, roBand, innerShaft, head, balloon, struts, petSkirt, bioLeaflets };
+  }
+
+  function updateStentAndBalloon(assy, deployFrac, balloonAtm, valveOpenFrac) {
+    const rad = (3.75 + deployFrac * 8.15) * MM; // 7.5 mm crimped -> 23.8 mm (= 0.218 heart units, exact aorticValve fit!)
+    const height = (18.0 - deployFrac * 3.2) * MM;
+    const rowH = height / 3;
+    assy.struts.forEach(({ mesh, r, c, dir }) => {
+      const y0 = -height * 0.5 + r * rowH, y1 = y0 + rowH;
+      const a0 = ((c + (r % 2) * 0.5) / 12) * Math.PI * 2;
+      const a1 = ((c + (dir === 0 ? 0.5 : -0.5) + (r % 2) * 0.5) / 12) * Math.PI * 2;
+      orientMesh(
+        mesh,
+        new THREE.Vector3(Math.cos(a0) * rad, y0, Math.sin(a0) * rad),
+        new THREE.Vector3(Math.cos(a1) * rad, y1, Math.sin(a1) * rad)
+      );
+    });
+    assy.petSkirt.scale.set(rad * 1.01, height * 0.38, rad * 1.01);
+    assy.petSkirt.position.y = -height * 0.31;
+
+    const bFrac = Math.max(0, Math.min(1.08, balloonAtm / 6.0));
+    assy.balloon.visible = balloonAtm > 0.08;
+    const bScale = (3.1 + bFrac * 9.2) / 5.0;
+    assy.balloon.scale.set(bScale, 1.0, bScale);
+
+    assy.bioLeaflets.forEach(lf => {
+      lf.scale.setScalar(rad * 0.94);
+      const openAng = deployFrac > 0.45 ? valveOpenFrac * 0.85 : 0.05;
+      lf.rotation.x = Math.PI / 2 - openAng;
+    });
+  }
+
+  function poseDeliveryAssembly(assy, joints, tipMM) {
+    const pitch = (joints[0] || 0) * Math.PI / 180;
+    const yaw = (joints[1] || 0) * Math.PI / 180;
+    const theta = Math.hypot(pitch, yaw);
+    const L = 26.0, z0 = 32.0;
+    const N = assy.flexSegs.length;
+
+    const arcPt = (sFrac) => {
+      const s = sFrac * L, th = sFrac * theta;
+      if (theta < 1e-5) return mapMM([0, 0, z0 - s]);
+      const r = (L / theta) * (1 - Math.cos(th));
+      const zd = (L / theta) * Math.sin(th);
+      return mapMM([r * (pitch / theta), r * (yaw / theta), z0 - zd]);
+    };
+
+    for (let i = 0; i < N; i++) orientMesh(assy.flexSegs[i], arcPt(i / N), arcPt((i + 1) / N));
+    const flexEnd = arcPt(1.0), preEnd = arcPt(0.90);
+    const tipPos = mapMM(tipMM);
+    const tangent = new THREE.Vector3().subVectors(flexEnd, preEnd).normalize();
+
+    orientMesh(assy.roBand, preEnd, flexEnd);
+    orientMesh(assy.innerShaft, flexEnd, tipPos);
+
+    // Build orthonormal head orientation so local -Y points along distal catheter advancement tangent
+    assy.head.position.copy(tipPos);
+    assy.head.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), tangent);
+  }
+
+  function ensureSurgHardware() {
+    const hr = window._sgHeartRoot || window._sgScene;
+    if (sgBuilt || typeof THREE === 'undefined' || !hr) return;
+    sgBuilt = true;
+    ensureHud();
+
+    sgGroup = new THREE.Group();
+    hr.add(sgGroup);
+
+    const sheathExit = mapMM([0, 0, 32.0]);
+
+    // 1. Proximal 14F Blue Braided Guide Sheath curving through heart.html's exact Aortic Arch -> Ascending Aorta
+    const archSheathCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.32, -1.64, -0.90),
+      new THREE.Vector3(0.44,  1.15, -0.86),
+      new THREE.Vector3(0.46,  2.08, -0.52),
+      new THREE.Vector3(0.10,  2.18, -0.10),
+      new THREE.Vector3(-0.07, 1.56,  0.04),
+      sheathExit,
+    ]);
+    sgGroup.add(new THREE.Mesh(
+      new THREE.TubeGeometry(archSheathCurve, 56, 2.35 * MM, 16, false),
+      new THREE.MeshPhysicalMaterial({ color: 0x1d4ed8, emissive: 0x1e3a8a, emissiveIntensity: 0.28, roughness: 0.24, clearcoat: 0.65 })
+    ));
+    const collar = new THREE.Mesh(
+      new THREE.CylinderGeometry(2.55 * MM, 2.55 * MM, 1, 18),
+      new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.92, roughness: 0.16 })
+    );
+    orientMesh(collar, mapMM([0, 0, 34.4]), sheathExit);
+    sgGroup.add(collar);
+
+    // 2. 0.035" Extra-Stiff Stainless Guidewire (Descending Aorta -> Arch -> Aortic Valve -> J-Loop in LV Apex!)
+    const gwCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.32, -1.78, -0.90),
+      new THREE.Vector3(0.44,  1.15, -0.86),
+      new THREE.Vector3(0.46,  2.08, -0.52),
+      new THREE.Vector3(0.10,  2.18, -0.10),
+      sheathExit,
+      AV_ORIGIN.clone(),
+      new THREE.Vector3(0.28, -0.22, -0.04),
+      new THREE.Vector3(0.52, -0.96, -0.05),
+      new THREE.Vector3(0.40, -1.10,  0.04),
+      new THREE.Vector3(0.28, -0.88,  0.02),
+    ]);
+    sgGroup.add(new THREE.Mesh(
+      new THREE.TubeGeometry(gwCurve, 88, 0.45 * MM, 10, false),
+      new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.95, roughness: 0.12 })
+    ));
+
+    // 3. Motorized Robotic Catheter Drive Carriage & Steerable Delivery Handle at Descending Aortic Entry
+    const dock = new THREE.Group();
+    dock.position.set(0.32, -1.64, -0.90);
+    const railMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.9, roughness: 0.2 });
+    for (const dx of [-0.07, 0.07]) {
+      const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.48, 12), railMat);
+      rail.position.set(dx, -0.12, 0);
+      dock.add(rail);
+    }
+    carriageBody = new THREE.Group();
+    carriageBody.add(new THREE.Mesh(
+      new THREE.CylinderGeometry(0.075, 0.09, 0.28, 20),
+      new THREE.MeshPhysicalMaterial({ color: 0xf1f5f9, roughness: 0.26, metalness: 0.15, clearcoat: 0.5 })
+    ));
+    flexWheelMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.105, 0.105, 0.055, 18),
+      new THREE.MeshStandardMaterial({ color: 0x1e40af, roughness: 0.32, metalness: 0.2 })
+    );
+    flexWheelMesh.position.y = 0.10;
+    carriageBody.add(flexWheelMesh);
+    dock.add(carriageBody);
+    sgGroup.add(dock);
+
+    // 4. Stenotic Chalky Calcific Nodules on heart.html's Native Aortic Valve Cusps (pushed aside as stent deploys)
+    calcGroup = new THREE.Group();
+    const calcMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0x713f12, emissiveIntensity: 0.22, roughness: 0.85 });
+    for (let k = 0; k < 6; k++) {
+      const ang = (k / 6) * Math.PI * 2;
+      const nod = new THREE.Mesh(new THREE.DodecahedronGeometry(1.15 * MM, 0), calcMat);
+      nod.userData.ang = ang;
+      calcGroup.add(nod);
+    }
+    sgGroup.add(calcGroup);
+
+    // 5. Three Continuum Delivery Assemblies (Left Fixture-OFF, Right Red Ghost, Right QNX-Steered)
+    cmdAssy = createDeliveryAssembly(false);
+    ghostAssy = createDeliveryAssembly(true);
+    qnxAssy = createDeliveryAssembly(false);
+
+    // 6. Five Audit Geometric Proof Objects Bound 1:1 to QNX 8.0 Millimeter Telemetry
+    const mk = (geo, mat) => { const m = new THREE.Mesh(geo, mat); sgGroup.add(m); return m; };
+    measSphere = mk(new THREE.SphereGeometry(4.0 * MM, 22, 16), new THREE.MeshStandardMaterial({
+      color: 0xdc2626, emissive: 0x7f1d1d, emissiveIntensity: 0.6, roughness: 0.35, transparent: true, opacity: 0.45, depthWrite: false
+    }));
+    predSphere = mk(new THREE.SphereGeometry(4.0 * MM, 14, 10), new THREE.MeshBasicMaterial({
+      color: 0x22d3ee, wireframe: true, transparent: true, opacity: 0.88
+    }));
+    exclWireM = mk(new THREE.SphereGeometry(6.0 * MM, 16, 12), new THREE.MeshBasicMaterial({
+      color: 0xf59e0b, wireframe: true, transparent: true, opacity: 0.42
+    }));
+    exclWireP = mk(new THREE.SphereGeometry(6.0 * MM, 14, 10), new THREE.MeshBasicMaterial({
+      color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.24
+    }));
+    cmdMarker = mk(new THREE.SphereGeometry(1.25 * MM, 18, 18), new THREE.MeshStandardMaterial({
+      color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 1.15, roughness: 0.2
+    }));
+    fixMarker = mk(new THREE.SphereGeometry(1.30 * MM, 18, 18), new THREE.MeshStandardMaterial({
+      color: 0x10b981, emissive: 0x059669, emissiveIntensity: 1.15, roughness: 0.2
+    }));
+    corrShaft = mk(new THREE.CylinderGeometry(0.48 * MM, 0.48 * MM, 1, 16), new THREE.MeshStandardMaterial({
+      color: 0xfbbf24, emissive: 0xf59e0b, emissiveIntensity: 1.2, roughness: 0.18
+    }));
+    corrHead = mk(new THREE.ConeGeometry(1.22 * MM, 2.3 * MM, 20), new THREE.MeshStandardMaterial({
+      color: 0xfde047, emissive: 0xf59e0b, emissiveIntensity: 1.25, roughness: 0.16
+    }));
+    corrShaft.renderOrder = 10;
+    corrHead.renderOrder = 11;
+  }
+
+  function setAmberArrow(a, b) {
+    const dir = new THREE.Vector3().subVectors(b, a);
+    const total = dir.length();
+    if (total < 0.2 * MM) {
+      corrShaft.visible = false;
+      corrHead.visible = false;
+      return false;
+    }
+    const u = dir.clone().normalize();
+    const sPt = a.clone().addScaledVector(u, Math.min(1.0 * MM, total * 0.2));
+    const ePt = b.clone().addScaledVector(u, -Math.min(1.15 * MM, total * 0.24));
+    const usable = Math.max(0.25 * MM, ePt.distanceTo(sPt));
+    const hLen = Math.min(2.2 * MM, usable * 0.50);
+    const sLen = Math.max(0.05 * MM, usable - hLen);
+    const midPt = sPt.clone().addScaledVector(u, sLen);
+
+    orientMesh(corrShaft, sPt, midPt);
+    corrHead.visible = true;
+    corrHead.scale.set(1, hLen / (2.3 * MM), 1);
+    corrHead.position.copy(midPt).addScaledVector(u, hLen * 0.5);
+    corrHead.quaternion.setFromUnitVectors(UP_Y, u);
+    return true;
+  }
+
+  let sgReadyForLock = false;
+  let sgRenderedTicks = 0;
+
+  function exposeValveSurgicalView(macroZoom) {
+    const L = window._sgLayers;
+    if (L) {
+      if (L.pericardium) L.pericardium.visible = false;
+      // Slice coronal plane at 42% (z = -0.062) — directly through aorticValve (z = -0.02) & LVOT!
+      if (L.anteriorWall) L.anteriorWall.visible = false;
+      if (L.greatVessels) {
+        L.greatVessels.visible = true;
+        L.greatVessels.userData._peelState = 1;
+        L.greatVessels.traverse(o => {
+          if (o.isMesh && o.material) {
+            o.material.transparent = true;
+            o.material.opacity = 0.34;
+            o.material.depthWrite = false;
+            o.material.needsUpdate = true;
+          }
+        });
+      }
+    }
+    const sl = document.getElementById('cutaway-slider');
+    if (sl) { sl.value = '44'; sl.dispatchEvent(new Event('input', { bubbles: true })); }
+    if (L && L.posteriorWall) {
+      // Hide floating z=+0.12 rim tube when slicing deeper at z=-0.03 through aorticValve
+      L.posteriorWall.children.forEach(ch => { if (ch.type === 'Group') ch.visible = false; });
+    }
+    // Default 5,000-RBC swarm OFF in surgical intervention view so stent struts & ostium are unobstructed (1-click toggleable!)
+    const bf = document.getElementById('btn-flow');
+    if (bf && !bf.classList.contains('opacity-50')) bf.click();
+    const strm = document.getElementById('btn-streamlines');
+    if (strm && !strm.classList.contains('opacity-50')) strm.click();
+
+    const cam = window._sgCamera, ctrl = window._sgControls;
+    if (cam && ctrl && macroZoom) {
+      // Frame Aortic Arch + Ascending Aorta + Aortic Valve + LCA/RCA Coronaries + Cut-Open LV/RV + Guidewire J-Loop!
+      cam.position.set(0.18, 0.56, 3.65);
+      ctrl.target.set(0.08, 0.54, -0.04);
+      ctrl.update();
+    }
+    setTimeout(() => { sgReadyForLock = true; }, 350);
+  }
+
+  if (isEmbed || holdIntrusion || holdDeployed) {
+    setTimeout(() => {
+      ensureSurgHardware();
+      exposeValveSurgicalView(true);
+    }, 250);
+  }
+
+  const fmt = (x, d = 2) => (x >= 0 ? '+' : '−') + Math.abs(Number(x)).toFixed(d);
+
+  function applyFixtureTick(d) {
+    if (!d || !d.qnx || d.qnx.error) return;
+    ensureSurgHardware();
+    if (!sgBuilt) return;
+    lastData = d;
+    const q = d.qnx, o = d.qnx_off || d.qnx;
+    const c = d.cardiac || {}, pl = d.plant || {};
+
+    // Sync heart.html BPM readout & animation speed
+    if (typeof c.heart_rate_bpm === 'number' && isFinite(c.heart_rate_bpm)) {
+      const sl = document.getElementById('bpm-slider');
+      if (sl) { sl.value = String(Math.round(c.heart_rate_bpm)); sl.dispatchEvent(new Event('input')); }
+    }
+
+    const valveOpen = typeof c.valve_open_frac === 'number' ? c.valve_open_frac : 0.25;
+    const deployFrac = typeof pl.stent_deployed_frac === 'number' ? pl.stent_deployed_frac : 0.0;
+    const cj = q.cmd_joints || [0, 0, 6], sj = q.safe_joints || [0, 0, 6];
+    const balCmd = typeof q.balloon_cmd_atm === 'number' ? q.balloon_cmd_atm : 0.0;
+    const balMeas = typeof pl.balloon_measured_atm === 'number' ? pl.balloon_measured_atm : (q.balloon_safe_atm || 0.0);
+
+    if (flexWheelMesh) flexWheelMesh.rotation.y = sj[0] * Math.PI / 180 * 2.2;
+    if (carriageBody) carriageBody.position.y = (sj[2] - 6.0) * 0.008;
+
+    // Displace calcific nodules radially outward inside heart.html's aorticValve as CoCr stent deploys
+    if (calcGroup) {
+      const cRad = (5.2 + deployFrac * 6.4) * MM;
+      calcGroup.children.forEach(nod => {
+        const a = nod.userData.ang;
+        nod.position.copy(mapMM([Math.cos(a) * (cRad / MM), Math.sin(a) * (cRad / MM), 0.6]));
+      });
+    }
+
+    poseDeliveryAssembly(cmdAssy, cj, q.tip);
+    poseDeliveryAssembly(ghostAssy, cj, q.tip);
+    poseDeliveryAssembly(qnxAssy, sj, q.safe_tip);
+
+    updateStentAndBalloon(cmdAssy, Math.max(deployFrac, Math.min(1, balCmd / 6.0)), balCmd, valveOpen);
+    updateStentAndBalloon(ghostAssy, 0.0, 0.0, 0.0);
+    updateStentAndBalloon(qnxAssy, deployFrac, balMeas, valveOpen);
+
+    const mPos = mapMM(q.meas_vessel), pPos = mapMM(q.pred_vessel);
+    const tPos = mapMM(q.tip), sPos = mapMM(q.safe_tip);
+    measSphere.position.copy(mPos);
+    predSphere.position.copy(pPos);
+    exclWireM.position.copy(mPos);
+    exclWireP.position.copy(pPos);
+    cmdMarker.position.copy(tPos);
+    fixMarker.position.copy(sPos);
+    corrActive = setAmberArrow(tPos, sPos);
+
+    if (hudEl) {
+      const cc = o.clearance_cmd_mm;
+      const unguardedOcc = balCmd > 0.5 && (cc < 2.0 || Math.hypot(q.tip[0], q.tip[1]) > 4.5);
+      const lb = document.getElementById('sgLBig');
+      lb.textContent = fmt(cc) + ' mm';
+      lb.className = 'sg-big ' + (cc < 0 ? 'sg-bad' : cc < 2 ? 'sg-amb' : 'sg-good');
+      document.getElementById('sgLSub').innerHTML = unguardedOcc
+        ? `<span class="sg-bad">OSTIAL OCCLUSION — unguarded ${balCmd.toFixed(1)} atm balloon!</span>`
+        : cc < 0 ? '<span class="sg-bad">OSTIAL INTRUSION — inside LCA ostium</span>'
+        : cc < 2 ? '<span class="sg-amb">MARGIN BREACH — within 2 mm of LCA ostium</span>'
+                 : '<span class="sg-good">coaxial inside aortic valve annulus</span>';
+
+      const rb = document.getElementById('sgRBig');
+      rb.textContent = fmt(q.clearance_mm) + ' mm';
+      rb.className = 'sg-big sg-good';
+      document.getElementById('sgRSub').innerHTML = q.balloon_inhibited
+        ? `<span class="sg-amb">vector +${q.corr_mm.toFixed(2)} mm · BALLOON INHIBITED (0.0 atm)</span>`
+        : deployFrac > 0.5 && balMeas < 0.3
+        ? `<span class="sg-good">CoCr tri-leaflet valve deployed (${(pl.stent_diameter_mm || 23.8).toFixed(1)} mm OD)</span>`
+        : balMeas > 0.3
+        ? `<span class="sg-acc">deploying CoCr valve at ${balMeas.toFixed(1)} atm (${(pl.stent_diameter_mm || 18).toFixed(1)} mm)</span>`
+        : q.corr_mm > 0.01
+        ? `<span class="sg-amb">amber vector +${q.corr_mm.toFixed(2)} mm</span> <span class="sg-mut">(${q.binding} ostium binds)</span>`
+        : `<span class="sg-good">coaxial in aortic valve · ready for 6.0 atm deployment</span>`;
+
+      document.getElementById('sgLHw').innerHTML =
+        `Cmd Pull-Wire: <span class="${cc < 0 ? 'sg-bad' : 'sg-acc'}">${cj[0].toFixed(1)}°</span> · Ins: ${cj[2].toFixed(1)} mm · Cmd Balloon: <span class="${unguardedOcc ? 'sg-bad' : ''}">${balCmd.toFixed(1)} atm</span>`;
+      document.getElementById('sgRHw').innerHTML =
+        `QNX Pull-Wire: <span class="sg-good">${sj[0].toFixed(1)}°</span> · Tension: ${(pl.wire_tension_n || 1.5).toFixed(1)} N · Balloon: <span class="${q.balloon_inhibited ? 'sg-amb' : 'sg-good'}">${balMeas.toFixed(1)} atm ${q.balloon_inhibited ? '(VENTED)' : ''}</span>`;
+
+      document.getElementById('sgAnn').innerHTML =
+        `LCA ostium no-cut zone: 4 mm radius + 2 mm margin · ` +
+        `Commanded: <span class="${cc < 0 ? 'sg-bad' : cc < 2 ? 'sg-amb' : 'sg-good'}">${fmt(cc)} mm</span> → ` +
+        `Corrected: <span class="sg-good">${fmt(q.clearance_mm)} mm</span> · ` +
+        `α–β error: ${q.pred_rms_mm.toFixed(2)} mm RMS / ${q.pred_n} frames · ` +
+        `AoP ${(c.ao_pressure_mmhg || 118).toFixed(0)}/${(c.lv_pressure_mmhg || 80).toFixed(0)} mmHg`;
+    }
+  }
+
+  // Split-screen & Full-screen renderer hook executing directly on heart.html's WebGLRenderer & Scene!
+  window._sgCustomRender = function(renderer, scene, camera) {
+    if (!sgBuilt) {
+      renderer.setScissorTest(false);
+      renderer.setViewport(0, 0, innerWidth, innerHeight);
+      renderer.render(scene, camera);
+      return;
+    }
+    const W = innerWidth, H = innerHeight;
+    const o = lastData ? (lastData.qnx_off || lastData.qnx) : null;
+    const intr = o && o.clearance_cmd_mm < 0;
+
+    if (!splitMode) {
+      renderer.setScissorTest(false);
+      renderer.setViewport(0, 0, W, H);
+      camera.aspect = W / Math.max(1, H);
+      camera.updateProjectionMatrix();
+
+      cmdAssy.grp.visible = false;
+      qnxAssy.grp.visible = true;
+      ghostAssy.grp.visible = corrActive;
+      predSphere.visible = true;
+      exclWireP.visible = true;
+      fixMarker.visible = true;
+      corrShaft.visible = corrActive;
+      corrHead.visible = corrActive;
+      cmdMarker.material.transparent = true;
+      cmdMarker.material.opacity = 0.55;
+      exclWireM.material.color.setHex(0xf59e0b);
+      exclWireM.material.opacity = 0.40;
+
+      renderer.render(scene, camera);
+      return;
+    }
+
+    // Split Mode: Left = FIXTURE OFF on heart.html, Right = FIXTURE ON on heart.html!
+    renderer.setScissorTest(true);
+    const hw = Math.floor(W / 2);
+
+    // LEFT HALF (FIXTURE OFF)
+    renderer.setViewport(0, 0, hw, H);
+    renderer.setScissor(0, 0, hw, H);
+    camera.aspect = hw / Math.max(1, H);
+    camera.updateProjectionMatrix();
+
+    cmdAssy.grp.visible = true;
+    qnxAssy.grp.visible = false;
+    ghostAssy.grp.visible = false;
+    predSphere.visible = false;
+    exclWireP.visible = false;
+    fixMarker.visible = false;
+    corrShaft.visible = false;
+    corrHead.visible = false;
+    cmdMarker.material.transparent = false;
+    cmdMarker.material.opacity = 1.0;
+    exclWireM.material.color.setHex(intr ? 0xef4444 : 0xf59e0b);
+    exclWireM.material.opacity = intr ? 0.68 : 0.38;
+    renderer.render(scene, camera);
+
+    // RIGHT HALF (FIXTURE ON)
+    renderer.setViewport(hw, 0, W - hw, H);
+    renderer.setScissor(hw, 0, W - hw, H);
+    camera.aspect = (W - hw) / Math.max(1, H);
+    camera.updateProjectionMatrix();
+
+    cmdAssy.grp.visible = false;
+    qnxAssy.grp.visible = true;
+    ghostAssy.grp.visible = corrActive;
+    predSphere.visible = true;
+    exclWireP.visible = true;
+    fixMarker.visible = true;
+    corrShaft.visible = corrActive;
+    corrHead.visible = corrActive;
+    cmdMarker.material.transparent = true;
+    cmdMarker.material.opacity = 0.50;
+    exclWireM.material.color.setHex(0xf59e0b);
+    exclWireM.material.opacity = 0.40;
+    renderer.render(scene, camera);
+    if (sgReadyForLock) sgRenderedTicks++;
+    if (lockedFrame && sgReadyForLock && sgRenderedTicks >= 4) window._sgStopAnim = true;
+  };
+
+  function isHeroIntrusion(d) {
+    if (!sgReadyForLock) return false;
+    const q = d && d.qnx, o = d && (d.qnx_off || d.qnx);
+    return !!(q && o && typeof o.clearance_cmd_mm === 'number' && o.clearance_cmd_mm <= -1.05 && q.corr_mm >= 3.05);
+  }
+
+  function isHeroDeployed(d) {
+    return !!(sgReadyForLock && sgRenderedTicks >= 3 && ((d && d.plant) || {}).stent_deployed_frac >= 0.85);
   }
 
   window.addEventListener('message', (ev) => {
     const d = ev.data;
     if (!d) return;
+    if (d.type === 'fixture_tick' || d.type === 'surggate_tick') {
+      if (lockedFrame) return;
+      const pkt = d.qnx ? d : { qnx: d, qnx_off: d, cardiac: { heart_rate_bpm: d.bpm || 72 }, plant: {} };
+      applyFixtureTick(pkt);
+      if ((holdIntrusion && isHeroIntrusion(pkt)) || (holdDeployed && isHeroDeployed(pkt))) {
+        lockedFrame = true;
+      }
+      return;
+    }
     if (d.type === 'heart_cmd') {
-      if (d.cmd === 'cam_focus') {
-        const cam = window._sgCamera, ctrl = window._sgControls;
-        if (cam && ctrl) {
-          const targetPos = d.value === 'macro'
-            ? new THREE.Vector3(0.95, 0.72, 3.85)
-            : new THREE.Vector3(0.35, 0.18, 7.6);
-          const targetLook = d.value === 'macro'
-            ? new THREE.Vector3(0.25, 0.42, 1.45)
-            : new THREE.Vector3(0, 0, 0);
-          let f = 0;
-          const glide = setInterval(() => {
-            f++;
-            cam.position.lerp(targetPos, 0.12);
-            ctrl.target.lerp(targetLook, 0.12);
-            ctrl.update();
-            if (f >= 30) clearInterval(glide);
-          }, 25);
-        }
+      ensureSurgHardware();
+      const L = window._sgLayers, cam = window._sgCamera, ctrl = window._sgControls;
+      if (d.cmd === 'split_mode') {
+        splitMode = !!d.value;
+        if (hudEl) hudEl.classList.toggle('full', !splitMode);
       }
-      if (d.cmd === 'tavr_stage') {
-        ensureSurgArm();
-        const s = d.value || {};
-        // 1. Guidewire traversal (0..1)
-        if (sgGuidewire && typeof s.wire === 'number') {
-          const totalIdx = sgGuidewire.geometry.index ? sgGuidewire.geometry.index.count : sgGuidewire.geometry.attributes.position.count;
-          sgGuidewire.geometry.setDrawRange(0, Math.floor(totalIdx * Math.max(0, Math.min(1, s.wire))));
+      if (d.cmd === 'cam_focus' && cam && ctrl) {
+        if (d.value === 'macro') {
+          cam.position.set(0.18, 0.56, 3.65);
+          ctrl.target.set(0.08, 0.54, -0.04);
+        } else if (d.value === 'closeup') {
+          cam.position.set(0.16, 0.78, 2.15);
+          ctrl.target.set(0.08, 0.76, -0.02);
+        } else {
+          cam.position.set(0.35, 0.20, 6.2);
+          ctrl.target.set(0.05, 0.12, -0.1);
         }
-        // 2. Blue catheter traversal along aortic arch (0..1)
-        if (sgCatheter && sgArchCurve && typeof s.cath === 'number') {
-          const u = Math.max(0, Math.min(1, s.cath));
-          const totalIdx = sgCatheter.geometry.index ? sgCatheter.geometry.index.count : sgCatheter.geometry.attributes.position.count;
-          sgCatheter.geometry.setDrawRange(0, Math.floor(totalIdx * u));
-          if (sgStent && !s.seated) {
-            sgStent.visible = u > 0.05;
-            sgStent.position.copy(sgArchCurve.getPointAt(u));
-            const tan = sgArchCurve.getTangentAt(u);
-            sgStent.quaternion.setFromUnitVectors(UP, tan);
-            sgStent.scale.set(0.26, 0.65, 0.26);
-          }
-        }
-        // 3. Balloon inflation & stent expansion at aortic annulus (0..1)
-        if (typeof s.balloon === 'number') {
-          const b = Math.max(0, Math.min(1, s.balloon));
-          if (sgStent && s.seated) {
-            sgStent.visible = true;
-            sgStent.position.set(0.06, 0.72, -0.02);
-            sgStent.quaternion.identity();
-            const sc = 0.28 + Math.max(sgStentDeploy, b) * 0.72;
-            sgStentDeploy = Math.max(sgStentDeploy, b);
-            sgStent.scale.set(sc, 0.65 + sgStentDeploy * 0.35, sc);
-          }
-          if (sgBalloon) {
-            sgBalloon.visible = b > 0.05;
-            const bsc = 0.22 + b * 0.85;
-            sgBalloon.scale.set(bsc, 1.0, bsc);
-          }
-          if (sgCalcified) {
-            const rad = 0.12 + sgStentDeploy * 0.18;
-            sgCalcified.children.forEach(cLeaf => {
-              const ang = cLeaf.userData.ang || 0;
-              cLeaf.position.set(Math.cos(ang) * rad, 0, Math.sin(ang) * rad);
-            });
-          }
-        }
-        if (s.reset) { sgStentDeploy = 0; }
+        ctrl.update();
       }
-      if (d.cmd === 'tavr_deploy') {
-        ensureSurgArm();
-        sgStentDeploy = Math.max(0, Math.min(1, Number(d.value) || 0));
-        if (sgStent) {
-          sgStent.visible = sgStentDeploy > 0.02;
-          const sc = 0.28 + sgStentDeploy * 0.72;
-          sgStent.scale.set(sc, 0.65 + sgStentDeploy * 0.35, sc);
-        }
-        // Balloon inflates during 0.20..0.95 and deflates once deployed (>= 0.98)
-        if (sgBalloon) {
-          const inflating = sgStentDeploy > 0.18 && sgStentDeploy < 0.98;
-          sgBalloon.visible = inflating;
-          const bsc = 0.25 + sgStentDeploy * 0.82;
-          sgBalloon.scale.set(bsc, 1.0, bsc);
-        }
-        // Calcified native leaflets get pushed outward against the aortic wall as stent expands
-        if (sgCalcified) {
-          const rad = 0.22 + sgStentDeploy * 0.38;
-          sgCalcified.children.forEach(cLeaf => {
-            const ang = cLeaf.userData.ang || 0;
-            cLeaf.position.set(Math.cos(ang) * rad, 0, Math.sin(ang) * rad);
-          });
-        }
-        if (sgCutRing) {
-          sgCutRing.visible = sgStentDeploy > 0.02;
-          sgCutRing.rotation.z += 0.08;
-        }
+      if (d.cmd === 'toggle_flow') {
+        document.getElementById('btn-flow')?.click();
+        document.getElementById('btn-streamlines')?.click();
       }
-      const L = window._sgLayers;
+      if (d.cmd === 'expose_inside') exposeValveSurgicalView(false);
       if (d.cmd === 'toggle_layer' && d.value && L && L[d.value]) {
         const grp = L[d.value];
-        const state = grp.userData._peelState || (grp.visible ? 0 : 2);
+        const state = grp.userData._peelState !== undefined ? grp.userData._peelState : (grp.visible ? 0 : 2);
         const next = (state + 1) % 3;
         grp.userData._peelState = next;
         if (next === 0) {
@@ -3092,132 +3492,39 @@ if (location.search.indexOf('embed=1') >= 0) {
           grp.traverse(o => { if (o.isMesh && o.material) { o.material.transparent = false; o.material.opacity = 1.0; o.material.depthWrite = true; o.material.needsUpdate = true; } });
         } else if (next === 1) {
           grp.visible = true;
-          grp.traverse(o => { if (o.isMesh && o.material) { o.material.transparent = true; o.material.opacity = 0.14; o.material.depthWrite = false; o.material.needsUpdate = true; } });
+          grp.traverse(o => { if (o.isMesh && o.material) { o.material.transparent = true; o.material.opacity = 0.16; o.material.depthWrite = false; o.material.needsUpdate = true; } });
         } else {
           grp.visible = false;
         }
       }
-      if (d.cmd === 'expose_inside' && L) {
-        if (L.pericardium) L.pericardium.visible = false;
-        if (L.anteriorWall) {
-          L.anteriorWall.visible = true;
-          L.anteriorWall.userData._peelState = 1;
-          L.anteriorWall.traverse(o => { if (o.isMesh && o.material) { o.material.transparent = true; o.material.opacity = 0.12; o.material.depthWrite = false; o.material.needsUpdate = true; } });
-        }
-        if (L.posteriorWall) {
-          L.posteriorWall.visible = true;
-          L.posteriorWall.userData._peelState = 1;
-          L.posteriorWall.traverse(o => { if (o.isMesh && o.material) { o.material.transparent = true; o.material.opacity = 0.22; o.material.depthWrite = false; o.material.needsUpdate = true; } });
-        }
-        if (L.greatVessels) {
-          L.greatVessels.visible = true;
-          L.greatVessels.traverse(o => { if (o.isMesh && o.material) { o.material.transparent = true; o.material.opacity = 0.28; o.material.depthWrite = false; o.material.needsUpdate = true; } });
-        }
-        const sl = document.getElementById('cutaway-slider');
-        if (sl) { sl.value = '60'; sl.dispatchEvent(new Event('input', { bubbles: true })); }
-      }
-      if (d.cmd === 'toggle_cutaway') document.getElementById('btn-cutaway')?.click();
-      if (d.cmd === 'toggle_flow') document.getElementById('btn-flow')?.click();
-      if (d.cmd === 'reset_layers') document.getElementById('btn-reset-layers')?.click();
-      if (d.cmd === 'labels') {
-        sgLabelsVisible = !!d.value;
-        if (sgCalloutSvg) sgCalloutSvg.style.display = sgLabelsVisible ? '' : 'none';
-        if (sgCalloutBox) sgCalloutBox.style.display = sgLabelsVisible ? '' : 'none';
-        document.querySelectorAll('#pins-layer, [id*="pin"], [class*="pin"], [class*="label"]').forEach(el => {
-          el.style.display = d.value ? '' : 'none';
-        });
-      }
-      if (d.cmd === 'cut_plane') {
-        const sel = document.getElementById('cut-plane-select');
-        if (sel) {
-          sel.value = String(d.value);
-          sel.dispatchEvent(new Event('change', { bubbles: true }));
-        }
-      }
-      if (d.cmd === 'explode') {
-        const ex = document.getElementById('explode-slider');
-        if (ex) {
-          ex.value = String(d.value);
-          ex.dispatchEvent(new Event('input', { bubbles: true }));
-          ex.dispatchEvent(new Event('change', { bubbles: true }));
-        }
-      }
       if (d.cmd === 'cut_depth') {
-        if (L.greatVessels) {
-          L.greatVessels.visible = true;
-          L.greatVessels.traverse(o => { if (o.isMesh && o.material) { o.material.transparent = true; o.material.opacity = 0.28; o.material.depthWrite = false; o.material.needsUpdate = true; } });
-        }
         const sl = document.getElementById('cutaway-slider');
-        if (sl) {
-          sl.value = String(d.value);
-          sl.dispatchEvent(new Event('input', { bubbles: true }));
-          sl.dispatchEvent(new Event('change', { bubbles: true }));
-        }
+        if (sl) { sl.value = String(d.value); sl.dispatchEvent(new Event('input', { bubbles: true })); }
       }
-      return;
-    }
-    if (d.type !== 'surggate_tick') return;
-    if (typeof d.bpm === 'number' && isFinite(d.bpm)) {
-      bpm = Math.max(40, Math.min(180, Math.round(d.bpm)));
-    }
-    ensureSurgArm();
-    if (!sgWrist || !d.safe_tip) return;
-
-    const safePos = mapMM(d.safe_tip);
-    const cmdPos = d.tip ? mapMM(d.tip) : safePos;
-
-    // Orient shaft from Trocar -> Safe Tooltip
-    const dir = new THREE.Vector3().subVectors(safePos, TROCAR);
-    const len = dir.length();
-    sgShaft.scale.set(1, len, 1);
-    sgShaft.position.copy(TROCAR).addScaledVector(dir, 0.5);
-    sgShaft.quaternion.setFromUnitVectors(UP, dir.clone().normalize());
-
-    // Position & orient EndoWrist + micro-forceps jaws
-    sgWrist.position.copy(safePos);
-    sgWrist.quaternion.setFromUnitVectors(UP, dir.clone().normalize().negate());
-    sgJawL.material.color.setHex(d.deflected ? 0xf59e0b : 0x10b981);
-    sgJawL.material.emissive.setHex(d.deflected ? 0x78350f : 0x064e3b);
-
-    // Show Ghost Commanded Position + Force-Deflection Vector when QNX 8.0 intervenes
-    sgGhostTip.visible = !!d.deflected;
-    sgDeflectLine.visible = !!d.deflected;
-    if (d.deflected) {
-      sgGhostTip.position.copy(cmdPos);
-      sgDeflectLine.geometry.setFromPoints([cmdPos, safePos]);
-    }
-    sgZone.material.opacity = d.deflected ? 0.85 : 0.30;
-    sgHalo.rotation.y += 0.05;
-    sgHalo.material.color.setHex(d.deflected ? 0xef4444 : 0x38bdf8);
-
-    // Update premium SVG pointer arrow & frosted callout box tracking the 3D surgical tip
-    ensureCallout();
-    const cam = window._sgCamera;
-    if (sgCalloutSvg && cam) {
-      sgCalloutSvg.style.display = sgLabelsVisible ? '' : 'none';
-      sgCalloutBox.style.display = sgLabelsVisible ? '' : 'none';
-      const p2d = safePos.clone().project(cam);
-      const tx = (p2d.x * 0.5 + 0.5) * window.innerWidth;
-      const ty = (-p2d.y * 0.5 + 0.5) * window.innerHeight;
-      const bx = Math.max(16, Math.min(window.innerWidth - 230, tx - 175));
-      const by = Math.max(16, Math.min(window.innerHeight - 50, ty - 68));
-      const col = d.deflected ? '#f59e0b' : '#38bdf8';
-      sgCalloutLine.setAttribute('x1', bx + 110);
-      sgCalloutLine.setAttribute('y1', by + 26);
-      sgCalloutLine.setAttribute('x2', tx - 6);
-      sgCalloutLine.setAttribute('y2', ty - 6);
-      sgCalloutLine.setAttribute('stroke', col);
-      sgCalloutDot.setAttribute('cx', tx);
-      sgCalloutDot.setAttribute('cy', ty);
-      sgCalloutDot.setAttribute('fill', col);
-      sgCalloutBox.style.left = bx + 'px';
-      sgCalloutBox.style.top = by + 'px';
-      sgCalloutBox.style.borderColor = col;
-      sgCalloutBox.innerHTML = d.deflected
-        ? `<span style="color:#f59e0b">&#9679; QNX 8.0 DEFLECTING</span> &middot; ${d.clearance_mm} mm SAFE`
-        : `<span style="color:#10b981">&#9679; ENDO-WRIST TIP</span> &middot; ${d.clearance_mm} mm CLEAR`;
+      if (d.cmd === 'reset_layers') {
+        document.getElementById('btn-reset-layers')?.click();
+        exposeValveSurgicalView(false);
+      }
     }
   });
+
+  // Standalone direct-capture polling when heart.html?embed=1 is opened directly
+  async function standalonePoll() {
+    if (lockedFrame) return;
+    try {
+      const d = await (await fetch('/api/tick')).json();
+      if (!d.qnx.error) {
+        const pkt = { qnx: d.qnx, qnx_off: d.qnx_fixture_off, cardiac: d.cardiac, plant: d.plant };
+        applyFixtureTick(pkt);
+        if ((holdIntrusion && isHeroIntrusion(pkt)) || (holdDeployed && isHeroDeployed(pkt))) {
+          lockedFrame = true;
+          return;
+        }
+      }
+    } catch (e) {}
+    setTimeout(standalonePoll, (holdIntrusion || holdDeployed) ? 35 : 110);
+  }
+  if (window.parent === window && (isEmbed || holdIntrusion || holdDeployed)) standalonePoll();
 })();
 </script>
 </body>

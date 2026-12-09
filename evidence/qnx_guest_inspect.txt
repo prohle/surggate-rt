@@ -1,10 +1,10 @@
 === uname -a ===
 QNX noname 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
 === cat /dev/surggate/arm ===
-{"os":"QNX 8.0","device":"/dev/surggate/arm","frames":551,"deflections":276,"breaches":0,"clearance_mm":2.00,"latency_us":28.09}
+{"os":"QNX 8.0","device":"/dev/surggate/arm","kinematics":"continuum_steerable_catheter","frames":82,"deflections":35,"balloon_blocks":41,"breaches":0,"clearance_mm":0.54,"balloon_safe_atm":6.00,"latency_us":26.53}
 === pidin threads & scheduling ===
      pid tid prio STATE          name              
- 1900563   1  62f REPLY          surggate_rt       
- 1900563   2  10f RECEIVE        surggate_rt       
- 1925140   1  10r REPLY          pidin             
--rw-r--r--  1 root root 856K 2026-12-09 18:54 /tmp/surggate.kev
+ 2297875   1  62f REPLY          surggate_rt       
+ 2297875   2  10f RECEIVE        surggate_rt       
+ 2322452   1  10r REPLY          pidin             
+-rw-r--r--  1 root root 1.2M 2026-12-09 19:16 /tmp/surggate.kev

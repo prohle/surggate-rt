@@ -22,8 +22,11 @@ SHOTS = {
         ("04_fault_recovery.png", 1600, 620, "/visuals/fault_recovery.html", 3000),
     ],
     "live": [
-        ("02_fixture_before_after.png", 1600, 820, "/fixture_scene.html?hold_intrusion=1", 7000),
-        ("05_live_workstation.png", 1600, 900, "/?hold_intrusion=1", 8000),
+        ("02_fixture_before_after.png", 1600, 840, "/heart.html?embed=1&hold_intrusion=1", 4500),
+        ("05_live_workstation.png", 1600, 900, "/?hold_intrusion=1", 4500),
+    ],
+    "deployed": [
+        ("06_coaxial_valve_deployed.png", 1600, 840, "/heart.html?embed=1&hold_deployed=1", 3500),
     ],
 }
 
@@ -39,9 +42,9 @@ def shot(name, w, h, path, vt):
     if dest.exists():
         dest.unlink()
     try:
-        subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--hide-scrollbars", f"--window-size={w},{h}",
+        subprocess.run([CHROME, "--headless=new", "--enable-webgl", "--ignore-gpu-blocklist", "--hide-scrollbars", f"--window-size={w},{h}",
                         f"--virtual-time-budget={vt}", f"--screenshot={dest}", BASE + path],
-                       timeout=300, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                       timeout=120, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except subprocess.TimeoutExpired:
         print("TIMEOUT", name)
     print(name, dest.exists() and dest.stat().st_size)
@@ -51,6 +54,7 @@ if __name__ == "__main__":
     which = sys.argv[1] if len(sys.argv) > 1 else "static"
     if which == "live":
         call("/api/collision", {"on": True}, "POST")
+        call("/api/balloon", {"atm": 6.0, "reset_valve": True}, "POST")
         if not call("/api/tick")["cardiac"]["arrhythmia"]:
             call("/api/arrhythmia", method="POST")
         else:
@@ -63,5 +67,11 @@ if __name__ == "__main__":
             call("/api/tick")
             time.sleep(0.05)
         print("fault:", call("/api/qnx_status")["fault"])
+    elif which == "deployed":
+        call("/api/collision", {"on": False}, "POST")
+        call("/api/balloon", {"atm": 6.0, "reset_valve": True}, "POST")
+        for _ in range(75):  # ramp syringe pump to 6.0 atm & expand 24 mm CoCr stent frame coaxially
+            call("/api/tick")
+            time.sleep(0.02)
     for s in SHOTS[which]:
         shot(*s)

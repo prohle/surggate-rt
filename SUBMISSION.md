@@ -25,7 +25,7 @@
 ## Evidence of genuine QNX 8.0 use (all reproducible with QNX SDP 8.0)
 
 - [x] `qnx/build.sh` and `qnx/Makefile` build `surggate_rt`, `surggate_supervisor`, `rt_jitter_bench` with `qcc -Vgcc_ntox86_64` (no warnings).
-- [x] Live run on QNX Neutrino 8.0 in QEMU: edge-case suite 8/8, fixture evaluation, SIGKILL recovery timeline with raw console excerpt.
+- [x] Live run on QNX Neutrino 8.0 in QEMU: steerable-TAVR continuum catheter kinematics + coaxial balloon interlock, edge-case suite 9/9, fixture evaluation, SIGKILL recovery timeline with raw console excerpt.
 - [x] Resource manager `/dev/surggate/arm`, `SCHED_FIFO` 62 (`evidence/qnx_guest_inspect.txt`), `ClockCycles()`, and instrumented microkernel `.kev` trace (`evidence/surggate.kev`, decoded in `evidence/qnx_kernel_trace_excerpt.txt`) — see README "Where the QNX-specific parts are".
 
 ## Video (under 3:00, public on YouTube, no trademarks or copyrighted music)

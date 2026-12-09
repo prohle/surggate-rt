@@ -1,12 +1,13 @@
-"""McSharry ECGSYN-driven synthetic coronary motion trajectory + OpenIGTLink v2 framing.
+"""McSharry ECGSYN-driven synthetic aortic-root / Left Coronary Ostium motion + OpenIGTLink v2 framing.
 
 ECGSYN (McSharry et al., 2003, IEEE TBME) is an ECG model: three coupled ODEs producing a P-Q-R-S-T
-waveform with heart-rate variability and respiratory modulation. The mapping from the ECG state to a
-3D coronary-vessel displacement implemented below is OUR OWN synthetic, hand-tuned mapping. It is a
-test-signal generator for the controller, NOT a validated biophysical model of cardiac mechanics.
+waveform with heart-rate variability and respiratory modulation. The mapping from ECG state to 3D
+Left Coronary Ostium (LCA) displacement and aortic-valve hemodynamic phase below is OUR OWN synthetic,
+hand-tuned test signal in the human aortic-root frame (origin (0,0,0) = Aortic Valve Annulus centre, mm),
+NOT a clinically validated biomechanical heart model.
 
-Frames are OpenIGTLink v2 TRANSFORM messages (58-byte header + 48-byte body) using the disclosed
-application-specific packing described in pack_openigtlink_transform().
+Frames are OpenIGTLink v2 TRANSFORM messages (58-byte header + 48-byte body = 106 bytes) using the
+disclosed application-specific packing described in pack_openigtlink_transform().
 """
 
 from __future__ import annotations
@@ -26,15 +27,19 @@ _B_I = (0.25, 0.1, 0.1, 0.1, 0.4)
 class CardiacState:
     t_sec: float
     ecg_mv: float
-    vessel_x_mm: float
-    vessel_y_mm: float
-    vessel_z_mm: float
+    vessel_x_mm: float       # Left Coronary Ostium (LCA) X in Aortic-Root mm frame
+    vessel_y_mm: float       # Left Coronary Ostium (LCA) Y in Aortic-Root mm frame
+    vessel_z_mm: float       # Left Coronary Ostium (LCA) Z above Aortic Annulus (mm)
     heart_rate_bpm: float
     arrhythmia: bool
+    lv_pressure_mmhg: float = 80.0
+    ao_pressure_mmhg: float = 85.0
+    valve_open_frac: float = 0.0
+    cycle_phase_rad: float = 0.0
 
 
 class McSharryHeartModel:
-    """3-ODE dynamical cardiac model (McSharry & Clifford, PhysioNet ECGSYN)."""
+    """3-ODE dynamical cardiac model (McSharry & Clifford, PhysioNet ECGSYN) mapped to Aortic Root motion."""
 
     def __init__(self, base_bpm: float = 72.0) -> None:
         self.x = 1.0
@@ -57,7 +62,6 @@ class McSharryHeartModel:
         return dx, dy, dz
 
     def step(self, dt: float = 0.01) -> CardiacState:
-        # Heart rate with respiratory sinus arrhythmia + optional sudden tachycardia/arrhythmia
         bpm = self.base_bpm + 4.0 * math.sin(2.0 * math.pi * 0.25 * self.t)
         if self.arrhythmia_active:
             bpm += 65.0 + 18.0 * math.sin(2.0 * math.pi * 3.2 * self.t)
@@ -74,12 +78,22 @@ class McSharryHeartModel:
         self.z += (dt / 6.0) * (k1[2] + 2 * k2[2] + 2 * k3[2] + k4[2])
         self.t += dt
 
-        # Map electromechanical contraction (z) + respiratory drift to 3D coronary artery displacement (mm)
-        resp_mm = 3.2 * math.sin(2.0 * math.pi * 0.25 * self.t)
+        theta = math.atan2(self.y, self.x)
+        resp_mm = 2.4 * math.sin(2.0 * math.pi * 0.25 * self.t)
         systole = max(-0.5, min(1.8, self.z * 22.0))
-        vx = 18.0 + 4.5 * systole
-        vy = 12.0 + 2.8 * systole + resp_mm
-        vz = 6.0 + 1.9 * math.sin(math.atan2(self.y, self.x))
+
+        # Left Coronary Ostium (LCA) in Aortic-Root frame (mm):
+        # Resting ~10.0 mm superior (+Z) and 11.0 mm lateral (-X) to Aortic Valve Annulus (0,0,0).
+        # During ventricular systole, the aortic root contracts inward (+X) and descends (-Z).
+        vx = -11.0 + 4.2 * systole
+        vy = 0.0 + 2.2 * systole + resp_mm
+        vz = 10.0 - 2.1 * systole + 1.2 * math.sin(theta)
+
+        # Synthetic Wiggers hemodynamic phase (theta in [0, pi/2] corresponds to ventricular ejection after R-wave)
+        eject = math.exp(-((theta - 0.62) ** 2) / (2.0 * 0.34 ** 2))
+        lv_p = 10.0 + 114.0 * eject
+        ao_p = 78.0 + 44.0 * eject + 6.0 * math.exp(-((theta - 1.25) ** 2) / (2.0 * 0.18 ** 2))  # dicrotic notch
+        valve_open = max(0.0, min(1.0, (lv_p - ao_p + 6.0) / 14.0)) if eject > 0.22 else 0.0
 
         return CardiacState(
             t_sec=round(self.t, 4),
@@ -89,6 +103,10 @@ class McSharryHeartModel:
             vessel_z_mm=round(vz, 3),
             heart_rate_bpm=round(bpm, 1),
             arrhythmia=self.arrhythmia_active,
+            lv_pressure_mmhg=round(lv_p, 1),
+            ao_pressure_mmhg=round(ao_p, 1),
+            valve_open_frac=round(valve_open, 3),
+            cycle_phase_rad=round(theta, 4),
         )
 
 
@@ -99,18 +117,21 @@ def pack_openigtlink_transform(
     tz: float,
     q1: float = 0.0,
     q2: float = 0.0,
-    q3: float = 0.0,
+    q3: float = 6.0,
     ts: float | None = None,
     fixture_enabled: bool = True,
     predict: bool = True,
+    balloon_cmd_atm: float = 0.0,
 ) -> bytes:
     """Encode an OpenIGTLink v2 TRANSFORM message (58-byte header + 48-byte body = 106 bytes).
 
-    DISCLOSED APPLICATION-SPECIFIC PACKING: the measured vessel position goes in the translation
-    column (body floats 9..11) and the arm joint commands (q1 deg, q2 deg, q3 mm) occupy body floats
-    0..2, i.e. the first row of the rotation block. The rotation block is therefore NOT a valid
-    rigid-body rotation. `ts` is the acquisition time of the measurement in seconds (simulation time
-    when driving from the ECGSYN model); defaults to wall-clock time.
+    DISCLOSED APPLICATION-SPECIFIC PACKING:
+      - floats 0..2 : steerable catheter commands (flex_pitch_deg, flex_yaw_deg, insert_mm)
+      - float  3    : fixture-OFF flag (0.0 = QNX fixture ON, 1.0 = fixture OFF)
+      - float  4    : predictor flag   (1.0 = +30 ms alpha-beta ON, 0.0 = measured-only)
+      - float  5    : commanded deployment balloon pressure (0.0..6.0 atm)
+      - floats 9..11: measured Left Coronary Ostium (LCA) 3D position [mm] in aortic-root frame
+    The rotation block is therefore NOT a rigid-body rotation matrix.
     """
     version = 2
     msg_type = b"TRANSFORM".ljust(12, b"\x00")
@@ -125,11 +146,8 @@ def pack_openigtlink_transform(
     body = struct.pack(
         ">12f",
         q1, q2, q3,
-        0.0 if fixture_enabled else 1.0, 1.0 if predict else 0.0, 0.0,
+        0.0 if fixture_enabled else 1.0, 1.0 if predict else 0.0, float(balloon_cmd_atm),
         0.0, 0.0, 1.0,
         tx, ty, tz,
     )
-    # NOTE: floats 3..5 carry controller mode words in this application-specific packing:
-    #   float3 = fixture-OFF flag (0 = fixture on), float4 = predictor on (1) / off (0).
-    # Floats 9..11 are the measured vessel position (mm); floats 0..2 are the joint commands.
     return header + body

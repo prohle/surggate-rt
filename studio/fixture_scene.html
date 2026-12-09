@@ -2,275 +2,845 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>SurgGate-RT — Fixture OFF vs ON (same controller process, same input)</title>
+  <title>SurgGate-RT — Cut-Away Aortic Root, Steerable TAVR Delivery & QNX 8.0 Virtual Fixture</title>
   <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    html, body { width: 100%; height: 100%; overflow: hidden; background: #04070d; font-family: Inter, "Segoe UI", system-ui, sans-serif; color: #f1f5f9; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #040811; font-family: Inter, "Segoe UI", system-ui, sans-serif; color: #f1f5f9; }
     canvas { display: block; width: 100%; height: 100%; }
-    .half { position: fixed; top: 0; bottom: 68px; width: 50%; pointer-events: none; }
-    #L { left: 0; border-right: 2px solid rgba(148,163,184,.38); } #R { left: 50%; }
-    .cap { position: absolute; top: 10px; left: 18px; right: 16px; text-shadow: 0 2px 10px rgba(0,0,0,.95); }
-    .cap .t { font-size: 21px; font-weight: 800; letter-spacing: .04em; color: #e2e8f0; text-transform: uppercase; }
-    .cap .big { font-size: 62px; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1.04; margin-top: 2px; }
-    .cap .s { font-size: 23px; font-weight: 700; margin-top: 2px; }
-    .bad { color: #f87171; } .good { color: #34d399; } .amb { color: #fbbf24; } .mut { color: #94a3b8; }
-    #bot { position: fixed; left: 0; right: 0; bottom: 0; padding: 8px 18px 10px; background: rgba(4,7,13,.93); border-top: 1px solid rgba(148,163,184,.32); }
-    #ann { font-size: 21px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    #leg { font-size: 19px; font-weight: 600; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    #leg span { margin-right: 20px; }
-    #leg i { display: inline-block; width: 14px; height: 14px; border-radius: 50%; margin-right: 7px; vertical-align: -2px; }
-    #leg i.arr { width: 18px; height: 5px; border-radius: 2px; vertical-align: 2px; background: #fbbf24; }
+    .half { position: fixed; top: 0; bottom: 72px; width: 50%; pointer-events: none; }
+    #L { left: 0; border-right: 2px solid rgba(148,163,184,.36); } #R { left: 50%; }
+    .cap { position: absolute; top: 8px; left: 16px; right: 14px; text-shadow: 0 2px 10px rgba(0,0,0,.95); }
+    .cap .t { font-size: 19px; font-weight: 800; letter-spacing: .04em; color: #e2e8f0; text-transform: uppercase; }
+    .cap .big { font-size: 52px; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1.03; margin-top: 2px; }
+    .cap .s { font-size: 20px; font-weight: 700; margin-top: 2px; }
+    .hw-tag { position: absolute; bottom: 10px; left: 16px; font-size: 16px; font-weight: 700; color: #cbd5e1; background: rgba(7,13,25,.82); border: 1px solid rgba(148,163,184,.28); border-radius: 8px; padding: 5px 10px; font-variant-numeric: tabular-nums; }
+    .anat-tag { position: absolute; right: 14px; bottom: 10px; font-size: 15px; font-weight: 600; color: #94a3b8; text-align: right; text-shadow: 0 2px 6px #000; line-height: 1.35; }
+    .bad { color: #f87171; } .good { color: #34d399; } .amb { color: #fbbf24; } .acc { color: #38bdf8; } .mut { color: #94a3b8; }
+    #bot { position: fixed; left: 0; right: 0; bottom: 0; padding: 7px 18px 9px; background: rgba(4,8,17,.94); border-top: 1px solid rgba(148,163,184,.32); }
+    #ann { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #leg { font-size: 17px; font-weight: 600; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #leg span { margin-right: 17px; }
+    #leg i { display: inline-block; width: 13px; height: 13px; border-radius: 50%; margin-right: 6px; vertical-align: -2px; }
+    #leg i.arr { width: 17px; height: 5px; border-radius: 2px; vertical-align: 2px; background: #fbbf24; }
   </style>
 </head>
 <body>
 <div class="half" id="L">
   <div class="cap">
-    <div class="t">FIXTURE OFF · commanded tip applied</div>
+    <div class="t">FIXTURE OFF · Unfiltered Steerable Catheter</div>
     <div class="big" id="lBig">—</div>
     <div class="s" id="lSub">waiting for QNX 8.0 frames…</div>
   </div>
+  <div class="hw-tag" id="lHw">Pull-wire: — · Balloon: —</div>
+  <div class="anat-tag">Coronal Cut-Away Aortic Root (1 unit = 1 mm)<br/>LCA Ostium · 3-Cusp Calcified Aortic Valve · LVOT</div>
 </div>
 <div class="half" id="R">
   <div class="cap">
-    <div class="t">FIXTURE ON · QNX corrected tip applied</div>
+    <div class="t">FIXTURE ON · QNX 8.0 Gate + Balloon Interlock</div>
     <div class="big" id="rBig">—</div>
     <div class="s" id="rSub"></div>
   </div>
+  <div class="hw-tag" id="rHw">QNX Servo: — · Interlock: —</div>
+  <div class="anat-tag">Robotic Drive Carriage + 14F Steerable Sheath<br/>CoCr Diamond-Lattice Tri-Leaflet Bioprosthesis</div>
 </div>
 <div id="bot">
   <div id="ann">waiting for controller frames…</div>
   <div id="leg">
-    <span><i style="background:#dc2626"></i>measured vessel (4 mm)</span>
+    <span><i style="background:#dc2626"></i>LCA ostium (4 mm)</span>
     <span><i style="border:2.5px solid #22d3ee"></i>predicted +30 ms</span>
-    <span><i style="border:2.5px dashed #f59e0b"></i>no-cut volume (6 mm)</span>
-    <span><i style="background:#ef4444"></i>commanded tip</span>
-    <span><i style="background:#10b981"></i>corrected tip</span>
+    <span><i style="border:2.5px dashed #f59e0b"></i>ostial no-cut zone (6 mm)</span>
+    <span><i style="background:#ef4444"></i>commanded catheter tip</span>
+    <span><i style="background:#10b981"></i>QNX-steered valve tip</span>
     <span><i class="arr"></i>correction vector</span>
-    <span class="mut">· simulated geometry</span>
+    <span class="mut">· simulated anatomy &amp; robotic drive</span>
   </div>
 </div>
+
 <script>
+/* ============================================================================
+ * All 3D geometry is built in the exact Aortic-Root millimeter frame used by
+ * qnx/src/surggate_rt.c:
+ *   (0, 0, 0)    = Native 3-Cusp Aortic Valve Annulus centre (R = 12.0 mm)
+ *   +Z (screen up) = Ascending Aorta -> Sinotubular Junction (+18) -> Arch (+32..+54)
+ *   -Z (screen dn) = Left Ventricular Outflow Tract (LVOT) -> Papillary/Apex (-34)
+ *   -X (screen L)  = Left Coronary Sinus & Left Coronary Ostium (LCA, ~ -11, 0, +10)
+ *   +X (screen R)  = Right Coronary Sinus & RCA Ostium (+11.5, +1.5, +11)
+ * ============================================================================ */
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x04070d);
-const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 400);
+scene.background = new THREE.Color(0x040811);
+
+const camera = new THREE.PerspectiveCamera(34, 1, 0.5, 500);
+camera.up.set(0, 0, 1);
+
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.setScissorTest(true);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
 document.body.appendChild(renderer.domElement);
 
-scene.add(new THREE.AmbientLight(0xffffff, 0.85));
-const dl1 = new THREE.DirectionalLight(0xffffff, 1.05); dl1.position.set(28, -36, 55); scene.add(dl1);
-const dl2 = new THREE.DirectionalLight(0x93c5fd, 0.45); dl2.position.set(-20, 30, 25); scene.add(dl2);
+scene.add(new THREE.AmbientLight(0xfff1f2, 0.72));
+const keyLight = new THREE.DirectionalLight(0xffffff, 1.25); keyLight.position.set(-18, -65, 42); scene.add(keyLight);
+const fillLight = new THREE.DirectionalLight(0xbae6fd, 0.65); fillLight.position.set(38, -40, 20); scene.add(fillLight);
+const endoLight = new THREE.PointLight(0xfca5a5, 1.1, 95); endoLight.position.set(0, -18, 4); scene.add(endoLight);
+const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.55); rimLight.position.set(10, 45, 30); scene.add(rimLight);
 
-const R_VESSEL = 4.0, R_EXCL = 6.0;
-const UP = new THREE.Vector3(0, 1, 0);
-const mk = (geo, mat) => { const m = new THREE.Mesh(geo, mat); scene.add(m); return m; };
-const S = (r, w = 32) => new THREE.SphereGeometry(r, w, w);
+const UP_Y = new THREE.Vector3(0, 1, 0);
+const R_OSTIUM = 4.0, R_EXCL = 6.0;
 
-/* 1. Current measured vessel position (4 mm radius + inner core) */
-const measured = mk(S(R_VESSEL), new THREE.MeshStandardMaterial({
-  color: 0xdc2626, emissive: 0x7f1d1d, emissiveIntensity: 0.55, roughness: 0.35, transparent: true, opacity: 0.60, depthWrite: false
-}));
-const measuredCore = mk(S(1.4, 20), new THREE.MeshStandardMaterial({
-  color: 0x991b1b, emissive: 0x450a0a, roughness: 0.4, transparent: true, opacity: 0.75
-}));
-
-/* 2. +30 ms predicted vessel position (cyan wireframe ghost, clean 14x10 grid) */
-const predicted = mk(new THREE.SphereGeometry(R_VESSEL, 14, 10), new THREE.MeshBasicMaterial({
-  color: 0x22d3ee, wireframe: true, transparent: true, opacity: 0.82
-}));
-
-/* 3. Moving exclusion volume (4 mm vessel + 2 mm margin = 6 mm radius, clean 16x12 grid so interior is unobstructed) */
-const exclShell = mk(S(R_EXCL, 32), new THREE.MeshStandardMaterial({
-  color: 0xf59e0b, emissive: 0x78350f, emissiveIntensity: 0.35, roughness: 0.5, transparent: true, opacity: 0.13, depthWrite: false
-}));
-const exclM = mk(new THREE.SphereGeometry(R_EXCL, 16, 11), new THREE.MeshBasicMaterial({
-  color: 0xf59e0b, wireframe: true, transparent: true, opacity: 0.34
-}));
-const exclP = mk(new THREE.SphereGeometry(R_EXCL, 14, 10), new THREE.MeshBasicMaterial({
-  color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.20
-}));
-
-/* 4. Red commanded tooltip + ghost wireframe for right panel (realistic ~2.1 mm surgical tip diameter) */
-const cmd = mk(S(1.05), new THREE.MeshStandardMaterial({
-  color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 1.05, roughness: 0.25
-}));
-const cmdGhostWire = mk(S(1.08, 16), new THREE.MeshBasicMaterial({
-  color: 0xf87171, wireframe: true, transparent: true, opacity: 0.90
-}));
-
-/* 5. Green corrected tooltip */
-const fix = mk(S(1.12), new THREE.MeshStandardMaterial({
-  color: 0x10b981, emissive: 0x059669, emissiveIntensity: 1.05, roughness: 0.22
-}));
-
-/* Articulated 3-DOF arm joints & thick 3D cylinder links */
-const base = mk(S(1.15, 20), new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.75, roughness: 0.3 }));
-base.position.set(0, 0, 6);
-const elbow = mk(S(1.0, 20), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.75, roughness: 0.25 }));
-
-function makeTube(radius, color, emissive = 0x000000, emissiveIntensity = 0.0) {
-  const geo = new THREE.CylinderGeometry(radius, radius, 1, 18, 1);
-  const mat = new THREE.MeshStandardMaterial({ color, emissive, emissiveIntensity, metalness: 0.35, roughness: 0.32 });
-  const mesh = new THREE.Mesh(geo, mat);
-  scene.add(mesh);
-  return mesh;
-}
-
-function setTube(mesh, a, b) {
+function orientMesh(mesh, a, b) {
   const dir = new THREE.Vector3().subVectors(b, a);
   const len = dir.length();
   if (len < 1e-4) { mesh.visible = false; return; }
   mesh.visible = true;
   mesh.position.copy(a).addScaledVector(dir, 0.5);
   mesh.scale.set(1, len, 1);
-  mesh.quaternion.setFromUnitVectors(UP, dir.normalize());
+  mesh.quaternion.setFromUnitVectors(UP_Y, dir.normalize());
 }
 
-const link1 = makeTube(0.34, 0x94a3b8);
-const link2 = makeTube(0.28, 0xef4444, 0x991b1b, 0.45);
-const linkFix = makeTube(0.34, 0x10b981, 0x047857, 0.55);
+/* ---- 1. CORONAL CUT-AWAY AORTIC ROOT, SINUSES OF VALSALVA & LV CHAMBER ---- */
+const heartGroup = new THREE.Group();
+scene.add(heartGroup);
 
-/* Bold 3D amber correction vector (shaft + cone arrowhead from commanded tip -> corrected tip) */
-const corrShaft = makeTube(0.38, 0xfbbf24, 0xf59e0b, 1.10);
-const corrHead = mk(new THREE.ConeGeometry(0.96, 1.85, 22), new THREE.MeshStandardMaterial({
-  color: 0xfde047, emissive: 0xf59e0b, emissiveIntensity: 1.15, roughness: 0.18
+// Posterior half-shell (phiStart = 0 .. Math.PI in XY -> y >= 0 posterior half, leaving anterior y < 0 cut open!)
+function buildCutawayAorticRoot() {
+  // LatheGeometry revolves around local +Y; we rotate X by +PI/2 so Lathe +Y maps to anatomical +Z!
+  const pts = [
+    new THREE.Vector2(13.2, -4.0),   // Upper LVOT junction
+    new THREE.Vector2(12.0,  0.0),   // Aortic Valve Annulus (D = 24 mm)
+    new THREE.Vector2(15.8,  5.5),   // Sinus of Valsalva belly
+    new THREE.Vector2(16.4, 10.2),   // Coronary Ostia level
+    new THREE.Vector2(14.8, 15.0),   // Upper sinus
+    new THREE.Vector2(12.6, 18.5),   // Sinotubular Junction (STJ)
+    new THREE.Vector2(12.8, 32.0),   // Ascending Aorta
+  ];
+  const innerMat = new THREE.MeshPhysicalMaterial({
+    color: 0xc24141, emissive: 0x3b0a0a, emissiveIntensity: 0.35,
+    roughness: 0.34, clearcoat: 0.45, clearcoatRoughness: 0.25, side: THREE.DoubleSide
+  });
+  const outerMat = new THREE.MeshStandardMaterial({
+    color: 0x991b1b, roughness: 0.48, side: THREE.DoubleSide
+  });
+  const cutWallMat = new THREE.MeshStandardMaterial({
+    color: 0xfca5a5, emissive: 0x450a0a, emissiveIntensity: 0.25, roughness: 0.42, side: THREE.DoubleSide
+  });
+
+  // Revolving phi from 0 to PI around Lathe +Y, after rotation.x = PI/2, sits in posterior half (Y >= 0)!
+  const innerGeo = new THREE.LatheGeometry(pts, 40, 0, Math.PI);
+  const inner = new THREE.Mesh(innerGeo, innerMat);
+  inner.rotation.x = Math.PI / 2;
+  heartGroup.add(inner);
+
+  const outerPts = pts.map(p => new THREE.Vector2(p.x + 2.1, p.y));
+  const outer = new THREE.Mesh(new THREE.LatheGeometry(outerPts, 40, 0, Math.PI), outerMat);
+  outer.rotation.x = Math.PI / 2;
+  heartGroup.add(outer);
+
+  // Coronal cut-wall ribbons on left (-X) and right (+X) so cut arterial thickness reads like a textbook dissection
+  for (const sgn of [-1, 1]) {
+    const shape = new THREE.Shape();
+    pts.forEach((p, idx) => { const x = sgn * p.x; if (idx === 0) shape.moveTo(x, p.y); else shape.lineTo(x, p.y); });
+    for (let idx = outerPts.length - 1; idx >= 0; idx--) shape.lineTo(sgn * outerPts[idx].x, outerPts[idx].y);
+    shape.closePath();
+    const cutMesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), cutWallMat);
+    cutMesh.rotation.x = Math.PI / 2;
+    heartGroup.add(cutMesh);
+  }
+}
+buildCutawayAorticRoot();
+
+// Cut-away Curved Aortic Arch + 3 Arch Branches (Brachiocephalic, Left Carotid, Left Subclavian)
+const archCenterCurve = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(0.0, 0.0, 31.5),
+  new THREE.Vector3(1.5, 0.5, 41.0),
+  new THREE.Vector3(9.5, 1.2, 48.0),
+  new THREE.Vector3(21.0, 2.0, 46.5),
+  new THREE.Vector3(29.0, 2.5, 35.0),
+  new THREE.Vector3(31.5, 2.8, 12.0),
+]);
+(function buildCutawayArch() {
+  // Build a translucent/cut-open aortic arch so the blue steerable catheter & guidewire inside are 100% visible
+  const archMat = new THREE.MeshPhysicalMaterial({
+    color: 0xb91c1c, emissive: 0x3b0707, emissiveIntensity: 0.3,
+    roughness: 0.35, clearcoat: 0.4, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false
+  });
+  heartGroup.add(new THREE.Mesh(new THREE.TubeGeometry(archCenterCurve, 48, 12.6, 22, false), archMat));
+
+  // 3 Arch Branches rising from superior aortic arch crest
+  const brMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.42, transparent: true, opacity: 0.55 });
+  const branches = [
+    [new THREE.Vector3(5.0, 1.0, 46.5), new THREE.Vector3(3.5, 1.0, 58.0), 3.2],
+    [new THREE.Vector3(12.0, 1.5, 48.2), new THREE.Vector3(12.2, 1.5, 59.0), 2.4],
+    [new THREE.Vector3(18.5, 1.9, 47.0), new THREE.Vector3(20.5, 2.0, 57.5), 2.3],
+  ];
+  branches.forEach(([a, b, r]) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.88, r, 1, 16, 1, true), brMat);
+    orientMesh(m, a, b);
+    heartGroup.add(m);
+  });
+})();
+
+// Cut-Away Left Ventricular Myocardium, Trabeculae, Papillary Muscles, White Chordae Tendineae & Mitral Leaflet
+const lvGroup = new THREE.Group();
+scene.add(lvGroup);
+(function buildCutawayLV() {
+  const lvPts = [
+    new THREE.Vector2(2.0, -34.0),   // LV Apex
+    new THREE.Vector2(10.5, -29.0),
+    new THREE.Vector2(16.8, -19.0),
+    new THREE.Vector2(16.2, -10.0),
+    new THREE.Vector2(13.2,  -4.0),  // LVOT continuity with aortic root
+  ];
+  const lvOuterPts = [
+    new THREE.Vector2(3.5, -39.5),
+    new THREE.Vector2(16.2, -33.0),
+    new THREE.Vector2(23.5, -20.0),
+    new THREE.Vector2(22.2, -10.0),
+    new THREE.Vector2(16.5,  -4.0),
+  ];
+  const endoMat = new THREE.MeshPhysicalMaterial({
+    color: 0x881337, emissive: 0x2a0610, emissiveIntensity: 0.35, roughness: 0.46, clearcoat: 0.3, side: THREE.DoubleSide
+  });
+  const myoOuterMat = new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.52, side: THREE.DoubleSide });
+  const myoCutMat = new THREE.MeshStandardMaterial({ color: 0xe11d48, emissive: 0x3b0712, emissiveIntensity: 0.22, roughness: 0.48, side: THREE.DoubleSide });
+
+  const lvInner = new THREE.Mesh(new THREE.LatheGeometry(lvPts, 36, 0, Math.PI), endoMat);
+  lvInner.rotation.x = Math.PI / 2;
+  lvGroup.add(lvInner);
+
+  const lvOuter = new THREE.Mesh(new THREE.LatheGeometry(lvOuterPts, 36, 0, Math.PI), myoOuterMat);
+  lvOuter.rotation.x = Math.PI / 2;
+  lvGroup.add(lvOuter);
+
+  // Thick muscular LV cut-wall cross section (shows realistic ~6.5 mm hypertrophic LV myocardium thickness!)
+  for (const sgn of [-1, 1]) {
+    const sh = new THREE.Shape();
+    lvPts.forEach((p, i) => { const x = sgn * p.x; if (i === 0) sh.moveTo(x, p.y); else sh.lineTo(x, p.y); });
+    for (let i = lvOuterPts.length - 1; i >= 0; i--) sh.lineTo(sgn * lvOuterPts[i].x, lvOuterPts[i].y);
+    sh.closePath();
+    const cm = new THREE.Mesh(new THREE.ShapeGeometry(sh), myoCutMat);
+    cm.rotation.x = Math.PI / 2;
+    lvGroup.add(cm);
+  }
+
+  // Trabeculae carneae ridges inside posterior LV cavity
+  const trabMat = new THREE.MeshStandardMaterial({ color: 0x9f1239, roughness: 0.45 });
+  for (let i = 0; i < 9; i++) {
+    const ang = 0.2 + (i / 8) * (Math.PI - 0.4);
+    const tr = new THREE.Mesh(new THREE.CapsuleGeometry(0.85, 11.0, 6, 10), trabMat);
+    tr.position.set(Math.cos(ang) * 13.5, Math.sin(ang) * 13.5, -20.0 + (i % 3) * 2.2);
+    tr.rotation.x = Math.PI / 2 + (ang - Math.PI / 2) * 0.25;
+    lvGroup.add(tr);
+  }
+
+  // Two Papillary Muscles + Branching White Chordae Tendineae + Anterior Mitral Valve Leaflet (as in local/images (2) & (20))
+  const papMat = new THREE.MeshStandardMaterial({ color: 0xbe123c, roughness: 0.4 });
+  const chordMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, emissive: 0x451a03, emissiveIntensity: 0.15, roughness: 0.32 });
+  const mitralMat = new THREE.MeshPhysicalMaterial({ color: 0xfde68a, roughness: 0.3, clearcoat: 0.4, side: THREE.DoubleSide });
+
+  const papPositions = [
+    new THREE.Vector3(8.5, 6.5, -25.5),
+    new THREE.Vector3(-7.8, 7.2, -26.0),
+  ];
+  const leafletAnchors = [
+    new THREE.Vector3(10.8, 5.0, -9.5),
+    new THREE.Vector3(7.2, 6.2, -10.5),
+    new THREE.Vector3(4.5, 5.2, -10.0),
+    new THREE.Vector3(-4.8, 5.8, -10.5),
+    new THREE.Vector3(-8.5, 5.5, -9.8),
+  ];
+  papPositions.forEach((p, idx) => {
+    const pap = new THREE.Mesh(new THREE.ConeGeometry(2.8, 11.5, 14), papMat);
+    pap.rotation.x = Math.PI / 2;
+    pap.position.copy(p);
+    lvGroup.add(pap);
+    const targets = idx === 0 ? leafletAnchors.slice(0, 3) : leafletAnchors.slice(2, 5);
+    targets.forEach((anch, k) => {
+      const topPap = p.clone().add(new THREE.Vector3((k - 1) * 0.7, -0.5, 5.2));
+      const ch = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.26, 1, 8), chordMat);
+      orientMesh(ch, topPap, anch);
+      lvGroup.add(ch);
+    });
+  });
+
+  // Anterior Mitral Leaflet curtain adjacent to LVOT (aorto-mitral continuity)
+  const amlCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(11.5, 4.5, -4.5),
+    new THREE.Vector3(8.8, 5.4, -7.5),
+    new THREE.Vector3(6.2, 5.5, -10.2),
+  ]);
+  const aml = new THREE.Mesh(new THREE.TubeGeometry(amlCurve, 14, 1.4, 10, false), mitralMat);
+  aml.scale.set(1.0, 0.32, 1.35);
+  lvGroup.add(aml);
+})();
+
+/* ---- 2. NATIVE 3-CUSP CALCIFIED AORTIC VALVE & MOVING CORONARY OSTIA ---- */
+const nativeValveGroup = new THREE.Group();
+scene.add(nativeValveGroup);
+const nativeCusps = [];
+const calcNodules = [];
+(function buildNativeCalcifiedValve() {
+  const cuspMat = new THREE.MeshPhysicalMaterial({
+    color: 0xfef3c7, emissive: 0x422006, emissiveIntensity: 0.15,
+    roughness: 0.35, clearcoat: 0.35, side: THREE.DoubleSide
+  });
+  const calcMat = new THREE.MeshStandardMaterial({
+    color: 0xfef08a, emissive: 0x713f12, emissiveIntensity: 0.2, roughness: 0.85, metalness: 0.05
+  });
+  // 3 Semilunar Cusps: Left Coronary Cusp (PI), Right Coronary Cusp (0), Non-Coronary Cusp (PI/2 posterior)
+  const angles = [Math.PI, 0.0, Math.PI * 0.52];
+  angles.forEach((ang) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(Math.cos(ang) * 11.6, Math.sin(ang) * 11.6, 0.0);
+    pivot.rotation.z = ang + Math.PI; // local +X points inward toward annulus center (0,0,0)!
+
+    // Semilunar pocket leaflet curving inward from sinus wall toward center
+    const cuspGeo = new THREE.SphereGeometry(8.2, 18, 12, -0.58, 1.16, 0.35, 0.95);
+    const cusp = new THREE.Mesh(cuspGeo, cuspMat);
+    cusp.scale.set(1.15, 0.85, 0.65);
+    cusp.position.set(2.2, 0, 1.2);
+    pivot.add(cusp);
+
+    // Chalky stenotic calcium nodules along the leaflet free edge
+    for (let j = -1; j <= 1; j++) {
+      const nod = new THREE.Mesh(new THREE.DodecahedronGeometry(1.15 - Math.abs(j) * 0.2, 0), calcMat);
+      nod.position.set(6.2, j * 2.4, 1.8);
+      pivot.add(nod);
+      calcNodules.push(nod);
+    }
+    nativeValveGroup.add(pivot);
+    nativeCusps.push({ pivot, baseAng: ang });
+  });
+
+  // Green Coaxial Annular Landing Ring at z = 0 (D = 24 mm)
+  const annRing = new THREE.Mesh(
+    new THREE.TorusGeometry(12.0, 0.28, 12, 48),
+    new THREE.MeshBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.55 })
+  );
+  nativeValveGroup.add(annRing);
+})();
+
+// Left Coronary Ostium (LCA) & Branching Left Main / LAD Artery — BOUND 1:1 TO QNX meas_vessel [mm]!
+const lcaGroup = new THREE.Group();
+scene.add(lcaGroup);
+(function buildCoronaryArteries() {
+  // Dark ostial lumen opening in the Left Sinus of Valsalva (as seen in local/images.jpeg & images (14).jpeg)
+  const lumen = new THREE.Mesh(
+    new THREE.CircleGeometry(2.1, 20),
+    new THREE.MeshBasicMaterial({ color: 0x1a0305, side: THREE.DoubleSide })
+  );
+  lumen.rotation.y = Math.PI / 2;
+  const ostiumRim = new THREE.Mesh(
+    new THREE.TorusGeometry(2.25, 0.38, 12, 24),
+    new THREE.MeshStandardMaterial({ color: 0xf87171, emissive: 0x7f1d1d, roughness: 0.35 })
+  );
+  ostiumRim.rotation.y = Math.PI / 2;
+  lcaGroup.add(lumen, ostiumRim);
+
+  // Left Main -> LAD + LCx epicardial coronary artery branches emerging from LCA ostium
+  const corMat = new THREE.MeshPhysicalMaterial({ color: 0xdc2626, emissive: 0x450a0a, roughness: 0.32, clearcoat: 0.4 });
+  const ladCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0, 0),
+    new THREE.Vector3(-5.5, -0.5, -0.8),
+    new THREE.Vector3(-10.5, -1.5, -7.5),
+    new THREE.Vector3(-12.5, -2.0, -20.0),
+  ]);
+  const lcxCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-4.5, -0.3, -0.5),
+    new THREE.Vector3(-8.5, 4.5, -4.0),
+    new THREE.Vector3(-10.0, 10.5, -11.0),
+  ]);
+  lcaGroup.add(new THREE.Mesh(new THREE.TubeGeometry(ladCurve, 24, 1.55, 12, false), corMat));
+  lcaGroup.add(new THREE.Mesh(new THREE.TubeGeometry(lcxCurve, 18, 1.15, 10, false), corMat));
+  lcaGroup.position.set(-11.0, 0.0, 10.0);
+
+  // Right Coronary Ostium & RCA on +X sinus wall
+  const rcaCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(14.5, 1.5, 11.0),
+    new THREE.Vector3(19.5, 1.0, 8.0),
+    new THREE.Vector3(22.5, 0.0, -4.0),
+    new THREE.Vector3(21.0, -1.0, -18.0),
+  ]);
+  heartGroup.add(new THREE.Mesh(new THREE.TubeGeometry(rcaCurve, 24, 1.45, 12, false), corMat));
+})();
+
+/* ---- 3. REAL SURGICAL TOOLING: GUIDEWIRE, STEERABLE CATHETER, BALLOON, CoCr STENT-VALVE & ROBOTIC HANDLE ---- */
+// 3a. 0.035" Extra-Stiff Stainless Guidewire (Arch -> Annulus -> J-pigtail loop in LV Apex)
+const gwCurve = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(31.5, 2.8, 12.0),
+  new THREE.Vector3(29.0, 2.5, 35.0),
+  new THREE.Vector3(21.0, 2.0, 46.5),
+  new THREE.Vector3(9.5, 1.2, 48.0),
+  new THREE.Vector3(1.0, 0.3, 39.0),
+  new THREE.Vector3(0.0, 0.0, 22.0),
+  new THREE.Vector3(0.0, 0.0, 0.0),
+  new THREE.Vector3(1.2, 1.0, -17.0),
+  new THREE.Vector3(-1.5, 1.8, -30.5),
+  new THREE.Vector3(-6.2, 2.0, -28.0),
+  new THREE.Vector3(-4.5, 2.2, -23.5),
+]);
+const guidewire = new THREE.Mesh(
+  new THREE.TubeGeometry(gwCurve, 96, 0.44, 10, false),
+  new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.92, roughness: 0.14 })
+);
+scene.add(guidewire);
+
+// Proximal outer guide catheter traversing the aortic arch down to sheath exit (0, 0, 32.0)
+const proxSheathCurve = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(31.5, 2.8, 12.0),
+  new THREE.Vector3(29.0, 2.5, 35.0),
+  new THREE.Vector3(21.0, 2.0, 46.5),
+  new THREE.Vector3(9.5, 1.2, 48.0),
+  new THREE.Vector3(1.5, 0.5, 41.0),
+  new THREE.Vector3(0.0, 0.0, 32.0),
+]);
+const proxSheath = new THREE.Mesh(
+  new THREE.TubeGeometry(proxSheathCurve, 44, 2.35, 16, false),
+  new THREE.MeshPhysicalMaterial({ color: 0x1d4ed8, emissive: 0x1e3a8a, emissiveIntensity: 0.25, roughness: 0.25, clearcoat: 0.6 })
+);
+scene.add(proxSheath);
+// Metallic distal sheath collar at (0, 0, 32)
+const sheathCollar = new THREE.Mesh(
+  new THREE.CylinderGeometry(2.55, 2.55, 2.4, 20),
+  new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.9, roughness: 0.18 })
+);
+sheathCollar.rotation.x = Math.PI / 2;
+sheathCollar.position.set(0, 0, 32.0);
+scene.add(sheathCollar);
+
+// 3b. Motorized Robotic Catheter Drive Carriage & Steerable Handle Hardware Unit (upper-right arch dock)
+const robotDriveGroup = new THREE.Group();
+robotDriveGroup.position.set(31.5, 2.8, 14.0);
+scene.add(robotDriveGroup);
+let flexWheelMesh = null, carriageBody = null;
+(function buildRoboticCatheterDrive() {
+  const railMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.88, roughness: 0.22 });
+  const bodyMat = new THREE.MeshPhysicalMaterial({ color: 0xf1f5f9, roughness: 0.28, metalness: 0.15, clearcoat: 0.5 });
+  const blueGripMat = new THREE.MeshStandardMaterial({ color: 0x1e40af, roughness: 0.35, metalness: 0.2 });
+
+  // Dual linear servo guide rails
+  for (const dx of [-3.2, 3.2]) {
+    const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 24.0, 12), railMat);
+    rail.rotation.x = Math.PI / 2;
+    rail.position.set(dx, 0, -4.0);
+    robotDriveGroup.add(rail);
+  }
+  // Motorized Commander-style delivery handle carriage
+  carriageBody = new THREE.Group();
+  const shell = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 4.1, 13.5, 20), bodyMat);
+  shell.rotation.x = Math.PI / 2;
+  carriageBody.add(shell);
+
+  // Pull-wire flexion rotary servo wheel (rotates live with pull-wire pitch_deg!)
+  flexWheelMesh = new THREE.Mesh(new THREE.CylinderGeometry(4.7, 4.7, 2.8, 18), blueGripMat);
+  flexWheelMesh.rotation.x = Math.PI / 2;
+  flexWheelMesh.position.set(0, 0, 4.5);
+  carriageBody.add(flexWheelMesh);
+
+  // Balloon inflation side-port luer + pressure transducer line
+  const sidePort = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 6.5, 10), blueGripMat);
+  sidePort.rotation.z = Math.PI / 3;
+  sidePort.position.set(4.2, 0, -2.0);
+  carriageBody.add(sidePort);
+
+  robotDriveGroup.add(carriageBody);
+})();
+
+/* Builder for a complete steerable distal catheter + dog-bone balloon + 72-strut CoCr diamond-lattice bioprosthetic valve */
+function createDeliveryAssembly(isGhost) {
+  const grp = new THREE.Group();
+
+  // Dynamic 18-segment steerable flex-sheath tube (rebuilt smoothly along continuum arc)
+  const flexMat = isGhost
+    ? new THREE.MeshBasicMaterial({ color: 0xef4444, wireframe: true, transparent: true, opacity: 0.45 })
+    : new THREE.MeshPhysicalMaterial({ color: 0x2563eb, emissive: 0x1e40af, emissiveIntensity: 0.25, roughness: 0.24, clearcoat: 0.65 });
+  const flexSegs = [];
+  for (let i = 0; i < 14; i++) {
+    const seg = new THREE.Mesh(new THREE.CylinderGeometry(2.05, 2.05, 1, 14), flexMat);
+    grp.add(seg);
+    flexSegs.push(seg);
+  }
+
+  // Gold radiopaque marker band at distal end of steerable flex sheath
+  const roBand = new THREE.Mesh(
+    new THREE.CylinderGeometry(2.18, 2.18, 1.1, 16),
+    new THREE.MeshStandardMaterial({ color: isGhost ? 0xf87171 : 0xfbbf24, metalness: 0.92, roughness: 0.18, transparent: isGhost, opacity: isGhost ? 0.45 : 1.0 })
+  );
+  grp.add(roBand);
+
+  // Inner coaxial balloon catheter shaft
+  const innerShaft = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.05, 1.05, 1, 12),
+    new THREE.MeshStandardMaterial({ color: isGhost ? 0xef4444 : 0xcbd5e1, metalness: 0.75, roughness: 0.25, transparent: isGhost, opacity: isGhost ? 0.4 : 1.0 })
+  );
+  grp.add(innerShaft);
+
+  // Valve + Balloon + Nosecone distal head group (positioned at distal tip & oriented along catheter tangent!)
+  const head = new THREE.Group();
+  grp.add(head);
+
+  // Translucent Coaxial Dog-Bone Deployment Balloon (proximal cone + barrel + distal cone, local Y = axial)
+  const balPts = [
+    new THREE.Vector2(1.1, -11.5),
+    new THREE.Vector2(5.4,  -7.5),
+    new THREE.Vector2(4.9,   0.0),
+    new THREE.Vector2(5.4,   7.5),
+    new THREE.Vector2(1.1,  11.5),
+  ];
+  const balloon = new THREE.Mesh(
+    new THREE.LatheGeometry(balPts, 24),
+    new THREE.MeshPhysicalMaterial({
+      color: isGhost ? 0xef4444 : 0x38bdf8,
+      emissive: isGhost ? 0x991b1b : 0x0284c7,
+      emissiveIntensity: 0.35, roughness: 0.12, clearcoat: 0.8,
+      transparent: true, opacity: isGhost ? 0.22 : 0.42, depthWrite: false
+    })
+  );
+  head.add(balloon);
+
+  // 72-Strut Cobalt-Chromium Open-Cell Diamond-Lattice Stent Frame (12 crowns x 3 rows)
+  const stentGroup = new THREE.Group();
+  const strutMat = isGhost
+    ? new THREE.MeshBasicMaterial({ color: 0xf87171, transparent: true, opacity: 0.42 })
+    : new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0x475569, emissiveIntensity: 0.2, metalness: 0.95, roughness: 0.12 });
+  const struts = [];
+  const CROWNS = 12, ROWS = 3;
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < CROWNS; c++) {
+      for (const dir of [0, 1]) {
+        const st = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, 1, 7), strutMat);
+        stentGroup.add(st);
+        struts.push({ mesh: st, r, c, dir });
+      }
+    }
+  }
+
+  // White Textured PET Inflow Sealing Skirt (lower 38% of stent frame, as in local/images (3) & (14))
+  const petSkirt = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.0, 1.0, 1.0, 28, 1, true),
+    new THREE.MeshStandardMaterial({
+      color: isGhost ? 0xfca5a5 : 0xf8fafc, roughness: 0.68, side: THREE.DoubleSide,
+      transparent: isGhost, opacity: isGhost ? 0.28 : 0.94
+    })
+  );
+  stentGroup.add(petSkirt);
+
+  // 3 Bioprosthetic Pericardial Tri-Leaflet Valve Cusps inside the stent frame
+  const bioLeaflets = [];
+  if (!isGhost) {
+    const bioMat = new THREE.MeshPhysicalMaterial({
+      color: 0xfde68a, emissive: 0x451a03, emissiveIntensity: 0.12, roughness: 0.32, clearcoat: 0.3, side: THREE.DoubleSide
+    });
+    for (let k = 0; k < 3; k++) {
+      const piv = new THREE.Group();
+      piv.rotation.y = (k * 2 * Math.PI) / 3;
+      const lf = new THREE.Mesh(new THREE.CircleGeometry(0.92, 16, 0, Math.PI * 0.64), bioMat);
+      lf.rotation.x = Math.PI / 2;
+      piv.add(lf);
+      stentGroup.add(piv);
+      bioLeaflets.push(lf);
+    }
+  }
+  head.add(stentGroup);
+
+  // Atraumatic Tapered Yellow Distal Nosecone (local -Y = advancing into LVOT)
+  const nosecone = new THREE.Mesh(
+    new THREE.ConeGeometry(1.65, 5.2, 18),
+    new THREE.MeshStandardMaterial({
+      color: isGhost ? 0xef4444 : 0xeab308, emissive: isGhost ? 0x7f1d1d : 0x713f12, emissiveIntensity: 0.25,
+      roughness: 0.28, transparent: isGhost, opacity: isGhost ? 0.38 : 1.0
+    })
+  );
+  nosecone.rotation.z = Math.PI; // points along -Y
+  nosecone.position.y = -11.8;
+  head.add(nosecone);
+
+  scene.add(grp);
+  return { grp, flexSegs, roBand, innerShaft, head, balloon, stentGroup, struts, petSkirt, bioLeaflets, nosecone };
+}
+
+const cmdAssy = createDeliveryAssembly(false);   // Full unfiltered assembly for LEFT panel
+const ghostAssy = createDeliveryAssembly(true);  // Red ghost unfiltered pose for RIGHT panel
+const qnxAssy = createDeliveryAssembly(false);   // QNX-filtered & interlocked assembly for RIGHT panel
+
+/* Update diamond-lattice stent struts, PET skirt & dog-bone balloon for a given expansion fraction & pressure */
+function updateStentAndBalloon(assy, deployFrac, balloonAtm, valveOpenFrac) {
+  // Crimped radius = 3.75 mm (7.5 mm OD); Deployed radius = 11.8 mm (23.6 mm intra-annular OD)
+  const rad = 3.75 + deployFrac * 8.05;
+  // Real CoCr diamond lattice foreshortens axially as it expands radially (18.5 mm crimped -> 15.2 mm deployed)
+  const height = 18.5 - deployFrac * 3.3;
+  const rowH = height / 3;
+  const CROWNS = 12;
+
+  assy.struts.forEach(({ mesh, r, c, dir }) => {
+    const y0 = -height * 0.5 + r * rowH;
+    const y1 = y0 + rowH;
+    const a0 = ((c + (r % 2) * 0.5) / CROWNS) * Math.PI * 2;
+    const a1 = ((c + (dir === 0 ? 0.5 : -0.5) + (r % 2) * 0.5) / CROWNS) * Math.PI * 2;
+    const p0 = new THREE.Vector3(Math.cos(a0) * rad, y0, Math.sin(a0) * rad);
+    const p1 = new THREE.Vector3(Math.cos(a1) * rad, y1, Math.sin(a1) * rad);
+    orientMesh(mesh, p0, p1);
+  });
+
+  assy.petSkirt.scale.set(rad * 1.01, height * 0.38, rad * 1.01);
+  assy.petSkirt.position.y = -height * 0.31;
+
+  // Balloon inflates smoothly with measured hydraulic pressure (0..6 atm)
+  const bFrac = Math.max(0, Math.min(1.08, balloonAtm / 6.0));
+  assy.balloon.visible = balloonAtm > 0.08;
+  const bScaleR = (3.1 + bFrac * 9.2) / 5.0;
+  assy.balloon.scale.set(bScaleR, 1.0, bScaleR);
+
+  // Bioprosthetic leaflets open/close with blood flow once deployed
+  assy.bioLeaflets.forEach(lf => {
+    lf.scale.setScalar(rad * 0.95);
+    const openAng = deployFrac > 0.45 ? valveOpenFrac * 0.85 : 0.05;
+    lf.rotation.x = Math.PI / 2 - openAng;
+  });
+}
+
+/* Position a continuum steerable delivery assembly from [pitch_deg, yaw_deg, insert_mm] & tip [x,y,z] */
+function poseDeliveryAssembly(assy, joints, tipVec) {
+  const pitch = (joints[0] || 0) * Math.PI / 180;
+  const yaw = (joints[1] || 0) * Math.PI / 180;
+  const theta = Math.hypot(pitch, yaw);
+  const L = 26.0, z0 = 32.0;
+  const N = assy.flexSegs.length;
+
+  const arcPt = (sFrac) => {
+    const s = sFrac * L, th = sFrac * theta;
+    if (theta < 1e-5) return new THREE.Vector3(0, 0, z0 - s);
+    const r = (L / theta) * (1 - Math.cos(th));
+    const zd = (L / theta) * Math.sin(th);
+    return new THREE.Vector3(r * (pitch / theta), r * (yaw / theta), z0 - zd);
+  };
+
+  for (let i = 0; i < N; i++) {
+    orientMesh(assy.flexSegs[i], arcPt(i / N), arcPt((i + 1) / N));
+  }
+  const flexEnd = arcPt(1.0);
+  const preEnd = arcPt(0.92);
+  const tangent = new THREE.Vector3().subVectors(flexEnd, preEnd).normalize(); // points distally (~ -Z)
+
+  orientMesh(assy.roBand, preEnd, flexEnd);
+  orientMesh(assy.innerShaft, flexEnd, tipVec);
+
+  // Head local -Y aligns with distal advancement tangent
+  assy.head.position.copy(tipVec);
+  assy.head.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), tangent);
+}
+
+/* ---- 4. FIVE AUDIT PROOF MARKERS BOUND DIRECTLY TO QNX 8.0 TELEMETRY ---- */
+const mk = (geo, mat) => { const m = new THREE.Mesh(geo, mat); scene.add(m); return m; };
+
+// (1) Current measured LCA ostium volume (R = 4.0 mm)
+const measSphere = mk(new THREE.SphereGeometry(R_OSTIUM, 24, 18), new THREE.MeshStandardMaterial({
+  color: 0xdc2626, emissive: 0x7f1d1d, emissiveIntensity: 0.55, roughness: 0.35, transparent: true, opacity: 0.42, depthWrite: false
 }));
-corrShaft.renderOrder = 5;
-corrHead.renderOrder = 6;
+// (2) +30 ms alpha-beta predicted ostium ghost (R = 4.0 mm cyan wireframe)
+const predSphere = mk(new THREE.SphereGeometry(R_OSTIUM, 14, 10), new THREE.MeshBasicMaterial({
+  color: 0x22d3ee, wireframe: true, transparent: true, opacity: 0.86
+}));
+// (3) Moving 6.0 mm Ostial No-Cut Exclusion Envelope (4 mm ostium + 2 mm safety margin)
+const exclWireM = mk(new THREE.SphereGeometry(R_EXCL, 16, 12), new THREE.MeshBasicMaterial({
+  color: 0xf59e0b, wireframe: true, transparent: true, opacity: 0.38
+}));
+const exclWireP = mk(new THREE.SphereGeometry(R_EXCL, 14, 10), new THREE.MeshBasicMaterial({
+  color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.22
+}));
+// (4) Commanded catheter control-point marker (red)
+const cmdMarker = mk(new THREE.SphereGeometry(1.25, 20, 20), new THREE.MeshStandardMaterial({
+  color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 1.1, roughness: 0.2
+}));
+// (5) QNX-corrected catheter control-point marker (emerald green) + Bold 3D Amber Correction Vector Arrow
+const fixMarker = mk(new THREE.SphereGeometry(1.30, 20, 20), new THREE.MeshStandardMaterial({
+  color: 0x10b981, emissive: 0x059669, emissiveIntensity: 1.1, roughness: 0.2
+}));
+const corrShaft = mk(new THREE.CylinderGeometry(0.46, 0.46, 1, 16), new THREE.MeshStandardMaterial({
+  color: 0xfbbf24, emissive: 0xf59e0b, emissiveIntensity: 1.15, roughness: 0.2
+}));
+const corrHead = mk(new THREE.ConeGeometry(1.18, 2.25, 20), new THREE.MeshStandardMaterial({
+  color: 0xfde047, emissive: 0xf59e0b, emissiveIntensity: 1.2, roughness: 0.18
+}));
+corrShaft.renderOrder = 8;
+corrHead.renderOrder = 9;
 
-function setArrow(a, b) {
+function setAmberArrow(a, b) {
   const dir = new THREE.Vector3().subVectors(b, a);
   const total = dir.length();
-  if (total < 0.15) {
+  if (total < 0.18) {
     corrShaft.visible = false;
     corrHead.visible = false;
-    return total;
+    return false;
   }
   const u = dir.clone().normalize();
-  /* Start at surface of red ghost sphere (0.95 mm) and end right at surface of green corrected sphere (-1.08 mm) */
-  const startPt = a.clone().addScaledVector(u, Math.min(0.92, total * 0.22));
-  const tipEnd = b.clone().addScaledVector(u, -Math.min(1.05, total * 0.25));
-  const usable = Math.max(0.2, tipEnd.distanceTo(startPt));
-  const headLen = Math.min(1.80, usable * 0.50);
-  const shaftLen = Math.max(0.05, usable - headLen);
-  const shaftEnd = startPt.clone().addScaledVector(u, shaftLen);
+  const sPt = a.clone().addScaledVector(u, Math.min(1.0, total * 0.2));
+  const ePt = b.clone().addScaledVector(u, -Math.min(1.15, total * 0.24));
+  const usable = Math.max(0.25, ePt.distanceTo(sPt));
+  const hLen = Math.min(2.15, usable * 0.50);
+  const sLen = Math.max(0.06, usable - hLen);
+  const midPt = sPt.clone().addScaledVector(u, sLen);
 
-  setTube(corrShaft, startPt, shaftEnd);
+  orientMesh(corrShaft, sPt, midPt);
   corrHead.visible = true;
-  corrHead.scale.set(1, headLen / 1.85, 1);
-  corrHead.position.copy(shaftEnd).addScaledVector(u, headLen * 0.5);
-  corrHead.quaternion.setFromUnitVectors(UP, u);
-  return total;
+  corrHead.scale.set(1, hLen / 2.25, 1);
+  corrHead.position.copy(midPt).addScaledVector(u, hLen * 0.5);
+  corrHead.quaternion.setFromUnitVectors(UP_Y, u);
+  return true;
 }
 
-const grid = new THREE.GridHelper(64, 16, 0x1e293b, 0x0f172a);
-grid.rotation.x = Math.PI / 2;
-grid.position.set(18, 12, 0);
-scene.add(grid);
+// Pulsatile oxygenated systolic blood-flow particles (LVOT -> Aortic Valve -> Ascending Aorta)
+const bloodParticles = [];
+(function buildBloodParticles() {
+  const bGeo = new THREE.SphereGeometry(0.48, 8, 8);
+  const bMat = new THREE.MeshBasicMaterial({ color: 0xf87171, transparent: true, opacity: 0.65 });
+  for (let i = 0; i < 42; i++) {
+    const p = new THREE.Mesh(bGeo, bMat);
+    p.userData = { u: Math.random(), ang: Math.random() * Math.PI * 2, rad: 1.5 + Math.random() * 6.5 };
+    scene.add(p);
+    bloodParticles.push(p);
+  }
+})();
 
+/* ---- 5. LIVE TELEMETRY UPDATE & SPLIT-SCREEN RENDERER ---- */
 const V = (a) => new THREE.Vector3(a[0], a[1], a[2]);
 const fmt = (x, d = 2) => (x >= 0 ? '+' : '−') + Math.abs(Number(x)).toFixed(d);
-let last = null;
-let corrActive = false;
-const camCenter = new THREE.Vector3(19.0, 11.5, 6.0);
+let last = null, corrActive = false, valveOpen = 0.0;
 
 function applyTick(d) {
   if (!d || !d.qnx || d.qnx.error) return;
   last = d;
-  const q = d.qnx, o = d.qnx_off || d.qnx, j = d.joints || { q1: 18, q2: 22, q3: 0 };
+  const q = d.qnx, o = d.qnx_off || d.qnx;
+  const c = d.cardiac || {};
+  const pl = d.plant || {};
   const m = V(q.meas_vessel), p = V(q.pred_vessel), t = V(q.tip), s = V(q.safe_tip);
-  measured.position.copy(m);
-  measuredCore.position.copy(m);
-  predicted.position.copy(p);
-  exclShell.position.copy(m);
-  exclM.position.copy(m);
-  exclP.position.copy(p);
-  cmd.position.copy(t);
-  cmdGhostWire.position.copy(t);
-  fix.position.copy(s);
 
-  const el = new THREE.Vector3(18 * Math.cos(j.q1 * Math.PI / 180), 18 * Math.sin(j.q1 * Math.PI / 180), 6);
-  elbow.position.copy(el);
-  setTube(link1, base.position, el);
-  setTube(link2, el, t);
-  setTube(linkFix, el, s);
-  corrActive = setArrow(t, s) >= 0.15;
+  // Move the anatomical Left Coronary Ostium & aortic root wall subtly in 1:1 lockstep with QNX meas_vessel!
+  lcaGroup.position.copy(m);
+  const rootShiftX = (m.x - (-11.0)) * 0.28;
+  const rootShiftZ = (m.z - 10.0) * 0.32;
+  heartGroup.position.set(rootShiftX, m.y * 0.18, rootShiftZ);
+  nativeValveGroup.position.set(rootShiftX * 0.5, m.y * 0.12, rootShiftZ * 0.6);
 
-  /* Smoothly frame around the vessel + tooltip interaction region */
-  const focus = new THREE.Vector3().copy(m).multiplyScalar(0.62).addScaledVector(s, 0.38);
-  focus.x = Math.max(14, Math.min(24, focus.x));
-  focus.y = Math.max(7, Math.min(16, focus.y));
-  focus.z = Math.max(4.5, Math.min(8.5, focus.z));
-  camCenter.lerp(focus, 0.22);
+  // Beat LV myocardium & open/close native calcified aortic valve leaflets
+  valveOpen = typeof c.valve_open_frac === 'number' ? c.valve_open_frac : 0.2;
+  const deployFrac = typeof pl.stent_deployed_frac === 'number' ? pl.stent_deployed_frac : 0.0;
+  lvGroup.scale.set(1.0 - valveOpen * 0.05, 1.0 - valveOpen * 0.05, 1.0 - valveOpen * 0.03);
+  nativeCusps.forEach(({ pivot }) => {
+    // Deployed CoCr stent permanently pins calcified native leaflets outward against sinus wall!
+    const pinned = Math.max(deployFrac * 0.92, valveOpen * 0.42);
+    pivot.children[0].rotation.y = -pinned * 0.68;
+    pivot.children[0].position.x = 2.2 - deployFrac * 1.6;
+  });
 
+  // Update robotic handle drive wheel & linear carriage position
+  const sj = q.safe_joints || [0, 0, 6];
+  const cj = q.cmd_joints || [0, 0, 6];
+  if (flexWheelMesh) flexWheelMesh.rotation.z = sj[0] * Math.PI / 180 * 2.2;
+  if (carriageBody) carriageBody.position.z = -sj[2] * 0.35;
+
+  // Pose unfiltered catheter (left), unfiltered red ghost (right), and QNX-filtered catheter (right)
+  poseDeliveryAssembly(cmdAssy, cj, t);
+  poseDeliveryAssembly(ghostAssy, cj, t);
+  poseDeliveryAssembly(qnxAssy, sj, s);
+
+  const balCmd = typeof q.balloon_cmd_atm === 'number' ? q.balloon_cmd_atm : 0.0;
+  const balMeas = typeof pl.balloon_measured_atm === 'number' ? pl.balloon_measured_atm : (q.balloon_safe_atm || 0.0);
+  updateStentAndBalloon(cmdAssy, Math.max(deployFrac, Math.min(1, balCmd / 6.0)), balCmd, valveOpen);
+  updateStentAndBalloon(ghostAssy, 0.0, 0.0, 0.0);
+  updateStentAndBalloon(qnxAssy, deployFrac, balMeas, valveOpen);
+
+  // Position 5 audit markers
+  measSphere.position.copy(m);
+  predSphere.position.copy(p);
+  exclWireM.position.copy(m);
+  exclWireP.position.copy(p);
+  cmdMarker.position.copy(t);
+  fixMarker.position.copy(s);
+  corrActive = setAmberArrow(t, s);
+
+  // Update split-screen clinical & engineering captions
   const cc = o.clearance_cmd_mm;
   const lb = document.getElementById('lBig');
   lb.textContent = fmt(cc) + ' mm';
   lb.className = 'big ' + (cc < 0 ? 'bad' : cc < 2 ? 'amb' : 'good');
-  document.getElementById('lSub').innerHTML =
-    cc < 0 ? '<span class="bad">INTRUSION — tip inside 4 mm vessel</span>' :
-    cc < 2 ? '<span class="amb">MARGIN BREACH — inside 2 mm safety margin</span>' :
-             '<span class="good">outside 6 mm exclusion volume</span>';
+  const unguardedOcclusion = balCmd > 0.5 && (cc < 2.0 || Math.hypot(t.x, t.y) > 4.5);
+  document.getElementById('lSub').innerHTML = unguardedOcclusion
+    ? '<span class="bad">OSTIAL OCCLUSION — unguarded balloon at ' + balCmd.toFixed(1) + ' atm!</span>'
+    : cc < 0 ? '<span class="bad">OSTIAL INTRUSION — catheter inside LCA ostium</span>'
+    : cc < 2 ? '<span class="amb">MARGIN BREACH — within 2 mm of LCA ostium</span>'
+             : '<span class="good">coaxial inside aortic valve annulus</span>';
 
   const rb = document.getElementById('rBig');
   rb.textContent = fmt(q.clearance_mm) + ' mm';
   rb.className = 'big good';
-  document.getElementById('rSub').innerHTML =
-    q.corr_mm > 0.01
-      ? `<span class="amb">amber vector +${q.corr_mm.toFixed(2)} mm</span> <span class="mut">(${q.binding} sphere binds)</span>`
-      : `<span class="good">no deflection required</span>`;
+  document.getElementById('rSub').innerHTML = q.balloon_inhibited
+    ? `<span class="amb">vector +${q.corr_mm.toFixed(2)} mm · BALLOON INHIBITED (0.0 atm)</span>`
+    : deployFrac > 0.5 && balMeas < 0.3
+    ? `<span class="good">CoCr tri-leaflet valve deployed (${(pl.stent_diameter_mm || 23.8).toFixed(1)} mm OD)</span>`
+    : balMeas > 0.3
+    ? `<span class="acc">deploying CoCr valve at ${balMeas.toFixed(1)} atm (${(pl.stent_diameter_mm || 16).toFixed(1)} mm)</span>`
+    : q.corr_mm > 0.01
+    ? `<span class="amb">amber vector +${q.corr_mm.toFixed(2)} mm</span> <span class="mut">(${q.binding} ostium binds)</span>`
+    : `<span class="good">coaxial · ready for 6.0 atm valve deployment</span>`;
+
+  document.getElementById('lHw').innerHTML =
+    `Cmd Pull-Wire: <span class="${cc < 0 ? 'bad' : 'acc'}">${cj[0].toFixed(1)}°</span> · Ins: ${cj[2].toFixed(1)} mm · Cmd Balloon: <span class="${unguardedOcclusion ? 'bad' : ''}">${balCmd.toFixed(1)} atm</span>`;
+  document.getElementById('rHw').innerHTML =
+    `QNX Pull-Wire: <span class="good">${sj[0].toFixed(1)}°</span> · Tension: ${(pl.wire_tension_n || 1.5).toFixed(1)} N · Balloon: <span class="${q.balloon_inhibited ? 'amb' : 'good'}">${balMeas.toFixed(1)} atm ${q.balloon_inhibited ? '(VENTED)' : ''}</span>`;
 
   document.getElementById('ann').innerHTML =
-    `No-cut volume: 4 mm vessel radius + 2 mm margin · ` +
+    `LCA ostium no-cut zone: 4 mm radius + 2 mm margin · ` +
     `Commanded: <span class="${cc < 0 ? 'bad' : cc < 2 ? 'amb' : 'good'}">${fmt(cc)} mm</span> → ` +
     `Corrected: <span class="good">${fmt(q.clearance_mm)} mm</span> · ` +
-    `Prediction error: ${q.pred_rms_mm.toFixed(2)} mm RMS over ${q.pred_n} frames`;
+    `α–β error: ${q.pred_rms_mm.toFixed(2)} mm RMS / ${q.pred_n} frames · ` +
+    `AoP ${(c.ao_pressure_mmhg || 118).toFixed(0)}/${(c.lv_pressure_mmhg || 80).toFixed(0)} mmHg`;
 }
 
 const params = new URLSearchParams(location.search);
 const holdIntrusion = params.get('hold_intrusion') === '1';
-let lockedIntrusion = false;
+const holdDeployed = params.get('hold_deployed') === '1';
+let lockedFrame = false;
 
-function isCleanProfileIntrusion(d) {
+function isHeroIntrusionFrame(d) {
   const q = d && d.qnx, o = d && (d.qnx_off || d.qnx);
-  if (!q || !o || typeof o.clearance_cmd_mm !== 'number' || o.clearance_cmd_mm > -2.6) return false;
-  const dy = q.safe_tip[1] - q.tip[1], dz = q.safe_tip[2] - q.tip[2];
-  return Math.hypot(dy, dz) >= 4.0;
+  return !!(q && o && typeof o.clearance_cmd_mm === 'number' && o.clearance_cmd_mm <= -1.05 && q.corr_mm >= 3.05);
+}
+
+function drawBothHalves() {
+  const W = innerWidth, H = innerHeight, hw = Math.floor(W / 2);
+  renderHalf(0, hw, H, false);
+  renderHalf(hw, W - hw, H, true);
 }
 
 addEventListener('message', (ev) => {
-  if (lockedIntrusion) return;
+  if (lockedFrame) return;
   if (ev.data && ev.data.type === 'fixture_tick') {
     applyTick(ev.data);
-    if (holdIntrusion && isCleanProfileIntrusion(ev.data)) {
-      const m = V(ev.data.qnx.meas_vessel), s = V(ev.data.qnx.safe_tip);
-      camCenter.copy(m).multiplyScalar(0.58).addScaledVector(s, 0.42);
-      lockedIntrusion = true;
+    if ((holdIntrusion && isHeroIntrusionFrame(ev.data)) || (holdDeployed && ((ev.data.plant || {}).stent_deployed_frac || 0) >= 0.85)) {
+      lockedFrame = true;
+      drawBothHalves();
     }
   }
 });
 
-/* Standalone mode (for direct browser open or 02_fixture_before_after.png capture) */
 async function standalonePoll() {
-  if (lockedIntrusion) return;
+  if (lockedFrame) return;
   try {
     const d = await (await fetch('/api/tick')).json();
     if (!d.qnx.error) {
-      const pkt = { qnx: d.qnx, qnx_off: d.qnx_fixture_off, joints: d.joints };
+      const pkt = { qnx: d.qnx, qnx_off: d.qnx_fixture_off, cardiac: d.cardiac, plant: d.plant };
       applyTick(pkt);
-      if (holdIntrusion && isCleanProfileIntrusion(pkt)) {
-        /* Snap camera center immediately on locked hero frame */
-        const m = V(d.qnx.meas_vessel), s = V(d.qnx.safe_tip);
-        camCenter.copy(m).multiplyScalar(0.58).addScaledVector(s, 0.42);
-        lockedIntrusion = true;
+      if ((holdIntrusion && isHeroIntrusionFrame(pkt)) || (holdDeployed && ((d.plant || {}).stent_deployed_frac || 0) >= 0.85)) {
+        lockedFrame = true;
+        drawBothHalves();
         return;
       }
     }
   } catch (e) {}
-  setTimeout(standalonePoll, holdIntrusion ? 35 : 110);
+  setTimeout(standalonePoll, (holdIntrusion || holdDeployed) ? 30 : 100);
 }
 if (window.parent === window) standalonePoll();
 
@@ -281,48 +851,47 @@ function renderHalf(x, w, h, right) {
   camera.aspect = aspect;
   camera.updateProjectionMatrix();
 
-  /* Broadside +X elevation camera so the +Y radial amber correction vector stretches left-to-right across the screen with zero foreshortening */
-  const distScale = aspect < 1.35 ? Math.min(1.48, 1.35 / Math.max(aspect, 0.72)) : 1.0;
-  camera.position.set(
-    camCenter.x + 26.5 * distScale,
-    camCenter.y - 3.2 * distScale,
-    camCenter.z + 10.5 * distScale
-  );
-  camera.lookAt(camCenter.x, camCenter.y + 0.8, camCenter.z + 0.2);
+  // Frame the entire coronal cut-away Aortic Root, LCA Ostium, 3-Cusp Valve, LV papillary/chordae & Steerable Catheter
+  const distScale = aspect < 1.15 ? Math.min(1.38, 1.15 / Math.max(aspect, 0.68)) : 1.0;
+  camera.position.set(-1.5, -86.0 * distScale, 9.5);
+  camera.lookAt(1.0, 0.0, 6.5);
 
   const o = last ? (last.qnx_off || last.qnx) : null;
   const intr = o && o.clearance_cmd_mm < 0;
-  const breach = o && o.clearance_cmd_mm < 2.0;
 
-  predicted.visible = right;
-  exclP.visible = right;
-  fix.visible = right;
-  linkFix.visible = right;
+  // Toggle Left (unfiltered) vs Right (QNX-filtered + ghost + 30ms prediction + amber vector)
+  cmdAssy.grp.visible = !right;
+  qnxAssy.grp.visible = right;
+  ghostAssy.grp.visible = right && corrActive;
+
+  predSphere.visible = right;
+  exclWireP.visible = right;
+  fixMarker.visible = right;
   corrShaft.visible = right && corrActive;
   corrHead.visible = right && corrActive;
-  cmdGhostWire.visible = right && corrActive;
 
-  exclM.material.color.setHex(!right && intr ? 0xef4444 : 0xf59e0b);
-  exclM.material.opacity = !right && intr ? 0.62 : (!right && breach ? 0.48 : 0.36);
-  exclShell.material.color.setHex(!right && intr ? 0xef4444 : 0xf59e0b);
-  exclShell.material.opacity = !right && intr ? 0.22 : 0.12;
-
-  cmd.material.transparent = right;
-  cmd.material.opacity = right ? 0.36 : 1.0;
-  cmd.scale.setScalar(right ? 0.84 : 1.0);
-  link2.material.transparent = right;
-  link2.material.opacity = right ? 0.32 : 0.95;
+  cmdMarker.material.transparent = right;
+  cmdMarker.material.opacity = right ? 0.50 : 1.0;
+  exclWireM.material.color.setHex(!right && intr ? 0xef4444 : 0xf59e0b);
+  exclWireM.material.opacity = !right && intr ? 0.62 : 0.36;
 
   renderer.render(scene, camera);
 }
 
-function frame() {
-  requestAnimationFrame(frame);
-  const W = innerWidth, H = innerHeight, hw = Math.floor(W / 2);
-  renderHalf(0, hw, H, false);
-  renderHalf(hw, W - hw, H, true);
+function animate() {
+  if (!lockedFrame) requestAnimationFrame(animate);
+  const spd = 0.22 + valveOpen * 1.15;
+  bloodParticles.forEach(p => {
+    p.userData.u = (p.userData.u + spd * 0.012) % 1.0;
+    const z = -22.0 + p.userData.u * 54.0;
+    const swirl = p.userData.ang + p.userData.u * 2.4;
+    const r = p.userData.rad * (z > 0 && z < 16 ? 1.15 : 0.82);
+    p.position.set(Math.cos(swirl) * r, Math.abs(Math.sin(swirl)) * r * 0.7 + 1.0, z);
+  });
+
+  drawBothHalves();
 }
-frame();
+animate();
 addEventListener('resize', () => renderer.setSize(innerWidth, innerHeight));
 </script>
 </body>

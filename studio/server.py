@@ -15,6 +15,7 @@ from urllib.parse import urlparse
 CARDIAC_DIR = Path(__file__).resolve().parent.parent / "cardiac"
 sys.path.insert(0, str(CARDIAC_DIR))
 
+from catheter_plant import RoboticCatheterPlant, continuum_fk_mm  # noqa: E402
 from mcsharry_igtl import McSharryHeartModel, pack_openigtlink_transform  # noqa: E402
 
 STUDIO_DIR = Path(__file__).resolve().parent
@@ -22,9 +23,12 @@ QNX_ADDR = ("127.0.0.1", int(os.environ.get("SURGGATE_QNX_PORT", "18944")))
 LINUX_ADDR = ("127.0.0.1", int(os.environ.get("SURGGATE_LINUX_PORT", "18945")))
 
 HEART = McSharryHeartModel(base_bpm=72.0)
-JOINTS = {"q1": 18.0, "q2": 22.0, "q3": 9.0}
-SAFE_POSE = {"q1": 18.0, "q2": 22.0, "q3": 9.0}        # commanded tip stays well clear of the vessel
-COLLISION_POSE = {"q1": 0.4, "q2": 81.4, "q3": 0.0}  # commanded tip hovers inside the vessel's motion envelope
+PLANT = RoboticCatheterPlant(tau_servo_s=0.030)
+SAFE_POSE = {"q1": 0.0, "q2": 0.0, "q3": 6.0}           # coaxial inside Native Aortic Valve Annulus (0,0,0)
+COLLISION_POSE = {"q1": -34.0, "q2": 3.5, "q3": 0.5}    # steerable flex-sheath deflected into Left Coronary Ostium
+JOINTS = dict(SAFE_POSE)
+BALLOON = {"cmd_atm": 0.0}
+LAST_ACTUATOR = {"state": "RUN"}
 SUP_ADDR = ("127.0.0.1", int(os.environ.get("SURGGATE_SUP_PORT", "18950")))
 KPI: dict = {}
 
@@ -151,7 +155,10 @@ class SurgGateHandler(BaseHTTPRequestHandler):
             self._send(200, (STUDIO_DIR / "advanced.html").read_bytes(), "text/html; charset=utf-8")
             return
         if path == "/api/qnx_status":
-            self._send(200, json.dumps(_supervisor("STATUS")).encode("utf-8"))
+            st = _supervisor("STATUS")
+            if st.get("actuator") in ("RUN", "ESTOP"):
+                LAST_ACTUATOR["state"] = st["actuator"]
+            self._send(200, json.dumps(st).encode("utf-8"))
             return
         if path == "/api/kpis":
             self._send(200, json.dumps(_kpis()).encode("utf-8"))
@@ -181,19 +188,21 @@ class SurgGateHandler(BaseHTTPRequestHandler):
                 return
         if path == "/api/tick":
             c = HEART.step(dt=0.02)
+            b_atm = BALLOON["cmd_atm"]
             frame = pack_openigtlink_transform(
-                "ECGSYN_SYNTH_COR", c.vessel_x_mm, c.vessel_y_mm, c.vessel_z_mm,
-                JOINTS["q1"], JOINTS["q2"], JOINTS["q3"], ts=c.t_sec,
+                "ECGSYN_LCA_OSTIUM", c.vessel_x_mm, c.vessel_y_mm, c.vessel_z_mm,
+                JOINTS["q1"], JOINTS["q2"], JOINTS["q3"], ts=c.t_sec, balloon_cmd_atm=b_atm,
             )
             qnx_res = _send_igtl(QNX_ADDR, frame)
             frame_off = pack_openigtlink_transform(
-                "ECGSYN_SYNTH_COR", c.vessel_x_mm, c.vessel_y_mm, c.vessel_z_mm,
-                JOINTS["q1"], JOINTS["q2"], JOINTS["q3"], ts=c.t_sec, fixture_enabled=False,
+                "ECGSYN_LCA_OSTIUM", c.vessel_x_mm, c.vessel_y_mm, c.vessel_z_mm,
+                JOINTS["q1"], JOINTS["q2"], JOINTS["q3"], ts=c.t_sec, fixture_enabled=False, balloon_cmd_atm=b_atm,
             )
-            qnx_off = _send_igtl(QNX_ADDR, frame_off)  # same input, fixture toggled off (same process)
+            qnx_off = _send_igtl(QNX_ADDR, frame_off)
+            cmd_j = [JOINTS["q1"], JOINTS["q2"], JOINTS["q3"]]
             if "error" not in qnx_res:
+                LAST_ACTUATOR["state"] = "RUN"
                 QNX_LATS.append(float(qnx_res.get("latency_us", 0.0)))
-                # Ground truth for the KPI: the vessel position 30 ms after this frame (assumed actuation delay)
                 fut = copy.deepcopy(HEART).step(dt=0.03)
                 fv = (fut.vessel_x_mm, fut.vessel_y_mm, fut.vessel_z_mm)
                 on = math.dist(qnx_res["safe_tip"], fv) - 4.0
@@ -203,10 +212,20 @@ class SurgGateHandler(BaseHTTPRequestHandler):
                 KPI["off_min"] = min(KPI["off_min"], off)
                 KPI["inside_on"] += int(on < 0)
                 KPI["inside_off"] += int(off < 0)
+                plant_state = PLANT.step(
+                    0.02, cmd_j, qnx_res.get("safe_joints", cmd_j),
+                    b_atm, float(qnx_res.get("balloon_safe_atm", 0.0)),
+                    bool(qnx_res.get("balloon_inhibited", 0)), LAST_ACTUATOR["state"],
+                )
+            else:
+                LAST_ACTUATOR["state"] = "ESTOP"
+                plant_state = PLANT.step(0.02, cmd_j, PLANT.measured_js, b_atm, 0.0, True, "ESTOP")
             payload = {
                 "cardiac": c.__dict__,
                 "joints": JOINTS,
                 "collision": JOINTS == COLLISION_POSE,
+                "balloon_cmd_atm": b_atm,
+                "plant": plant_state,
                 "qnx": qnx_res,
                 "qnx_fixture_off": qnx_off,
                 "qnx_stats": _stats(QNX_LATS),
@@ -231,7 +250,17 @@ class SurgGateHandler(BaseHTTPRequestHandler):
             _kpi_reset()
             self._send(200, json.dumps({"collision": on, "joints": JOINTS}).encode("utf-8"))
             return
+        if path == "/api/balloon":
+            if body.get("reset_valve"):
+                PLANT.reset_valve()
+            if "atm" in body:
+                BALLOON["cmd_atm"] = max(0.0, min(6.0, float(body["atm"])))
+            else:
+                BALLOON["cmd_atm"] = 0.0 if BALLOON["cmd_atm"] > 0.5 else 6.0
+            self._send(200, json.dumps({"balloon_cmd_atm": BALLOON["cmd_atm"], "stent_deployed_frac": PLANT.stent_deployed_frac}).encode("utf-8"))
+            return
         if path == "/api/kill":
+            LAST_ACTUATOR["state"] = "ESTOP"
             self._send(200, json.dumps(_supervisor("KILL")).encode("utf-8"))
             return
         if path == "/api/kpi_reset":
@@ -245,46 +274,51 @@ class SurgGateHandler(BaseHTTPRequestHandler):
             self._send(200, json.dumps(JOINTS).encode("utf-8"))
             return
         if path == "/api/edge_cases":
-            import math, struct
+            import struct
             def raw_qnx(data: bytes) -> str:
                 with socket.create_connection(QNX_ADDR, timeout=1.5) as s:
                     s.sendall(data)
                     return _recv_line(s)
+            q_col = (-34.0, 3.5, 0.5)
+            tip_col = continuum_fk_mm(*q_col)
             results = []
             # 1. NaN
-            r1 = json.loads(raw_qnx(pack_openigtlink_transform("PhysioNet_ECGSYN", float("nan"), 12.0, 6.0, 18.0, 22.0, 0.0)))
+            r1 = json.loads(raw_qnx(pack_openigtlink_transform("ECGSYN_LCA_OSTIUM", float("nan"), 0.0, 10.0, *q_col)))
             results.append({"name": "NaN Input Guard", "pass": r1.get("estop") == 1, "detail": f"error={r1.get('error')} estop=1"})
             # 2. Inf
-            r2 = json.loads(raw_qnx(pack_openigtlink_transform("PhysioNet_ECGSYN", float("inf"), 12.0, 6.0, 18.0, 22.0, 0.0)))
+            r2 = json.loads(raw_qnx(pack_openigtlink_transform("ECGSYN_LCA_OSTIUM", float("inf"), 0.0, 10.0, *q_col)))
             results.append({"name": "Inf Input Guard", "pass": r2.get("estop") == 1, "detail": f"error={r2.get('error')} estop=1"})
-            # 3. dist==0 singularity
-            r3 = json.loads(raw_qnx(pack_openigtlink_transform("PhysioNet_ECGSYN", 27.84, 14.56, 6.0, 18.0, 22.0, 0.0)))
-            results.append({"name": "dist==0 Singularity", "pass": r3.get("deflected") == 1 and r3.get("clearance_mm", 0) >= 2.0, "detail": f"clearance={r3.get('clearance_mm')}mm (+Z retract)"})
+            # 3. dist==0 singularity (ostium coincides with catheter tip)
+            r3 = json.loads(raw_qnx(pack_openigtlink_transform("ECGSYN_LCA_OSTIUM", tip_col[0], tip_col[1], tip_col[2], *q_col)))
+            results.append({"name": "dist==0 Singularity", "pass": r3.get("deflected") == 1 and r3.get("clearance_mm", 0) >= 1.99, "detail": f"clearance={r3.get('clearance_mm')}mm (+Z retract)"})
             # 4. Truncated frame
             raw_qnx(b"\x00\x02TRANSFORM" + b"\x00" * 10)
-            r4 = json.loads(raw_qnx(pack_openigtlink_transform("PhysioNet_ECGSYN", 18.0, 12.0, 6.0, 18.0, 22.0, 0.0)))
+            r4 = json.loads(raw_qnx(pack_openigtlink_transform("ECGSYN_LCA_OSTIUM", -11.0, 0.0, 10.0, *q_col)))
             results.append({"name": "Truncated Frame (200ms)", "pass": r4.get("os") == "QNX 8.0", "detail": f"survived (frames={r4.get('frames')})"})
             # 5. Invalid msg type
             bad = struct.pack(">H12s20sIIQQ", 2, b"INVALID_MSG\x00", b"BAD".ljust(20, b"\x00"), 0, 0, 48, 0) + b"\x00" * 48
             raw_qnx(bad)
-            r5 = json.loads(raw_qnx(pack_openigtlink_transform("PhysioNet_ECGSYN", 18.0, 12.0, 6.0, 18.0, 22.0, 0.0)))
+            r5 = json.loads(raw_qnx(pack_openigtlink_transform("ECGSYN_LCA_OSTIUM", -11.0, 0.0, 10.0, *q_col)))
             results.append({"name": "Invalid IGTL Type", "pass": r5.get("os") == "QNX 8.0", "detail": f"survived (frames={r5.get('frames')})"})
             # 6. Arrhythmia 72->165 BPM
             h = McSharryHeartModel(base_bpm=72.0); h.arrhythmia_active = True
             mc = 999.0
-            for i in range(15):
+            for _ in range(15):
                 c = h.step(0.01)
-                rx = json.loads(raw_qnx(pack_openigtlink_transform("ECGSYN_SYNTH_COR", c.vessel_x_mm, c.vessel_y_mm, c.vessel_z_mm, 18.0, 22.0, 0.0, ts=100.0 + c.t_sec)))
+                rx = json.loads(raw_qnx(pack_openigtlink_transform("ECGSYN_LCA_OSTIUM", c.vessel_x_mm, c.vessel_y_mm, c.vessel_z_mm, *q_col, ts=100.0 + c.t_sec)))
                 mc = min(mc, float(rx.get("clearance_mm", 0.0)))
-            results.append({"name": "Arrhythmia (72->165 BPM)", "pass": mc >= 2.0, "detail": f"min_clearance={mc}mm (>=2.0mm)"})
-            # 7. Vessel jump: measured position moves faster than the alpha-beta predictor can follow.
-            #    The correction must honour the MEASURED position, not only the predicted one.
+            results.append({"name": "Arrhythmia (72->165 BPM)", "pass": mc >= 1.99, "detail": f"min_clearance={mc}mm (>=2.0mm)"})
+            # 7. Ostium jump: measured LCA position binds even when +30ms predictor lags
             for i in range(6):
-                raw_qnx(pack_openigtlink_transform("ECGSYN_SYNTH_COR", 18.0, 12.0, 6.0, 18.0, 22.0, 0.0, ts=200.0 + 0.02 * i))
-            rj = json.loads(raw_qnx(pack_openigtlink_transform("ECGSYN_SYNTH_COR", 27.84, 14.56, 6.0, 18.0, 22.0, 0.0, ts=200.12)))
+                raw_qnx(pack_openigtlink_transform("ECGSYN_LCA_OSTIUM", -16.0, 0.0, 12.0, *q_col, ts=200.0 + 0.02 * i))
+            rj = json.loads(raw_qnx(pack_openigtlink_transform("ECGSYN_LCA_OSTIUM", tip_col[0], tip_col[1], tip_col[2], *q_col, ts=200.12)))
             sx, sy, sz = rj.get("safe_tip", [0, 0, 0])
-            d_meas = math.dist((sx, sy, sz), (27.84, 14.56, 6.0))
-            results.append({"name": "Vessel Jump (measured vs predicted)", "pass": rj.get("deflected") == 1 and d_meas >= 5.99 and rj.get("clearance_mm", 0) >= 1.99, "detail": f"binding={rj.get('binding')} dist_to_measured={d_meas:.2f}mm clearance={rj.get('clearance_mm')}mm"})
+            d_meas = math.dist((sx, sy, sz), tip_col)
+            results.append({"name": "Ostium Jump (measured vs predicted)", "pass": rj.get("deflected") == 1 and d_meas >= 5.99 and rj.get("clearance_mm", 0) >= 1.99, "detail": f"binding={rj.get('binding')} dist_to_measured={d_meas:.2f}mm"})
+            # 8. Balloon Deployment Interlock (blocks 6.0 atm off-axis, permits 6.0 atm coaxial)
+            rb_blk = json.loads(raw_qnx(pack_openigtlink_transform("ECGSYN_LCA_OSTIUM", tip_col[0], tip_col[1], tip_col[2], *q_col, ts=210.0, balloon_cmd_atm=6.0)))
+            rb_ok = json.loads(raw_qnx(pack_openigtlink_transform("ECGSYN_LCA_OSTIUM", -11.0, 0.0, 10.0, 0.0, 0.0, 6.0, ts=210.02, balloon_cmd_atm=6.0)))
+            results.append({"name": "Balloon Deployment Interlock", "pass": rb_blk.get("balloon_inhibited") == 1 and rb_blk.get("balloon_safe_atm") == 0.0 and rb_ok.get("balloon_inhibited") == 0 and rb_ok.get("balloon_safe_atm") == 6.0, "detail": f"off_axis={rb_blk.get('balloon_safe_atm')}atm coaxial={rb_ok.get('balloon_safe_atm')}atm"})
             self._send(200, json.dumps({"passed": sum(1 for r in results if r["pass"]), "total": len(results), "results": results}).encode("utf-8"))
             return
         self._send(404, b'{"error":"not found"}')

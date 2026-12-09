@@ -1,18 +1,26 @@
 /*
- * SurgGate-RT — Virtual-Fixture Controller (QNX Neutrino 8.0 and Linux from the same C source)
+ * SurgGate-RT — Steerable Transcatheter Heart-Valve Virtual-Fixture Controller (QNX Neutrino 8.0 & Linux)
  *
- * Input : OpenIGTLink v2 TRANSFORM frames (106 bytes). Application-specific packing (disclosed):
- *           body floats 0..2  = arm joint commands q1[deg], q2[deg], q3[mm]
- *           body floats 9..11 = MEASURED coronary-vessel position [mm] (3x4 matrix translation column)
- *           header timestamp  = acquisition time of the measurement (seconds)
- *         The rotation block therefore does NOT hold a valid rotation; this is a documented
- *         packing choice, not a standards-conformant pose.
- * Model : constant-gain alpha-beta tracker (NOT a covariance-tracking Kalman filter) with variable dt.
- * Fixture: the commanded tooltip must stay >= MIN_CLEARANCE_MM from BOTH the measured vessel centre
- *         and the predicted (30 ms ahead) vessel centre. The correction is the projection of the
- *         commanded tip out of the union of both exclusion spheres.
- * Timing: lat_us spans frame-decoded -> correction-computed only. It excludes the network, the host
- *         bridge and any actuator, and under QEMU it is emulated time. It is not a WCET bound.
+ * Domain : Robotic-assisted Transcatheter Aortic Valve Replacement (TAVR) in the Aortic Root frame (mm),
+ *          where (0, 0, 0) is the Native 3-Cusp Aortic Valve Annulus centre, +Z is the Ascending Aorta,
+ *          and (-X, +Z) is the Left Coronary Sinus / Left Coronary Ostium (LCA).
+ * Input  : OpenIGTLink v2 TRANSFORM frames (106 bytes). Disclosed application-specific packing:
+ *            body floats 0..2  = steerable catheter commands: flex_pitch[deg], flex_yaw[deg], insert[mm]
+ *            body float  3     = fixture_off flag (0 = QNX fixture ON, !=0 = fixture OFF)
+ *            body float  4     = predict_on flag  (1 = +30 ms alpha-beta lookahead, 0 = measured only)
+ *            body float  5     = balloon_cmd_atm  (commanded deployment balloon pressure, 0..6 atm)
+ *            body floats 9..11 = MEASURED Left Coronary Ostium (LCA) 3D position [mm]
+ *            header timestamp  = acquisition time of the measurement (seconds)
+ *          The 3x3 rotation block therefore does NOT hold a rigid-body rotation.
+ * Kinematics: Constant-curvature continuum steerable catheter (Webster & Jones, IJRR 2010), distal flex
+ *          arc length L_FLEX = 26.0 mm exiting the arch guide sheath at (0, 0, 32.0) mm along -Z, plus
+ *          inverse pull-wire servo projection returning corrected [pitch_deg, yaw_deg, insert_mm].
+ * Fixture: 1) Distal valve/catheter control point must remain >= MIN_CLEARANCE_MM (4 mm ostial hazard
+ *             radius + 2 mm margin = 6 mm) from BOTH measured and +30 ms predicted LCA ostium centres.
+ *          2) Balloon deployment interlock: balloon_safe_atm is clamped to 0.0 atm whenever fixture is ON
+ *             and the command required ostial deflection, breached the ostium, or lies outside the
+ *             coaxial annular landing corridor (radial offset > 4.5 mm).
+ * Timing : latency_us spans frame-decoded -> correction+IK computed via QNX ClockCycles(). Not a WCET bound.
  */
 
 #include <arpa/inet.h>
@@ -46,15 +54,18 @@
 #define IGTL_BODY_SIZE   48
 #define IGTL_FRAME_SIZE  (IGTL_HEADER_SIZE + IGTL_BODY_SIZE)
 
-/* Surgical safety envelope */
-#define VESSEL_RADIUS_MM    4.0
-#define SAFETY_MARGIN_MM    2.0
-#define MIN_CLEARANCE_MM    (VESSEL_RADIUS_MM + SAFETY_MARGIN_MM)
-#define PRED_LOOKAHEAD_S    0.030
-#define AB_ALPHA            0.45
-#define AB_BETA             0.25
-#define DT_MIN_S            0.001
-#define DT_STALE_S          0.500
+/* Aortic root & coronary ostium safety envelope (millimeters) */
+#define VESSEL_RADIUS_MM       4.0
+#define SAFETY_MARGIN_MM       2.0
+#define MIN_CLEARANCE_MM       (VESSEL_RADIUS_MM + SAFETY_MARGIN_MM)
+#define COAXIAL_CORRIDOR_R_MM  4.5
+#define SHEATH_EXIT_Z_MM       32.0
+#define CATH_FLEX_LEN_MM       26.0
+#define PRED_LOOKAHEAD_S       0.030
+#define AB_ALPHA               0.45
+#define AB_BETA                0.25
+#define DT_MIN_S               0.001
+#define DT_STALE_S             0.500
 
 static inline uint64_t now_ns(void) {
 #ifdef __QNXNTO__
@@ -79,7 +90,7 @@ static uint32_t be_u32(const uint8_t *p) {
     return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
 }
 
-/* ---- alpha-beta tracker -------------------------------------------------------------------- */
+/* ---- constant-gain alpha-beta tracker ------------------------------------------------------ */
 typedef struct {
     double pos[3], vel[3];
     double last_t;
@@ -87,19 +98,16 @@ typedef struct {
 } ab_t;
 
 static ab_t g_ab = {{0}, {0}, 0.0, 0};
-static uint32_t g_frames = 0, g_deflections = 0, g_breaches = 0, g_stale_resets = 0;
-static double g_last_clearance = 10.0, g_last_latency_us = 0.0;
+static uint32_t g_frames = 0, g_deflections = 0, g_breaches = 0, g_stale_resets = 0, g_balloon_blocks = 0;
+static double g_last_clearance = 10.0, g_last_latency_us = 0.0, g_last_balloon_atm = 0.0;
 static double g_err_sq_sum = 0.0;
 static uint32_t g_err_n = 0;
 
 static double norm3(const double v[3]) { return sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); }
 
-/* Returns dt used (0 when re-initialised). Accumulates one-step-ahead prediction error vs the new measurement. */
 static double ab_update(const double meas[3], double t, int predict_on, double pred[3]) {
     double dt = t - g_ab.last_t;
     if (g_ab.init && dt == 0.0) {
-        /* Same acquisition time as the previous frame (e.g. fixture on/off comparison of one input):
-           reuse the tracker state, do not re-update or count prediction error twice. */
         for (int i = 0; i < 3; i++) pred[i] = predict_on ? g_ab.pos[i] + g_ab.vel[i] * PRED_LOOKAHEAD_S : meas[i];
         return 0.0;
     }
@@ -138,14 +146,55 @@ static void actuator_state(const char *s) {
     if (f) { fprintf(f, "%s\n", s); fclose(f); }
 }
 
-/* 3-DOF arm forward kinematics (planar 2-link + insertion): L1=18 mm, L2=14 mm */
-static void surgical_arm_fk(double q1_deg, double q2_deg, double q3_mm, double tip[3]) {
-    double r1 = q1_deg * M_PI / 180.0;
-    double r2 = q2_deg * M_PI / 180.0;
-    const double L1 = 18.0, L2 = 14.0;
-    tip[0] = L1 * cos(r1) + L2 * cos(r1 + r2);
-    tip[1] = L1 * sin(r1) + L2 * sin(r1 + r2);
-    tip[2] = 6.0 + q3_mm;
+/* Constant-curvature continuum steerable delivery catheter FK (Webster & Jones, 2010):
+ * Sheath exits ascending aorta guide at (0, 0, SHEATH_EXIT_Z_MM) pointing down -Z toward annulus (0,0,0). */
+static void catheter_continuum_fk(double pitch_deg, double yaw_deg, double insert_mm, double tip[3]) {
+    double px = pitch_deg * M_PI / 180.0;
+    double py = yaw_deg * M_PI / 180.0;
+    double theta = hypot(px, py);
+    if (theta < 1e-6) {
+        tip[0] = 0.0;
+        tip[1] = 0.0;
+        tip[2] = SHEATH_EXIT_Z_MM - (CATH_FLEX_LEN_MM + insert_mm);
+        return;
+    }
+    double ux = px / theta, uy = py / theta;
+    double arc_r = (CATH_FLEX_LEN_MM / theta) * (1.0 - cos(theta));
+    double arc_z = (CATH_FLEX_LEN_MM / theta) * sin(theta);
+    double rho = arc_r + insert_mm * sin(theta);
+    double z_drop = arc_z + insert_mm * cos(theta);
+    tip[0] = rho * ux;
+    tip[1] = rho * uy;
+    tip[2] = SHEATH_EXIT_Z_MM - z_drop;
+}
+
+/* Inverse pull-wire servo solver for the corrected 3D target tip -> [pitch_deg, yaw_deg, insert_mm] */
+static void catheter_continuum_ik(const double target[3], double joints_out[3]) {
+    double rho = hypot(target[0], target[1]);
+    double dz = SHEATH_EXIT_Z_MM - target[2];
+    if (dz < 4.0) dz = 4.0;
+    if (rho < 1e-5) {
+        joints_out[0] = 0.0;
+        joints_out[1] = 0.0;
+        joints_out[2] = dz - CATH_FLEX_LEN_MM;
+        return;
+    }
+    double lo = 1e-5, hi = 1.35; /* 0 .. ~77 deg pull-wire bend range */
+    for (int it = 0; it < 16; it++) {
+        double mid = 0.5 * (lo + hi);
+        double f = rho * cos(mid) - dz * sin(mid) + (CATH_FLEX_LEN_MM / mid) * (1.0 - cos(mid));
+        if (f > 0.0) lo = mid; else hi = mid;
+    }
+    double theta = 0.5 * (lo + hi);
+    double arc_r = (CATH_FLEX_LEN_MM / theta) * (1.0 - cos(theta));
+    double arc_z = (CATH_FLEX_LEN_MM / theta) * sin(theta);
+    double ins = (rho - arc_r) * sin(theta) + (dz - arc_z) * cos(theta);
+    if (ins < -14.0) ins = -14.0;
+    if (ins > 22.0) ins = 22.0;
+    double deg = theta * 180.0 / M_PI;
+    joints_out[0] = deg * (target[0] / rho);
+    joints_out[1] = deg * (target[1] / rho);
+    joints_out[2] = ins;
 }
 
 static double dist3(const double a[3], const double b[3]) {
@@ -176,11 +225,13 @@ static int sg_io_read(resmgr_context_t *ctp, io_read_t *msg, RESMGR_OCB_T *ocb_r
     iofunc_ocb_t *ocb = (iofunc_ocb_t *)ocb_raw;
     int st;
     if ((st = iofunc_read_verify(ctp, msg, ocb, NULL)) != EOK) return st;
-    char json[320];
+    char json[384];
     int len = snprintf(json, sizeof(json),
-                       "{\"os\":\"QNX 8.0\",\"device\":\"/dev/surggate/arm\",\"frames\":%u,\"deflections\":%u,\"breaches\":%u,"
-                       "\"clearance_mm\":%.2f,\"latency_us\":%.2f}\n",
-                       g_frames, g_deflections, g_breaches, g_last_clearance, g_last_latency_us);
+                       "{\"os\":\"QNX 8.0\",\"device\":\"/dev/surggate/arm\",\"kinematics\":\"continuum_steerable_catheter\","
+                       "\"frames\":%u,\"deflections\":%u,\"balloon_blocks\":%u,\"breaches\":%u,"
+                       "\"clearance_mm\":%.2f,\"balloon_safe_atm\":%.2f,\"latency_us\":%.2f}\n",
+                       g_frames, g_deflections, g_balloon_blocks, g_breaches,
+                       g_last_clearance, g_last_balloon_atm, g_last_latency_us);
     if (ocb->offset >= len) { _IO_SET_READ_NBYTES(ctp, 0); return _RESMGR_NPARTS(0); }
     int nb = len - (int)ocb->offset;
     if (nb > (int)msg->i.nbytes) nb = (int)msg->i.nbytes;
@@ -233,17 +284,17 @@ int main(int argc, char **argv) {
         return 1;
     }
     listen(srv, 16);
-    printf("[SurgGate-RT %s] OpenIGTLink v2 Virtual-Fixture Server listening on :%d\n", TARGET_OS_NAME, port);
+    printf("[SurgGate-RT %s] OpenIGTLink v2 Steerable-TAVR Gate listening on :%d\n", TARGET_OS_NAME, port);
     printf("EVT CONTROLLER_START mono_ms=%.3f\n", mono_ms());
     fflush(stdout);
     int first_valid_done = 0;
 
     uint8_t buf[IGTL_FRAME_SIZE];
-    char resp[1280];
+    char resp[1536];
     while (1) {
         int cli = accept(srv, NULL, NULL);
         if (cli < 0) continue;
-        struct timeval tv = {.tv_sec = 0, .tv_usec = 200000}; /* 200 ms SO_RCVTIMEO guard */
+        struct timeval tv = {.tv_sec = 0, .tv_usec = 200000};
         setsockopt(cli, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
         ssize_t got = 0;
         while (got < IGTL_FRAME_SIZE) {
@@ -254,28 +305,30 @@ int main(int argc, char **argv) {
         if (got == IGTL_FRAME_SIZE && memcmp(buf + 2, "TRANSFORM", 9) == 0) {
             uint64_t t0 = now_ns();
             const uint8_t *body = buf + IGTL_HEADER_SIZE;
-            double q1 = be_float(body + 0), q2 = be_float(body + 4), q3 = be_float(body + 8);
-            double meas[3] = {be_float(body + 36), be_float(body + 40), be_float(body + 44)};
-            /* Mode words (disclosed packing): float3 != 0 -> fixture OFF; float4 < 0.5 -> no prediction. */
+            double pitch_deg = be_float(body + 0), yaw_deg = be_float(body + 4), insert_mm = be_float(body + 8);
             int fixture_off = (be_float(body + 12) != 0.0f);
             int predict_on = (be_float(body + 16) >= 0.5f);
+            double balloon_cmd_atm = be_float(body + 20);
+            double meas[3] = {be_float(body + 36), be_float(body + 40), be_float(body + 44)};
             double t_meas = (double)be_u32(buf + 34) + (double)be_u32(buf + 38) / 4294967296.0;
 
-            if (!isfinite(q1) || !isfinite(q2) || !isfinite(q3) || !isfinite(meas[0]) || !isfinite(meas[1]) ||
-                !isfinite(meas[2])) {
+            if (!isfinite(pitch_deg) || !isfinite(yaw_deg) || !isfinite(insert_mm) || !isfinite(balloon_cmd_atm) ||
+                !isfinite(meas[0]) || !isfinite(meas[1]) || !isfinite(meas[2])) {
                 snprintf(resp, sizeof(resp),
-                         "{\"os\":\"%s\",\"error\":\"non_finite_input\",\"estop\":1,\"clearance_mm\":%.2f,\"deflected\":1}\n",
+                         "{\"os\":\"%s\",\"error\":\"non_finite_input\",\"estop\":1,\"clearance_mm\":%.2f,"
+                         "\"balloon_safe_atm\":0.00,\"balloon_inhibited\":1,\"deflected\":1}\n",
                          TARGET_OS_NAME, g_last_clearance);
                 send(cli, resp, strlen(resp), 0);
                 close(cli);
                 continue;
             }
+            if (balloon_cmd_atm < 0.0) balloon_cmd_atm = 0.0;
+            if (balloon_cmd_atm > 6.5) balloon_cmd_atm = 6.5;
 
-            double pred[3], tip[3], safe[3];
+            double pred[3], tip[3], safe[3], safe_joints[3];
             double dt = ab_update(meas, t_meas, predict_on, pred);
-            surgical_arm_fk(q1, q2, q3, tip);
+            catheter_continuum_fk(pitch_deg, yaw_deg, insert_mm, tip);
 
-            /* Signed clearance of the COMMANDED tip to the vessel surface, against measured and predicted centres */
             double cm = dist3(tip, meas) - VESSEL_RADIUS_MM;
             double cp = dist3(tip, pred) - VESSEL_RADIUS_MM;
             double clr_cmd = cm < cp ? cm : cp;
@@ -289,11 +342,25 @@ int main(int argc, char **argv) {
                 if (a || b) deflected = 1;
                 if (!a && !b) break;
             }
+            if (deflected) {
+                catheter_continuum_ik(safe, safe_joints);
+            } else {
+                safe_joints[0] = pitch_deg; safe_joints[1] = yaw_deg; safe_joints[2] = insert_mm;
+            }
+
             double fm = dist3(safe, meas) - VESSEL_RADIUS_MM;
             double fp = dist3(safe, pred) - VESSEL_RADIUS_MM;
             double clr_fix = fm < fp ? fm : fp;
-            int breach = (clr_fix < 0.0) ? 1 : 0; /* tip inside the vessel after (optional) correction */
+            int breach = (clr_fix < 0.0) ? 1 : 0;
+
+            /* Balloon deployment safety interlock: inhibit expansion if off-axis from coaxial annulus or deflected */
+            double radial_off = hypot(tip[0], tip[1]);
+            int balloon_inhibited = (!fixture_off && balloon_cmd_atm > 0.05 &&
+                                     (deflected || breach || radial_off > COAXIAL_CORRIDOR_R_MM)) ? 1 : 0;
+            double balloon_safe_atm = balloon_inhibited ? 0.0 : balloon_cmd_atm;
+
             if (deflected) g_deflections++;
+            if (balloon_inhibited) g_balloon_blocks++;
             if (breach && !fixture_off) g_breaches++;
             double corr_mm = dist3(safe, tip);
 
@@ -304,32 +371,41 @@ int main(int argc, char **argv) {
             g_frames++;
             g_last_clearance = clr_fix;
             g_last_latency_us = lat_us;
+            g_last_balloon_atm = balloon_safe_atm;
             if (!first_valid_done) {
                 first_valid_done = 1;
                 actuator_state("RUN");
                 printf("EVT FIRST_VALID_FRAME mono_ms=%.3f\n", mono_ms());
                 fflush(stdout);
 #ifdef __QNXNTO__
-                trace_logf(_NTO_TRACE_USERFIRST, "SURGGATE_RUN pid=%d prio=62f mono_ms=%.3f", (int)getpid(), mono_ms());
+                trace_logf(_NTO_TRACE_USERFIRST, "SURGGATE_RUN pid=%d prio=62f kin=continuum_tavr mono_ms=%.3f",
+                           (int)getpid(), mono_ms());
 #endif
             }
 #ifdef __QNXNTO__
-            if (deflected && (g_deflections <= 5 || (g_deflections % 25) == 0)) {
-                trace_logf(_NTO_TRACE_USERFIRST + 1, "SURGGATE_DEFLECT frame=%u cmd=%.2f fix=%.2f corr=%.2f lat_us=%.2f",
-                           g_frames, clr_cmd, clr_fix, corr_mm, lat_us);
+            if ((deflected || balloon_inhibited) && (g_deflections <= 5 || (g_deflections % 25) == 0)) {
+                trace_logf(_NTO_TRACE_USERFIRST + 1,
+                           "SURGGATE_TAVR frame=%u cmd=%.2f fix=%.2f corr=%.2f bal_in=%.1f bal_out=%.1f lat_us=%.2f",
+                           g_frames, clr_cmd, clr_fix, corr_mm, balloon_cmd_atm, balloon_safe_atm, lat_us);
             }
 #endif
 
             snprintf(resp, sizeof(resp),
-                     "{\"os\":\"%s\",\"model\":\"alpha-beta\",\"fixture\":%d,\"predict\":%d,\"frames\":%u,\"latency_us\":%.2f,\"dt_ms\":%.2f,"
+                     "{\"os\":\"%s\",\"model\":\"alpha-beta\",\"kinematics\":\"continuum_catheter\","
+                     "\"fixture\":%d,\"predict\":%d,\"frames\":%u,\"latency_us\":%.2f,\"dt_ms\":%.2f,"
                      "\"clearance_cmd_mm\":%.2f,\"clearance_mm\":%.2f,\"deflected\":%d,\"binding\":\"%s\","
                      "\"corr_mm\":%.2f,\"breach\":%d,\"breaches\":%u,\"stale_resets\":%u,"
+                     "\"balloon_cmd_atm\":%.2f,\"balloon_safe_atm\":%.2f,\"balloon_inhibited\":%d,"
                      "\"pred_rms_mm\":%.3f,\"pred_n\":%u,"
                      "\"tip\":[%.2f,%.2f,%.2f],\"safe_tip\":[%.2f,%.2f,%.2f],"
+                     "\"cmd_joints\":[%.2f,%.2f,%.2f],\"safe_joints\":[%.2f,%.2f,%.2f],"
                      "\"meas_vessel\":[%.2f,%.2f,%.2f],\"pred_vessel\":[%.2f,%.2f,%.2f]}\n",
-                     TARGET_OS_NAME, !fixture_off, predict_on, g_frames, lat_us, dt * 1000.0, clr_cmd, clr_fix, deflected, binding, corr_mm,
-                     breach, g_breaches, g_stale_resets, rms, g_err_n, tip[0], tip[1], tip[2], safe[0], safe[1],
-                     safe[2], meas[0], meas[1], meas[2], pred[0], pred[1], pred[2]);
+                     TARGET_OS_NAME, !fixture_off, predict_on, g_frames, lat_us, dt * 1000.0,
+                     clr_cmd, clr_fix, deflected, binding, corr_mm, breach, g_breaches, g_stale_resets,
+                     balloon_cmd_atm, balloon_safe_atm, balloon_inhibited, rms, g_err_n,
+                     tip[0], tip[1], tip[2], safe[0], safe[1], safe[2],
+                     pitch_deg, yaw_deg, insert_mm, safe_joints[0], safe_joints[1], safe_joints[2],
+                     meas[0], meas[1], meas[2], pred[0], pred[1], pred[2]);
             send(cli, resp, strlen(resp), 0);
         }
         close(cli);

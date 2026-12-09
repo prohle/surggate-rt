@@ -15,9 +15,9 @@ source "$SDP" >/dev/null
 KEV="$ROOT/evidence/surggate.kev"
 OUT="$ROOT/evidence/qnx_kernel_trace_excerpt.txt"
 {
-  traceprinter -f "$KEV" | head -n 36
+  (traceprinter -f "$KEV" | head -n 36) || true
   echo ""
   echo "--- FILTERED SURGGATE & PATH-MANAGER KERNEL EVENTS ---"
-  traceprinter -f "$KEV" | grep -B 1 -A 1 -E 'USREVENT|/dev/surggate/arm|tmp/surggate' | head -n 80
+  (traceprinter -f "$KEV" | grep -B 1 -A 1 -E 'USREVENT|/dev/surggate/arm|tmp/surggate' | head -n 80) || true
 } > "$OUT"
 echo "Decoded $KEV -> $OUT"

@@ -29,13 +29,19 @@ LOOKAHEAD_FRAMES = 3  # 30 ms
 FRAMES = 1000
 VESSEL_R = 4.0
 MARGIN = 2.0
-JOINTS = (0.4, 81.4, 0.0)  # planar arm tip hovering inside the vessel's motion envelope
+JOINTS = (-34.0, 3.5, 0.5)  # steerable flex-sheath deflected toward the Left Coronary Ostium envelope
 
 
 def send(port: int, frame: bytes) -> dict:
     with socket.create_connection(("127.0.0.1", port), timeout=2.0) as s:
         s.sendall(frame)
-        return json.loads(s.recv(4096).decode("utf-8"))
+        buf = b""
+        while b"\n" not in buf:
+            ch = s.recv(4096)
+            if not ch:
+                break
+            buf += ch
+        return json.loads(buf.decode("utf-8"))
 
 
 def trajectory(tachy: bool):

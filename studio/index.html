@@ -3,57 +3,65 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SurgGate-RT — QNX 8.0 exclusion-zone controller</title>
+  <title>SurgGate-RT — QNX 8.0 Steerable Transcatheter Heart-Valve Gate</title>
   <style>
-    :root { --bg:#05080f; --panel:#0a101c; --line:#1e293b; --text:#f1f5f9; --mut:#94a3b8; --ok:#34d399; --bad:#f87171; --amb:#fbbf24; --acc:#38bdf8; }
+    :root { --bg:#040811; --panel:#0a101d; --line:#1e293b; --text:#f1f5f9; --mut:#94a3b8; --ok:#34d399; --bad:#f87171; --amb:#fbbf24; --acc:#38bdf8; }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: Inter, "Segoe UI", system-ui, sans-serif; }
     html, body { height: 100%; background: var(--bg); color: var(--text); overflow: hidden; }
-    .app { display: grid; grid-template-rows: auto auto auto 1fr auto; gap: 10px; height: 100vh; padding: 10px 16px 10px; }
+    .app { display: grid; grid-template-rows: auto auto auto auto 1fr auto; gap: 7px; height: 100vh; padding: 8px 16px 8px; }
     header { display: flex; justify-content: space-between; align-items: baseline; }
-    header h1 { font-size: 30px; font-weight: 800; letter-spacing: .01em; }
-    header h1 span { color: var(--acc); font-weight: 600; font-size: 20px; margin-left: 12px; }
-    header a { color: var(--mut); font-size: 16px; text-decoration: none; }
-    .actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-    .btn { font-size: 24px; font-weight: 800; padding: 12px 10px; border-radius: 12px; border: 2px solid var(--line); background: var(--panel); color: var(--text); cursor: pointer; }
-    .btn small { display: block; font-size: 17px; font-weight: 500; color: var(--mut); margin-top: 2px; }
+    header h1 { font-size: 27px; font-weight: 800; letter-spacing: .01em; }
+    header h1 span { color: var(--acc); font-weight: 600; font-size: 18px; margin-left: 12px; }
+    header a { color: var(--mut); font-size: 14px; text-decoration: none; }
+    .actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .btn { font-size: 20px; font-weight: 800; padding: 8px 10px; border-radius: 11px; border: 2px solid var(--line); background: var(--panel); color: var(--text); cursor: pointer; text-align: center; }
+    .btn small { display: block; font-size: 14px; font-weight: 500; color: var(--mut); margin-top: 2px; }
     .btn.on { border-color: var(--amb); background: rgba(251,191,36,.12); }
+    .btn.dep.on { border-color: var(--acc); background: rgba(56,189,248,.14); }
     .btn.kill { border-color: #b91c1c; background: rgba(239,68,68,.12); }
-    .btn:hover { filter: brightness(1.25); }
-    .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-    .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 8px 14px; min-height: 108px; }
-    .kpi .l { font-size: 17px; color: var(--mut); font-weight: 600; letter-spacing: .03em; }
-    .kpi .v { font-size: 34px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.15; }
-    .kpi .s { font-size: 16px; color: var(--mut); line-height: 1.3; }
+    .btn:hover { filter: brightness(1.22); }
+    .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 11px; padding: 6px 13px; min-height: 94px; }
+    .kpi .l { font-size: 15px; color: var(--mut); font-weight: 700; letter-spacing: .03em; }
+    .kpi .v { font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.14; }
+    .kpi .s { font-size: 14.5px; color: var(--mut); line-height: 1.26; }
+    .peelbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 5px 10px; }
+    .peelbar .lbl { font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--mut); margin-right: 4px; }
+    .chip { font-size: 13px; font-weight: 700; padding: 4px 10px; border-radius: 7px; border: 1px solid var(--line); background: #111a2e; color: #cbd5e1; cursor: pointer; }
+    .chip:hover { border-color: var(--acc); color: #fff; }
+    .chip.hi { border-color: rgba(56,189,248,.55); background: rgba(56,189,248,.15); color: #bae6fd; }
     .stage { position: relative; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #03060c; min-height: 0; }
     .stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: none; }
-    #down { display: none; position: absolute; inset: 0; background: rgba(120,20,20,.55); align-items: center; justify-content: center; font-size: 44px; font-weight: 800; text-shadow: 0 2px 10px #000; }
-    .strip { display: grid; grid-template-columns: 1fr 300px; gap: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 8px 14px; }
-    .strip .t { font-size: 16px; color: var(--mut); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
-    #console { font-family: "JetBrains Mono", Consolas, monospace; font-size: 17px; line-height: 1.35; height: 92px; overflow: hidden; color: #a5f3fc; white-space: pre; }
+    #down { display: none; position: absolute; inset: 0; background: rgba(120,20,20,.62); align-items: center; justify-content: center; font-size: 36px; font-weight: 800; text-shadow: 0 2px 10px #000; text-align: center; padding: 0 24px; z-index: 45; }
+    .strip { display: grid; grid-template-columns: 1fr 410px; gap: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 11px; padding: 6px 14px; }
+    .strip .t { font-size: 14.5px; color: var(--mut); font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+    #console { font-family: "JetBrains Mono", Consolas, monospace; font-size: 15px; line-height: 1.32; height: 82px; overflow: hidden; color: #a5f3fc; white-space: pre; }
     #console .evt { color: #fde68a; }
-    .act { text-align: center; border-left: 1px solid var(--line); padding-left: 12px; }
-    .act .v { font-size: 38px; font-weight: 800; }
-    .act .s { font-size: 15px; color: var(--mut); }
-    .good { color: var(--ok); } .bad { color: var(--bad); } .amb { color: var(--amb); }
+    .act { border-left: 1px solid var(--line); padding-left: 14px; display: flex; flex-direction: column; justify-content: center; }
+    .act-row { display: flex; align-items: baseline; justify-content: space-between; margin-top: 1px; }
+    .act .v { font-size: 29px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .act .hw { font-size: 14.5px; color: #cbd5e1; font-variant-numeric: tabular-nums; line-height: 1.32; margin-top: 2px; }
+    .good { color: var(--ok); } .bad { color: var(--bad); } .amb { color: var(--amb); } .acc { color: var(--acc); }
   </style>
 </head>
 <body>
 <div class="app">
   <header>
-    <h1>SurgGate-RT<span>native QNX 8.0 exclusion-zone controller · simulated instrument</span></h1>
-    <a href="/advanced.html">anatomy / advanced view</a>
+    <h1>SurgGate-RT<span>native QNX 8.0 steerable TAVR gate · 8-layer 3D anatomical heart &amp; simulated CRTK catheter drive</span></h1>
+    <a href="/heart.html" target="_blank">open standalone 3D heart explorer ↗</a>
   </header>
 
   <div class="actions">
-    <button class="btn" id="bCol" onclick="toggleCollision()">Command Collision<small id="bColS">send the tip into the moving no-cut zone</small></button>
+    <button class="btn" id="bCol" onclick="toggleCollision()">Command Ostial Collision<small id="bColS">steer 14F sheath toward LCA ostium</small></button>
+    <button class="btn dep" id="bBal" onclick="toggleBalloon()">Deploy Heart Valve (6 atm)<small id="bBalS">inflate balloon &amp; expand CoCr valve</small></button>
     <button class="btn" id="bTac" onclick="toggleTachy()">Inject Tachycardia<small id="bTacS">72 → 165 bpm synthetic ECGSYN rhythm</small></button>
-    <button class="btn kill" id="bKill" onclick="killController()">Kill Controller<small>SIGKILL the QNX process, watch recovery</small></button>
+    <button class="btn kill" id="bKill" onclick="killController()">Kill Controller<small>SIGKILL QNX process · hold brakes &amp; vent</small></button>
   </div>
 
   <div class="kpis">
-    <div class="kpi"><div class="l">MIN TRUE CLEARANCE (vessel 30 ms later)</div>
-      <div class="v" id="k1"><span class="bad" id="k1off">—</span> <span style="color:var(--mut);font-size:24px">off →</span> <span class="good" id="k1on">—</span> <span style="font-size:22px">on</span></div>
-      <div class="s" id="k1s">since last scenario change · simulated geometry</div></div>
+    <div class="kpi"><div class="l">MIN TRUE LCA OSTIUM CLEARANCE (+30 ms)</div>
+      <div class="v" id="k1"><span class="bad" id="k1off">—</span> <span style="color:var(--mut);font-size:21px">off →</span> <span class="good" id="k1on">—</span> <span style="font-size:19px">on</span></div>
+      <div class="s" id="k1s">since last scenario change · simulated aortic root</div></div>
     <div class="kpi"><div class="l">SCHEDULING JITTER (stored benchmark artifacts)</div>
       <div class="v" id="k2">—</div>
       <div class="s" id="k2s">QNX SCHED_FIFO in QEMU · p99 / max</div></div>
@@ -62,32 +70,84 @@
       <div class="s" id="k3s">no fault injected yet</div></div>
   </div>
 
+  <div class="peelbar">
+    <span class="lbl">Heart View &amp; Peel Layers:</span>
+    <button class="chip hi" id="cSplit" onclick="toggleSplit()">Split: OFF vs ON</button>
+    <button class="chip hi" id="cMacro" onclick="setCam('macro')">Aortic Root &amp; LV Cut</button>
+    <button class="chip" id="cClose" onclick="setCam('closeup')">Valve Close-Up</button>
+    <button class="chip" id="cFull" onclick="setCam('organ')">Full 4-Chamber Organ</button>
+    <button class="chip" onclick="heartCmd('toggle_flow')">Blood Flow (5k RBCs)</button>
+    <span class="lbl" style="margin-left:8px;">Peel (Solid / Translucent / Off):</span>
+    <button class="chip" onclick="peel('anteriorWall')">Anterior Wall</button>
+    <button class="chip" onclick="peel('greatVessels')">Aorta &amp; Vessels</button>
+    <button class="chip" onclick="peel('posteriorWall')">Posterior Myocardium</button>
+    <button class="chip" onclick="peel('septaInternal')">Septa &amp; Papillary</button>
+    <button class="chip" onclick="peel('valves')">4 Valves</button>
+    <button class="chip" onclick="peel('coronaries')">Coronaries</button>
+    <button class="chip" onclick="peel('conduction')">Conduction</button>
+    <button class="chip" onclick="heartCmd('expose_inside')">Expose Valve Inside</button>
+  </div>
+
   <div class="stage">
-    <iframe id="fx" src="/fixture_scene.html"></iframe>
-    <div id="down">CONTROLLER DOWN · actuator held in ESTOP (simulated)</div>
+    <iframe id="fx" src="/heart.html?embed=1"></iframe>
+    <div id="down">CONTROLLER DOWN · CRTK FAULT_ESTOP · servo brakes locked &amp; balloon fast-vented</div>
   </div>
 
   <div class="strip">
-    <div><div class="t">QNX console · live from the supervisor (EVT lines carry CLOCK_MONOTONIC ms)</div><div id="console">connecting…</div></div>
-    <div class="act"><div class="t">Simulated actuator</div><div class="v" id="act">—</div><div class="s">state file, not a relay</div></div>
+    <div><div class="t">QNX 8.0 supervisor console · live (/dev/surggate/arm · CLOCK_MONOTONIC ms)</div><div id="console">connecting…</div></div>
+    <div class="act">
+      <div class="t">Simulated Robotic Catheter Drive (CRTK)</div>
+      <div class="act-row">
+        <div class="v" id="act">—</div>
+        <div style="font-size:16px;font-weight:700" id="crtkState">—</div>
+      </div>
+      <div class="hw" id="hwLine1">Pull-wire: — · Enc: —</div>
+      <div class="hw" id="hwLine2">Balloon: — · CoCr Valve: —</div>
+    </div>
   </div>
 </div>
 
 <script>
-let collision = false, tachy = false;
+let collision = false, tachy = false, balloonOn = false, splitView = true;
 const $ = (id) => document.getElementById(id);
-if (location.search.includes('hold_intrusion=1')) $('fx').src = '/fixture_scene.html?hold_intrusion=1';
+const holdShot = location.search.includes('hold_intrusion=1');
+let shotTicks = 0;
+if (holdShot) $('fx').src = '/heart.html?embed=1&hold_intrusion=1';
 const post = (p, b) => fetch(p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b || {}) }).then(r => r.json());
-const fmt = (x, d = 2) => (x >= 0 ? '+' : '') + Number(x).toFixed(d);
+const fmt = (x, d = 2) => (x >= 0 ? '+' : '−') + Math.abs(Number(x)).toFixed(d);
+
+function heartCmd(cmd, value) {
+  $('fx').contentWindow.postMessage({ type: 'heart_cmd', cmd, value }, '*');
+}
+function peel(layer) { heartCmd('toggle_layer', layer); }
+function toggleSplit() {
+  splitView = !splitView;
+  $('cSplit').textContent = splitView ? 'Split: OFF vs ON' : 'Single: Full 3D Stage';
+  $('cSplit').classList.toggle('hi', splitView);
+  heartCmd('split_mode', splitView);
+}
+function setCam(mode) {
+  $('cMacro').classList.toggle('hi', mode === 'macro');
+  $('cClose').classList.toggle('hi', mode === 'closeup');
+  $('cFull').classList.toggle('hi', mode === 'organ');
+  heartCmd('cam_focus', mode);
+}
 
 function syncButtons() {
   $('bCol').classList.toggle('on', collision);
-  $('bColS').textContent = collision ? 'ON: commanded tip is inside the zone — click to release' : 'send the tip into the moving no-cut zone';
+  $('bColS').textContent = collision ? 'ON: −34° bend into LCA ostium — click for coaxial' : 'steer 14F sheath toward LCA ostium';
+  $('bBal').classList.toggle('on', balloonOn);
+  $('bBalS').textContent = balloonOn ? 'CMD 6.0 atm ON — click to deflate / reset' : 'inflate balloon & expand CoCr valve';
   $('bTac').classList.toggle('on', tachy);
   $('bTacS').textContent = tachy ? 'ON: ~165 bpm — click to restore 72 bpm' : '72 → 165 bpm synthetic ECGSYN rhythm';
 }
 async function toggleCollision() {
   collision = !collision; await post('/api/collision', { on: collision }); syncButtons();
+}
+async function toggleBalloon() {
+  balloonOn = !balloonOn;
+  await post('/api/balloon', balloonOn ? { atm: 6.0 } : { atm: 0.0, reset_valve: true });
+  syncButtons();
 }
 async function toggleTachy() {
   tachy = !tachy; await post('/api/arrhythmia'); syncButtons();
@@ -97,34 +157,49 @@ async function killController() { await post('/api/kill'); }
 async function loop() {
   try {
     const d = await (await fetch('/api/tick')).json();
-    collision = !!d.collision; tachy = !!(d.cardiac && d.cardiac.arrhythmia); syncButtons();
+    collision = !!d.collision;
+    tachy = !!(d.cardiac && d.cardiac.arrhythmia);
+    balloonOn = (d.balloon_cmd_atm || 0) > 0.5;
+    syncButtons();
     const down = !!d.qnx.error;
     $('down').style.display = down ? 'flex' : 'none';
-    if (!down) $('fx').contentWindow.postMessage({ type: 'fixture_tick', qnx: d.qnx, qnx_off: d.qnx_fixture_off, joints: d.joints }, '*');
+    if (!down) $('fx').contentWindow.postMessage({
+      type: 'fixture_tick', qnx: d.qnx, qnx_off: d.qnx_fixture_off, cardiac: d.cardiac, plant: d.plant
+    }, '*');
     const k = d.kpi;
     $('k1off').textContent = k.min_true_clearance_off_mm === null ? '—' : fmt(k.min_true_clearance_off_mm) + ' mm';
     $('k1on').textContent = k.min_true_clearance_on_mm === null ? '—' : fmt(k.min_true_clearance_on_mm) + ' mm';
     $('k1on').className = k.min_true_clearance_on_mm === null || k.min_true_clearance_on_mm >= 0 ? 'good' : 'amb';
-    $('k1s').textContent = `${k.frames} frames · inside vessel: off ${k.frames_inside_off}, on ${k.frames_inside_on} · simulated geometry`;
+    $('k1s').textContent = `${k.frames} frames · inside LCA ostium: off ${k.frames_inside_off}, on ${k.frames_inside_on} · simulated`;
+
+    const pl = d.plant;
+    if (pl) {
+      $('crtkState').innerHTML = pl.brakes_engaged
+        ? '<span class="amb">CRTK: FAULT_ESTOP (BRAKED)</span>'
+        : '<span class="good">CRTK: ENABLED</span>';
+      $('hwLine1').textContent = `Servo: [${pl.measured_js[0].toFixed(1)}°, ${pl.measured_js[2].toFixed(1)} mm] · Tension ${pl.wire_tension_n.toFixed(1)} N · Enc ${pl.encoder_counts[2]}`;
+      $('hwLine2').innerHTML = `Balloon: <span class="${pl.solenoid_fast_vent && balloonOn ? 'amb' : 'acc'}">${pl.balloon_measured_atm.toFixed(1)} atm${pl.solenoid_fast_vent && balloonOn ? ' (INHIBITED)' : ''}</span> · CoCr Valve: ${pl.stent_diameter_mm.toFixed(1)} mm OD`;
+    }
   } catch (e) {}
-  setTimeout(loop, 110);
+  shotTicks++;
+  if (!holdShot || shotTicks < 34) setTimeout(loop, 90);
 }
 async function status() {
   try {
     const s = await (await fetch('/api/qnx_status')).json();
     const a = $('act'); a.textContent = s.actuator || '—'; a.className = 'v ' + (s.actuator === 'RUN' ? 'good' : 'amb');
-    $('console').innerHTML = (s.lines || []).slice(-6).map(l => `<div class="${l.includes('EVT') ? 'evt' : ''}">${l.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</div>`).join('') || 'no data (supervisor unreachable)';
+    $('console').innerHTML = (s.lines || []).slice(-5).map(l => `<div class="${l.includes('EVT') ? 'evt' : ''}">${l.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</div>`).join('') || 'no data (supervisor unreachable)';
     const f = s.fault;
     if (f && f.ready_ms > 0) {
-      $('k3').innerHTML = `<span class="good">${f.ready_ms.toFixed(0)} ms</span> <span style="font-size:20px;color:var(--mut)">to serving</span>`;
-      $('k3s').textContent = `after SIGKILL: exit detected ${f.detect_ms.toFixed(1)} · ESTOP ${f.estop_ms.toFixed(1)} · respawn ${f.respawn_ms.toFixed(1)} · listening ${f.ready_ms.toFixed(1)}` +
-        (f.recovery_ms > 0 ? ` · first valid frame ${f.recovery_ms.toFixed(0)} ms (depends on client cadence)` : ' · waiting for first valid frame') + ' · QEMU';
+      $('k3').innerHTML = `<span class="good">${f.ready_ms.toFixed(0)} ms</span> <span style="font-size:18px;color:var(--mut)">to serving</span>`;
+      $('k3s').textContent = `exit ${f.detect_ms.toFixed(1)} · ESTOP ${f.estop_ms.toFixed(1)} · respawn ${f.respawn_ms.toFixed(1)} · up ${f.ready_ms.toFixed(1)}` +
+        (f.recovery_ms > 0 ? ` · 1st frame ${f.recovery_ms.toFixed(0)} ms` : '') + ' · QEMU';
     } else if (f) {
       $('k3').innerHTML = '<span class="amb">recovering…</span>';
-      $('k3s').textContent = 'fault injected; waiting for the first valid frame';
+      $('k3s').textContent = 'SIGKILL injected; holding CRTK brakes & fast-vent';
     }
   } catch (e) {}
-  setTimeout(status, 400);
+  if (!holdShot || shotTicks < 18) setTimeout(status, 400);
 }
 async function kpis() {
   try {
@@ -132,8 +207,8 @@ async function kpis() {
     const q = j.qnx_fifo_qemu, l = j.linux_default_wsl;
     if (q) {
       $('k2').innerHTML = `p99 <span class="amb">${(q.p99_median_us / 1000).toFixed(1)} ms</span> · max <span class="amb">${(q.max_us / 1000).toFixed(1)} ms</span>`;
-      $('k2s').textContent = `QNX SCHED_FIFO 62 in QEMU, median p99 of ${q.runs} runs × ${q.samples} samples, ${q.hogs} CPU hogs` +
-        (l ? ` · Linux default (WSL2): p99 ${(l.p99_median_us / 1000).toFixed(1)}, max ${(l.max_us / 1000).toFixed(1)} ms · not an apples-to-apples comparison` : '');
+      $('k2s').textContent = `QNX SCHED_FIFO 62 in QEMU, ${q.runs}×${q.samples} samples, ${q.hogs} hogs` +
+        (l ? ` · Linux WSL2: p99 ${(l.p99_median_us / 1000).toFixed(1)} ms · not apples-to-apples` : '');
     }
   } catch (e) {}
 }
