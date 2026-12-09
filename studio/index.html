@@ -153,12 +153,13 @@
         </div>
 
         <div class="card">
-          <div class="section-title"><span>Intervention Presets</span></div>
+          <div class="section-title"><span>Clinical Procedures &amp; Presets</span></div>
           <div class="btn-grid">
-            <button class="primary" onclick="preset(18, 22, 0)">Safe Approach</button>
-            <button class="danger" onclick="preset(12, 16, 0)">Graze Vessel</button>
+            <button class="primary" onclick="startTAVR()" style="grid-column:span 2;">TAVR: Aortic Valve Replacement</button>
+            <button onclick="preset(18, 22, 0)">Safe Approach</button>
+            <button class="danger" onclick="preset(12, 16, 0)">Graze Coronary</button>
             <button onclick="preset(35, 38, 4)">Retract Clear</button>
-            <button onclick="preset(5, 10, -2)">Deep Target</button>
+            <button onclick="preset(5, 10, -2)">Deep Annulus</button>
           </div>
         </div>
 
@@ -364,6 +365,13 @@
       document.getElementById('btnVoice').className = voiceOn ? 'primary' : '';
       if (voiceOn) { lastSpokenAt = 0; speak('Voice announcements active.'); }
       else if ('speechSynthesis' in window) { window.speechSynthesis.cancel(); }
+    }
+
+    function startTAVR() {
+      sendHeartCmd('expose_inside');
+      preset(11, 17, -1.0);
+      lastSpokenAt = 0;
+      speak('Transcatheter aortic valve replacement mode active. Exposing aortic annulus. QNX 8.0 virtual fixture protecting coronary ostia.');
     }
 
     function preset(q1, q2, q3) {
