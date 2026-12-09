@@ -183,10 +183,16 @@
             <input type="range" id="expSlider" min="0" max="100" value="0" oninput="setExplode(this.value)" />
           </div>
           <div class="btn-grid">
-            <button class="primary" onclick="sendHeartCmd('expose_inside')">Expose Valves &amp; Chambers</button>
-            <button onclick="sendHeartCmd('toggle_layer','anteriorWall')">Toggle Front Wall</button>
-            <button onclick="sendHeartCmd('toggle_layer','posteriorWall')">Toggle Back Wall</button>
-            <button onclick="sendHeartCmd('toggle_flow')">Toggle Blood Flow</button>
+            <button class="primary" onclick="sendHeartCmd('expose_inside')">Expose Inside</button>
+            <button onclick="sendHeartCmd('toggle_flow')">Blood Flow</button>
+            <button onclick="sendHeartCmd('toggle_layer','pericardium')">1. Pericardium</button>
+            <button onclick="sendHeartCmd('toggle_layer','anteriorWall')">2. Anterior Wall</button>
+            <button onclick="sendHeartCmd('toggle_layer','posteriorWall')">3. Posterior Wall</button>
+            <button onclick="sendHeartCmd('toggle_layer','septaInternal')">4. Septa/Internal</button>
+            <button onclick="sendHeartCmd('toggle_layer','valves')">5. 4 Heart Valves</button>
+            <button onclick="sendHeartCmd('toggle_layer','greatVessels')">6. Great Vessels</button>
+            <button onclick="sendHeartCmd('toggle_layer','coronaries')">7. Coronaries</button>
+            <button onclick="sendHeartCmd('toggle_layer','conduction')">8. Conduction</button>
             <button onclick="setCutPlane('coronal');setCutDepth(54)">4-Chamber Slice</button>
             <button onclick="sendHeartCmd('reset_layers')">Reset All Layers</button>
           </div>
