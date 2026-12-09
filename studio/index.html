@@ -254,6 +254,21 @@
         </div>
 
         <div class="card">
+          <div class="section-title"><span>TAVR Device Anatomy &amp; QNX 8.0 Sensor Pins</span></div>
+          <table>
+            <thead><tr><th>Device Component</th><th>QNX 8.0 Pin / Bus</th><th>Monitors</th></tr></thead>
+            <tbody>
+              <tr><td><b>Flex Control Handle</b></td><td><code>/dev/surggate/arm</code></td><td>Arch flexion &amp; 15/85 depth</td></tr>
+              <tr><td><b>Balloon Inflation Port</b></td><td><code>ADC_CH0 (IRQ)</code></td><td>Pressure cap (rupture guard)</td></tr>
+              <tr><td><b>Distal Tip EM Tracker</b></td><td><code>OpenIGTLink :18944</code></td><td>3D pose &amp; <code>ClockCycles()</code> jitter</td></tr>
+              <tr><td><b>RV Pacing Lead</b></td><td><code>GPIO_IRQ_ECG</code></td><td>R-wave pulse &amp; 165 BPM RVP</td></tr>
+              <tr><td><b>Coronary Ostia Guard</b></td><td><code>SCHED_FIFO p62</code></td><td><code>&gt;= 2.0 mm</code> virtual fixture</td></tr>
+              <tr><td><b>Safety Relay (STO)</b></td><td><code>GPIO_OUT_ESTOP</code></td><td><code>SIGSEGV</code> / <code>NaN</code> zero-torque</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card">
           <div class="section-title"><span>Kalman 30ms Predictor &amp; Pose</span></div>
           <div id="telem" class="mono">Connecting to QNX 8.0...</div>
         </div>
