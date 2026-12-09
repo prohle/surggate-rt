@@ -2839,65 +2839,81 @@ if (location.search.indexOf('embed=1') >= 0) {
     mesh.quaternion.setFromUnitVectors(UP_Y, dir.normalize());
   }
 
-  // Build crisp Split/Full HUD overlay inside heart.html when embedded or capturing
+  // Build Left & Right Side Gutters (for standalone captures) or Minimal Divider (when inside index.html's 3-column cockpit)
+  // ZERO text ever overlaps the 3D heart or surgical device!
+  const inCockpit = (window.parent !== window);
+  const GUTTER_W = 232;
   let hudEl = null;
   function ensureHud() {
     if (hudEl || (!isEmbed && !holdIntrusion && !holdDeployed)) return;
     const st = document.createElement('style');
     st.textContent = `
       #sg-hud { position:fixed; inset:0; pointer-events:none; z-index:35; font-family:Inter,"Segoe UI",system-ui,sans-serif; color:#f1f5f9; }
-      #sg-hud .sg-half { position:absolute; top:0; bottom:66px; width:50%; }
-      #sg-hud #sgL { left:0; border-right:2px solid rgba(148,163,184,.42); }
-      #sg-hud #sgR { left:50%; }
-      #sg-hud.full #sgL { display:none; }
-      #sg-hud.full #sgR { left:0; width:100%; }
-      #sg-hud .sg-cap { position:absolute; top:0; left:0; right:0; padding:8px 16px 12px; background:linear-gradient(180deg,rgba(4,7,15,.88) 0%,rgba(4,7,15,.52) 72%,transparent 100%); text-shadow:0 2px 10px rgba(0,0,0,.95); }
-      #sg-hud .sg-t { font-size:18px; font-weight:800; letter-spacing:.04em; color:#e2e8f0; text-transform:uppercase; }
-      #sg-hud .sg-big { font-size:48px; font-weight:900; font-variant-numeric:tabular-nums; line-height:1.03; margin-top:2px; }
-      #sg-hud .sg-s { font-size:19px; font-weight:700; margin-top:2px; }
-      #sg-hud .sg-hw { position:absolute; bottom:10px; left:16px; font-size:15px; font-weight:700; color:#cbd5e1; background:rgba(6,10,20,.82); border:1px solid rgba(148,163,184,.3); border-radius:8px; padding:4px 10px; font-variant-numeric:tabular-nums; }
-      #sg-hud .sg-bot { position:absolute; left:0; right:0; bottom:0; padding:6px 16px 8px; background:rgba(5,8,16,.92); border-top:1px solid rgba(148,163,184,.32); }
-      #sg-hud #sgAnn { font-size:19px; font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-      #sg-hud #sgLeg { font-size:16.5px; font-weight:600; margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-      #sg-hud #sgLeg span { margin-right:16px; }
-      #sg-hud #sgLeg i { display:inline-block; width:12px; height:12px; border-radius:50%; margin-right:6px; vertical-align:-1px; }
-      #sg-hud #sgLeg i.arr { width:16px; height:5px; border-radius:2px; vertical-align:2px; background:#fbbf24; }
+      #sg-hud .sg-div { position:absolute; top:0; bottom:0; left:50%; width:1px; background:rgba(148,163,184,.32); }
+      #sg-hud.full .sg-div { display:none; }
+      #sg-hud .sg-corner { position:absolute; top:8px; font-size:11px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:rgba(203,213,225,.68); padding:2px 7px; border-radius:5px; background:rgba(4,8,17,.55); }
+      #sg-hud #sgCL { right:calc(50% + 10px); }
+      #sg-hud #sgCR { left:calc(50% + 10px); }
+      #sg-hud.full #sgCL, #sg-hud.full #sgCR { display:none; }
+      #sg-hud .sg-gut { position:absolute; top:0; bottom:0; width:${GUTTER_W}px; background:#070c17; padding:14px 14px; display:flex; flex-direction:column; justify-content:space-between; }
+      #sg-hud #sgGL { left:0; border-right:1px solid #1e293b; }
+      #sg-hud #sgGR { right:0; border-left:1px solid #1e293b; }
+      #sg-hud .sg-k { font-size:12px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:#94a3b8; }
+      #sg-hud .sg-big { font-size:35px; font-weight:900; font-variant-numeric:tabular-nums; line-height:1.08; margin-top:4px; white-space:nowrap; }
+      #sg-hud .sg-s { font-size:15px; font-weight:700; line-height:1.3; margin-top:5px; }
+      #sg-hud .sg-box { background:#0c1424; border:1px solid #1e293b; border-radius:9px; padding:9px 10px; font-size:13px; line-height:1.45; font-variant-numeric:tabular-nums; color:#cbd5e1; }
+      #sg-hud .sg-box b { color:#f1f5f9; }
+      #sg-hud .sg-leg { font-size:12.5px; line-height:1.65; color:#cbd5e1; }
+      #sg-hud .sg-leg div { display:flex; align-items:center; gap:7px; }
+      #sg-hud .sg-leg i { display:inline-block; width:10px; height:10px; border-radius:50%; flex-shrink:0; }
+      #sg-hud .sg-leg i.arr { width:14px; height:4px; border-radius:2px; background:#fbbf24; }
       .sg-bad { color:#f87171; } .sg-good { color:#34d399; } .sg-amb { color:#fbbf24; } .sg-acc { color:#38bdf8; } .sg-mut { color:#94a3b8; }
     `;
     document.head.appendChild(st);
     hudEl = document.createElement('div');
     hudEl.id = 'sg-hud';
     if (!splitMode) hudEl.classList.add('full');
-    hudEl.innerHTML = `
-      <div class="sg-half" id="sgL">
-        <div class="sg-cap">
-          <div class="sg-t">FIXTURE OFF · Unfiltered 14F Steerable Catheter</div>
-          <div class="sg-big" id="sgLBig">—</div>
-          <div class="sg-s" id="sgLSub">waiting for QNX 8.0 frames…</div>
+    if (inCockpit) {
+      // Inside index.html: ALL labels live in index.html's Left & Right panels; keep the 3D heart 100% clear!
+      hudEl.innerHTML = `
+        <div class="sg-div"></div>
+        <div class="sg-corner" id="sgCL">Fixture Off</div>
+        <div class="sg-corner" id="sgCR">Fixture On · QNX 8.0</div>
+      `;
+    } else {
+      // Standalone figure mode: dedicated Left & Right side panels outside the 3D viewports!
+      hudEl.innerHTML = `
+        <div class="sg-gut" id="sgGL">
+          <div>
+            <div class="sg-k">Fixture OFF · Unfiltered</div>
+            <div class="sg-big" id="sgLBig">—</div>
+            <div class="sg-s" id="sgLSub">waiting for QNX 8.0…</div>
+          </div>
+          <div class="sg-box" id="sgLHw"><b>Commanded Tooling</b><br/>Pull-Wire: —<br/>Insertion: —<br/>Balloon: —</div>
+          <div class="sg-leg">
+            <div class="sg-k" style="margin-bottom:3px;">Scene Legend</div>
+            <div><i style="background:#dc2626"></i>LCA ostium (4 mm)</div>
+            <div><i style="border:2px solid #22d3ee"></i>Predicted +30 ms</div>
+            <div><i style="border:2px dashed #f59e0b"></i>No-cut zone (6 mm)</div>
+            <div><i style="background:#ef4444"></i>Commanded catheter tip</div>
+            <div><i style="background:#10b981"></i>QNX-steered CoCr valve</div>
+            <div><i class="arr"></i>3D correction vector</div>
+          </div>
+          <div style="font-size:11.5px;color:#64748b;line-height:1.35;">Simulated cardiac anatomy &amp; 4-axis CRTK catheter drive</div>
         </div>
-        <div class="sg-hw" id="sgLHw">Cmd Pull-Wire: — · Balloon: —</div>
-      </div>
-      <div class="sg-half" id="sgR">
-        <div class="sg-cap">
-          <div class="sg-t" id="sgRTitle">FIXTURE ON · QNX 8.0 Gate + Balloon Interlock</div>
-          <div class="sg-big" id="sgRBig">—</div>
-          <div class="sg-s" id="sgRSub"></div>
+        <div class="sg-div"></div>
+        <div class="sg-gut" id="sgGR">
+          <div>
+            <div class="sg-k">Fixture ON · QNX 8.0 Gate</div>
+            <div class="sg-big" id="sgRBig">—</div>
+            <div class="sg-s" id="sgRSub"></div>
+          </div>
+          <div class="sg-box" id="sgRHw"><b>QNX Servo &amp; Interlock</b><br/>Pull-Wire: —<br/>Tension: —<br/>Balloon: —</div>
+          <div class="sg-box" id="sgAnn"><b>Safety Envelope</b><br/>4 mm ostium + 2 mm margin<br/>α–β RMS: —</div>
+          <div style="font-size:11.5px;color:#64748b;line-height:1.35;">Same QNX 8.0 process (/dev/surggate/arm · SCHED_FIFO 62)</div>
         </div>
-        <div class="sg-hw" id="sgRHw">QNX Pull-Wire: — · Interlock: —</div>
-      </div>
-      <div class="sg-bot">
-        <div id="sgAnn">waiting for QNX 8.0 controller telemetry…</div>
-        <div id="sgLeg">
-          <span><i style="background:#dc2626"></i>LCA ostium (4 mm)</span>
-          <span><i style="border:2px solid #22d3ee"></i>predicted +30 ms</span>
-          <span><i style="border:2px dashed #f59e0b"></i>ostial no-cut zone (6 mm)</span>
-          <span><i style="background:#ef4444"></i>commanded catheter tip</span>
-          <span><i style="background:#10b981"></i>QNX-steered CoCr valve</span>
-          <span><i class="arr"></i>correction vector</span>
-          <span class="sg-mut">· drag to orbit · scroll to zoom · simulated anatomy &amp; CRTK drive</span>
-        </div>
-      </div>
-    `;
+      `;
+    }
     document.body.appendChild(hudEl);
   }
 
@@ -2952,16 +2968,16 @@ if (location.search.indexOf('embed=1') >= 0) {
     );
     head.add(balloon);
 
-    // 72-Strut Cobalt-Chromium Open-Cell Diamond-Lattice Stent Frame (12 crowns x 3 rows)
+    // 72-Strut Cobalt-Chromium Open-Cell Diamond-Lattice Stent Frame (12 crowns x 3 rows, high-contrast metallic CoCr)
     const stentGroup = new THREE.Group();
     const strutMat = isGhost
-      ? new THREE.MeshBasicMaterial({ color: 0xf87171, transparent: true, opacity: 0.42 })
-      : new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0x64748b, emissiveIntensity: 0.25, metalness: 0.95, roughness: 0.1 });
+      ? new THREE.MeshBasicMaterial({ color: 0xf87171, transparent: true, opacity: 0.45 })
+      : new THREE.MeshStandardMaterial({ color: 0xe2e8f0, emissive: 0x1e293b, emissiveIntensity: 0.35, metalness: 0.95, roughness: 0.14 });
     const struts = [];
     for (let r = 0; r < 3; r++) {
       for (let c = 0; c < 12; c++) {
         for (const dir of [0, 1]) {
-          const st = new THREE.Mesh(new THREE.CylinderGeometry(0.22 * MM, 0.22 * MM, 1, 7), strutMat);
+          const st = new THREE.Mesh(new THREE.CylinderGeometry(0.28 * MM, 0.28 * MM, 1, 8), strutMat);
           stentGroup.add(st);
           struts.push({ mesh: st, r, c, dir });
         }
@@ -3314,42 +3330,38 @@ if (location.search.indexOf('embed=1') >= 0) {
     fixMarker.position.copy(sPos);
     corrActive = setAmberArrow(tPos, sPos);
 
-    if (hudEl) {
+    if (hudEl && !inCockpit) {
       const cc = o.clearance_cmd_mm;
       const unguardedOcc = balCmd > 0.5 && (cc < 2.0 || Math.hypot(q.tip[0], q.tip[1]) > 4.5);
       const lb = document.getElementById('sgLBig');
       lb.textContent = fmt(cc) + ' mm';
       lb.className = 'sg-big ' + (cc < 0 ? 'sg-bad' : cc < 2 ? 'sg-amb' : 'sg-good');
       document.getElementById('sgLSub').innerHTML = unguardedOcc
-        ? `<span class="sg-bad">OSTIAL OCCLUSION — unguarded ${balCmd.toFixed(1)} atm balloon!</span>`
-        : cc < 0 ? '<span class="sg-bad">OSTIAL INTRUSION — inside LCA ostium</span>'
-        : cc < 2 ? '<span class="sg-amb">MARGIN BREACH — within 2 mm of LCA ostium</span>'
-                 : '<span class="sg-good">coaxial inside aortic valve annulus</span>';
+        ? `<span class="sg-bad">OSTIAL OCCLUSION<br/>unguarded ${balCmd.toFixed(1)} atm balloon</span>`
+        : cc < 0 ? '<span class="sg-bad">OSTIAL INTRUSION<br/>inside 4 mm LCA ostium</span>'
+        : cc < 2 ? '<span class="sg-amb">MARGIN BREACH<br/>within 2 mm safety margin</span>'
+                 : '<span class="sg-good">COAXIAL ALIGNED<br/>inside aortic valve annulus</span>';
 
       const rb = document.getElementById('sgRBig');
       rb.textContent = fmt(q.clearance_mm) + ' mm';
       rb.className = 'sg-big sg-good';
       document.getElementById('sgRSub').innerHTML = q.balloon_inhibited
-        ? `<span class="sg-amb">vector +${q.corr_mm.toFixed(2)} mm · BALLOON INHIBITED (0.0 atm)</span>`
+        ? `<span class="sg-amb">Amber vector +${q.corr_mm.toFixed(2)} mm<br/>BALLOON INHIBITED (0.0 atm)</span>`
         : deployFrac > 0.5 && balMeas < 0.3
-        ? `<span class="sg-good">CoCr tri-leaflet valve deployed (${(pl.stent_diameter_mm || 23.8).toFixed(1)} mm OD)</span>`
+        ? `<span class="sg-good">CoCr tri-leaflet deployed<br/>${(pl.stent_diameter_mm || 23.8).toFixed(1)} mm intra-annular OD</span>`
         : balMeas > 0.3
-        ? `<span class="sg-acc">deploying CoCr valve at ${balMeas.toFixed(1)} atm (${(pl.stent_diameter_mm || 18).toFixed(1)} mm)</span>`
+        ? `<span class="sg-acc">Deploying CoCr valve<br/>${balMeas.toFixed(1)} atm (${(pl.stent_diameter_mm || 18).toFixed(1)} mm OD)</span>`
         : q.corr_mm > 0.01
-        ? `<span class="sg-amb">amber vector +${q.corr_mm.toFixed(2)} mm</span> <span class="sg-mut">(${q.binding} ostium binds)</span>`
-        : `<span class="sg-good">coaxial in aortic valve · ready for 6.0 atm deployment</span>`;
+        ? `<span class="sg-amb">Amber vector +${q.corr_mm.toFixed(2)} mm</span><br/><span class="sg-mut">${q.binding} ostium binds</span>`
+        : `<span class="sg-good">Coaxial in aortic valve<br/>ready for 6.0 atm deploy</span>`;
 
       document.getElementById('sgLHw').innerHTML =
-        `Cmd Pull-Wire: <span class="${cc < 0 ? 'sg-bad' : 'sg-acc'}">${cj[0].toFixed(1)}°</span> · Ins: ${cj[2].toFixed(1)} mm · Cmd Balloon: <span class="${unguardedOcc ? 'sg-bad' : ''}">${balCmd.toFixed(1)} atm</span>`;
+        `<b>Commanded Tooling</b><br/>Pull-Wire: <span class="${cc < 0 ? 'sg-bad' : 'sg-acc'}">${cj[0].toFixed(1)}°</span><br/>Insertion: ${cj[2].toFixed(1)} mm<br/>Balloon: <span class="${unguardedOcc ? 'sg-bad' : ''}">${balCmd.toFixed(1)} atm</span>`;
       document.getElementById('sgRHw').innerHTML =
-        `QNX Pull-Wire: <span class="sg-good">${sj[0].toFixed(1)}°</span> · Tension: ${(pl.wire_tension_n || 1.5).toFixed(1)} N · Balloon: <span class="${q.balloon_inhibited ? 'sg-amb' : 'sg-good'}">${balMeas.toFixed(1)} atm ${q.balloon_inhibited ? '(VENTED)' : ''}</span>`;
+        `<b>QNX Servo &amp; Interlock</b><br/>Pull-Wire: <span class="sg-good">${sj[0].toFixed(1)}°</span><br/>Tension: ${(pl.wire_tension_n || 1.5).toFixed(1)} N<br/>Balloon: <span class="${q.balloon_inhibited ? 'sg-amb' : 'sg-good'}">${balMeas.toFixed(1)} atm ${q.balloon_inhibited ? '(VENTED)' : ''}</span><br/>CoCr Valve: ${(pl.stent_diameter_mm || 7.5).toFixed(1)} mm`;
 
       document.getElementById('sgAnn').innerHTML =
-        `LCA ostium no-cut zone: 4 mm radius + 2 mm margin · ` +
-        `Commanded: <span class="${cc < 0 ? 'sg-bad' : cc < 2 ? 'sg-amb' : 'sg-good'}">${fmt(cc)} mm</span> → ` +
-        `Corrected: <span class="sg-good">${fmt(q.clearance_mm)} mm</span> · ` +
-        `α–β error: ${q.pred_rms_mm.toFixed(2)} mm RMS / ${q.pred_n} frames · ` +
-        `AoP ${(c.ao_pressure_mmhg || 118).toFixed(0)}/${(c.lv_pressure_mmhg || 80).toFixed(0)} mmHg`;
+        `<b>Envelope &amp; Hemodynamics</b><br/>Zone: 4 mm + 2 mm margin<br/>α–β RMS: ${q.pred_rms_mm.toFixed(2)} mm (${q.pred_n}f)<br/>AoP/LVP: ${(c.ao_pressure_mmhg || 118).toFixed(0)}/${(c.lv_pressure_mmhg || 80).toFixed(0)} mmHg`;
     }
   }
 
@@ -3362,13 +3374,16 @@ if (location.search.indexOf('embed=1') >= 0) {
       return;
     }
     const W = innerWidth, H = innerHeight;
+    const pad = (!inCockpit && hudEl) ? GUTTER_W : 0;
+    const stageX = pad, stageW = Math.max(200, W - pad * 2);
     const o = lastData ? (lastData.qnx_off || lastData.qnx) : null;
     const intr = o && o.clearance_cmd_mm < 0;
 
     if (!splitMode) {
-      renderer.setScissorTest(false);
-      renderer.setViewport(0, 0, W, H);
-      camera.aspect = W / Math.max(1, H);
+      renderer.setScissorTest(pad > 0);
+      renderer.setViewport(stageX, 0, stageW, H);
+      if (pad > 0) renderer.setScissor(stageX, 0, stageW, H);
+      camera.aspect = stageW / Math.max(1, H);
       camera.updateProjectionMatrix();
 
       cmdAssy.grp.visible = false;
@@ -3385,16 +3400,18 @@ if (location.search.indexOf('embed=1') >= 0) {
       exclWireM.material.opacity = 0.40;
 
       renderer.render(scene, camera);
+      if (sgReadyForLock) sgRenderedTicks++;
+      if (lockedFrame && sgReadyForLock && sgRenderedTicks >= 4) window._sgStopAnim = true;
       return;
     }
 
     // Split Mode: Left = FIXTURE OFF on heart.html, Right = FIXTURE ON on heart.html!
     renderer.setScissorTest(true);
-    const hw = Math.floor(W / 2);
+    const hw = Math.floor(stageW / 2);
 
     // LEFT HALF (FIXTURE OFF)
-    renderer.setViewport(0, 0, hw, H);
-    renderer.setScissor(0, 0, hw, H);
+    renderer.setViewport(stageX, 0, hw, H);
+    renderer.setScissor(stageX, 0, hw, H);
     camera.aspect = hw / Math.max(1, H);
     camera.updateProjectionMatrix();
 
@@ -3413,9 +3430,9 @@ if (location.search.indexOf('embed=1') >= 0) {
     renderer.render(scene, camera);
 
     // RIGHT HALF (FIXTURE ON)
-    renderer.setViewport(hw, 0, W - hw, H);
-    renderer.setScissor(hw, 0, W - hw, H);
-    camera.aspect = (W - hw) / Math.max(1, H);
+    renderer.setViewport(stageX + hw, 0, stageW - hw, H);
+    renderer.setScissor(stageX + hw, 0, stageW - hw, H);
+    camera.aspect = (stageW - hw) / Math.max(1, H);
     camera.updateProjectionMatrix();
 
     cmdAssy.grp.visible = false;
@@ -3454,6 +3471,7 @@ if (location.search.indexOf('embed=1') >= 0) {
       applyFixtureTick(pkt);
       if ((holdIntrusion && isHeroIntrusion(pkt)) || (holdDeployed && isHeroDeployed(pkt))) {
         lockedFrame = true;
+        if (inCockpit) window.parent.postMessage({ type: 'sg_locked' }, '*');
       }
       return;
     }
