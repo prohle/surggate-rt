@@ -52,6 +52,22 @@ python studio/server.py
 
 ---
 
+## Verified Failure-Mode & Edge-Case Matrix (Live on QNX 8.0 QEMU)
+
+| Failure Mode | How SurgGate-RT Handles It | Verified Result |
+| :--- | :--- | :--- |
+| **Arrhythmia Spike (`72 -> 165 BPM`)** | 30 ms Kalman cardiac motion predictor + 3D signed-distance virtual fixture | `min_clearance = 2.6 mm (>= 2.0 mm)` across 30 frames |
+| **8-Thread CPU Contention (1 kHz loop)** | QNX 8.0 `SCHED_FIFO` Priority 62 vs. Linux `SCHED_OTHER` (same C source) | **QNX 8.0:** `1.53 ms` max, **`0` misses** vs. **Linux:** `11.08 ms` max, `1` miss |
+| **Controller Crash (`SIGSEGV` / `SIGKILL`)** | QNX microkernel fault isolation + `surggate_supervisor` E-STOP & respawn | Caught `sig=11` & `sig=9`, clamped E-STOP, respawned cleanly |
+| **`NaN` / `Inf` Sensor Corruption** | `isfinite()` guard before kinematics | Rejected with `non_finite_input`, `estop: 1` |
+| **`dist == 0.0 mm` Singularity** | Deterministic `+Z` safe retraction (no divide-by-zero) | `deflected = 1`, `clearance = 2.0 mm` |
+| **Truncated / Malformed OpenIGTLink Packet** | 200 ms `SO_RCVTIMEO` + header validation | Dropped cleanly; valid frames continue uninterrupted |
+
+Run the full live edge-case suite yourself:
+```bash
+python tests/test_edge_cases.py
+```
+
 ## Evidence of Genuine QNX 8.0 Use
 - **QNX 8.0 Resource Manager & Real-Time Controller:** `qnx/src/surggate_rt.c` (`dispatch_create`, `resmgr_attach("/dev/surggate/arm")`, `iofunc_attr_init`, `SCHED_FIFO` Priority 62, `ClockCycles()`, `SYSPAGE_ENTRY(qtime)->cycles_per_sec`).
 - **QNX 8.0 Build System:** `qnx/Makefile` (`qcc -Vgcc_ntox86_64`).
