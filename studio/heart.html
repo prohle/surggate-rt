@@ -2876,6 +2876,21 @@ if (location.search.indexOf('embed=1') >= 0) {
           el.style.display = d.value ? '' : 'none';
         });
       }
+      if (d.cmd === 'cut_plane') {
+        const sel = document.getElementById('cut-plane-select');
+        if (sel) {
+          sel.value = String(d.value);
+          sel.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      }
+      if (d.cmd === 'explode') {
+        const ex = document.getElementById('explode-slider');
+        if (ex) {
+          ex.value = String(d.value);
+          ex.dispatchEvent(new Event('input', { bubbles: true }));
+          ex.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      }
       if (d.cmd === 'cut_depth') {
         const sl = document.getElementById('cutaway-slider');
         if (sl) {

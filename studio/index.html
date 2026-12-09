@@ -145,13 +145,26 @@
         <div class="card">
           <div class="section-title"><span>Anatomical Dissection &amp; Cutaway</span></div>
           <div class="slider-group">
-            <div class="slider-head"><span>Cutaway Depth (Inside Heart)</span><b id="cutv">0%</b></div>
-            <input type="range" id="cutSlider" min="0" max="100" value="0" oninput="setCutDepth(this.value)" />
+            <div class="slider-head"><span>Section Plane</span></div>
+            <select id="cutPlaneSel" onchange="setCutPlane(this.value)" style="width:100%;background:#080d18;color:var(--text);border:1px solid var(--border);border-radius:6px;padding:7px 8px;font-size:12px;">
+              <option value="coronal" selected>4-Chamber Coronal (Inside)</option>
+              <option value="shortaxis">Short-Axis Transverse</option>
+              <option value="sagittal">Sagittal Septal Cut</option>
+              <option value="none">Intact (No Slicing)</option>
+            </select>
+          </div>
+          <div class="slider-group">
+            <div class="slider-head"><span>Cutaway Depth</span><b id="cutv">54%</b></div>
+            <input type="range" id="cutSlider" min="0" max="100" value="54" oninput="setCutDepth(this.value)" />
+          </div>
+          <div class="slider-group">
+            <div class="slider-head"><span>Explode Layers</span><b id="expv">0%</b></div>
+            <input type="range" id="expSlider" min="0" max="100" value="0" oninput="setExplode(this.value)" />
           </div>
           <div class="btn-grid">
             <button class="primary" onclick="sendHeartCmd('toggle_cutaway')">Toggle Cutaway</button>
             <button onclick="sendHeartCmd('toggle_flow')">Toggle Blood Flow</button>
-            <button onclick="setCutDepth(55)">Half Dissection</button>
+            <button onclick="setCutPlane('coronal');setCutDepth(54)">4-Chamber View</button>
             <button onclick="sendHeartCmd('reset_layers')">Reset Layers</button>
           </div>
         </div>
@@ -243,6 +256,18 @@
         document.getElementById('cutv').textContent = '0%';
         lastSpokenAt = 0; speak('Anatomical layers reset.');
       }
+    }
+
+    function setCutPlane(mode) {
+      document.getElementById('cutPlaneSel').value = mode;
+      document.getElementById('heartFrame')?.contentWindow?.postMessage({ type: 'heart_cmd', cmd: 'cut_plane', value: mode }, '*');
+      lastSpokenAt = 0; speak(`Dissection plane set to ${mode}.`);
+    }
+
+    function setExplode(val) {
+      document.getElementById('expSlider').value = val;
+      document.getElementById('expv').textContent = `${val}%`;
+      document.getElementById('heartFrame')?.contentWindow?.postMessage({ type: 'heart_cmd', cmd: 'explode', value: +val }, '*');
     }
 
     function setCutDepth(val) {
