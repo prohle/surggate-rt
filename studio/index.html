@@ -374,44 +374,56 @@
     }
 
     let tavrTimer = null;
+    async function setPacing(on) {
+      const btn = document.getElementById('btnArr');
+      const isOn = btn.textContent.includes('ACTIVE');
+      if (isOn !== on) await toggleArr();
+    }
+
     function startTAVR() {
       if (tavrTimer) clearInterval(tavrTimer);
       sendHeartCmd('expose_inside');
       sendHeartCmd('cam_focus', 'macro');
       lastSpokenAt = 0;
-      speak('Starting transcatheter aortic valve replacement. Zooming to aortic annulus. Advancing robotic delivery arm.');
+      speak('Phase 1. Extra-stiff guidewire placed in left ventricular apex. Advancing crimped valve across aortic arch.');
       let step = 0;
       tavrTimer = setInterval(() => {
         step++;
-        if (step <= 25) {
-          // Phase 1: Advance robotic arm smoothly from retracted -> aortic annulus
-          const t = step / 25;
+        if (step <= 20) {
+          // Phase 1-2: Retrograde advance across Aortic Arch -> Aortic Annulus Landing Zone
+          const t = step / 20;
           preset(+(35 - 24 * t).toFixed(1), +(38 - 22 * t).toFixed(1), +(4 - 5 * t).toFixed(1));
-          sendHeartCmd('tavr_deploy', 0.05);
-        } else if (step <= 45) {
-          // Phase 2: Annular cut & QNX 8.0 coronary ostia virtual-fixture deflection
-          if (step === 26) { lastSpokenAt = 0; speak('Precision annular resection active. QNX 8.0 protecting coronary ostia.'); }
+          sendHeartCmd('tavr_deploy', 0.08);
+        } else if (step <= 38) {
+          // Phase 3: Co-planar 15/85 Landing Zone alignment + QNX 8.0 Coronary Ostia guard
+          if (step === 21) { lastSpokenAt = 0; speak('Phase 3. Aligning 15 85 landing zone at aortic annulus. QNX 8.0 guarding coronary ostia.'); }
           preset(11.5, 16.0, -1.0);
-          sendHeartCmd('tavr_deploy', 0.25);
-        } else if (step <= 75) {
-          // Phase 3: Expand prosthetic nitinol stent-valve (25% -> 100%)
-          if (step === 46) { lastSpokenAt = 0; speak('Deploying prosthetic aortic stent valve inside annulus.'); }
-          const dep = 0.25 + ((step - 45) / 30) * 0.75;
-          sendHeartCmd('tavr_deploy', dep);
-        } else if (step <= 95) {
-          // Phase 4: Retract robotic delivery arm, leaving deployed valve seated
-          if (step === 76) {
-            sendHeartCmd('cam_focus', 'overview');
-            lastSpokenAt = 0; speak('Valve seated. Retracting robotic delivery arm. Zero coronary breaches.');
+          sendHeartCmd('tavr_deploy', 0.18);
+        } else if (step <= 68) {
+          // Phase 4-5: Rapid Ventricular Pacing (165 BPM) + Controlled Balloon Inflation & Valve Deployment
+          if (step === 39) {
+            setPacing(true);
+            lastSpokenAt = 0;
+            speak('Phase 4. Rapid ventricular pacing active at 165 BPM. Inflating balloon and deploying cobalt-chromium stent valve.');
           }
-          const t = (step - 75) / 20;
+          const dep = 0.18 + ((step - 38) / 30) * 0.82;
+          sendHeartCmd('tavr_deploy', dep);
+        } else if (step <= 90) {
+          // Phase 6: Balloon deflation, pace cessation, catheter retrieval & coronary patency check
+          if (step === 69) {
+            setPacing(false);
+            sendHeartCmd('cam_focus', 'overview');
+            lastSpokenAt = 0;
+            speak('Phase 6. Balloon deflated. Normal sinus rhythm restored. Retrieving delivery catheter. Coronary ostia patent.');
+          }
+          const t = (step - 68) / 22;
           preset(+(11.5 + 23.5 * t).toFixed(1), +(16.0 + 22.0 * t).toFixed(1), +(-1.0 + 5.0 * t).toFixed(1));
           sendHeartCmd('tavr_deploy', 1.0);
         } else {
           clearInterval(tavrTimer);
           tavrTimer = null;
         }
-      }, 110);
+      }, 115);
     }
 
     function preset(q1, q2, q3) {
