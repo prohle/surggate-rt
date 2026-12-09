@@ -110,6 +110,12 @@
     <div class="workspace">
       <!-- LEFT PANEL: Surgical Arm & Intervention Controls -->
       <aside class="left">
+        <div class="card" id="anatomyCard" style="border-color:rgba(16,185,129,0.35);">
+          <div class="section-title"><span>Active Surgical Contact Zone</span><span id="zoneStatus" class="ok">FREE SPACE</span></div>
+          <div id="zoneName" style="font-size:14px;font-weight:700;margin-bottom:4px;">Safe Approach Corridor</div>
+          <div id="zoneDesc" style="font-size:11px;color:var(--sub);line-height:1.45;">Tooltip clear of critical coronary structures.</div>
+        </div>
+
         <div class="card">
           <div class="section-title"><span>EndoWrist Arm Kinematics</span><span>3-DOF</span></div>
           <div class="slider-group">
@@ -317,6 +323,28 @@
           if (wasDeflected) speak('Coronary clearance restored.');
         }
         wasDeflected = !!q.deflected;
+
+        // Update Left-Panel Active Surgical Contact / Proximity Anatomy Card
+        const zCard = document.getElementById('anatomyCard');
+        const zStat = document.getElementById('zoneStatus');
+        const zName = document.getElementById('zoneName');
+        const zDesc = document.getElementById('zoneDesc');
+        if (q.deflected) {
+          zCard.style.borderColor = 'rgba(239,68,68,0.75)';
+          zStat.className = 'warn'; zStat.textContent = 'CONTACT BLOCKED';
+          zName.textContent = 'LAD Coronary Artery (No-Cut Zone)';
+          zDesc.textContent = `QNX 8.0 virtual fixture actively deflecting tooltip at ${q.clearance_mm} mm safety margin.`;
+        } else if (q.clearance_mm < 5.5) {
+          zCard.style.borderColor = 'rgba(245,158,11,0.55)';
+          zStat.className = 'warn'; zStat.textContent = 'PROXIMITY';
+          zName.textContent = 'Left Ventricular Epicardium';
+          zDesc.textContent = `Approaching myocardial wall (${q.clearance_mm} mm from coronary boundary).`;
+        } else {
+          zCard.style.borderColor = 'rgba(16,185,129,0.35)';
+          zStat.className = 'ok'; zStat.textContent = 'FREE SPACE';
+          zName.textContent = 'Safe Approach Corridor';
+          zDesc.textContent = `Tooltip clear of critical coronary structures (${q.clearance_mm} mm clearance).`;
+        }
 
         document.getElementById('benchBody').innerHTML = `
           <tr><td><b>QNX 8.0</b></td><td>${d.qnx_stats.p50}us</td><td>${d.qnx_stats.p99}us</td><td>${d.qnx_stats.max}us</td><td class="${q.deflected ? 'warn' : 'ok'}">${q.deflected ? 'DEFLECT' : 'CLEAR'}</td></tr>

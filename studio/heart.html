@@ -2872,8 +2872,9 @@ if (location.search.indexOf('embed=1') >= 0) {
       if (d.cmd === 'toggle_flow') document.getElementById('btn-flow')?.click();
       if (d.cmd === 'reset_layers') document.getElementById('btn-reset-layers')?.click();
       if (d.cmd === 'labels') {
-        const pins = document.getElementById('pins-layer');
-        if (pins) pins.style.display = d.value ? '' : 'none';
+        document.querySelectorAll('#pins-layer, [id*="pin"], [class*="pin"], [class*="label"]').forEach(el => {
+          el.style.display = d.value ? '' : 'none';
+        });
       }
       if (d.cmd === 'cut_depth') {
         const sl = document.getElementById('cutaway-slider');
