@@ -1,0 +1,22 @@
+name: SurgGate-RT CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile Dual-Target Surgical Kernel (Linux gcc)
+        run: cd qnx && make linux
+      - name: Start Linux SurgGate-RT & Run End-to-End OpenIGTLink Tests
+        run: |
+          ./qnx/build/linux/surggate_rt_linux 18945 &
+          sleep 1
+          python -m unittest discover -s tests -v

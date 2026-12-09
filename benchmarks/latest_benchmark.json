@@ -1,0 +1,19 @@
+{
+  "frames": 100,
+  "protocol": "OpenIGTLink v2 TRANSFORM (106 bytes)",
+  "cardiac_model": "PhysioNet ECGSYN (McSharry et al. 2003 3-ODE)",
+  "qnx_8_0_qemu": {
+    "p50_us": 13.13,
+    "p95_us": 15.48,
+    "p99_us": 20.71,
+    "max_us": 20.71,
+    "deflections": 1
+  },
+  "wsl_linux": {
+    "p50_us": 1.1,
+    "p95_us": 1.56,
+    "p99_us": 1.81,
+    "max_us": 1.81,
+    "deflections": 1
+  }
+}
