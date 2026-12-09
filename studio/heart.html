@@ -2790,8 +2790,23 @@ if (location.search.indexOf('embed=1') >= 0) {
 (function() {
   let sgGroup = null, sgShaft = null, sgWrist = null, sgJawL = null, sgJawR = null;
   let sgGhostTip = null, sgDeflectLine = null, sgZone = null, sgHalo = null;
+  let sgCalloutSvg = null, sgCalloutLine = null, sgCalloutDot = null, sgCalloutBox = null, sgLabelsVisible = true;
   const TROCAR = new THREE.Vector3(2.85, 1.95, 2.95);
   const UP = new THREE.Vector3(0, 1, 0);
+
+  function ensureCallout() {
+    if (sgCalloutSvg) return;
+    sgCalloutSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    sgCalloutSvg.setAttribute('style', 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:40;');
+    sgCalloutSvg.innerHTML = '<defs><marker id="sgArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/></marker></defs><line id="sgLine" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="3,2" marker-end="url(#sgArrow)"/><circle id="sgDot" r="4" fill="#38bdf8"/>';
+    document.body.appendChild(sgCalloutSvg);
+    sgCalloutLine = sgCalloutSvg.querySelector('#sgLine');
+    sgCalloutDot = sgCalloutSvg.querySelector('#sgDot');
+
+    sgCalloutBox = document.createElement('div');
+    sgCalloutBox.setAttribute('style', 'position:fixed;pointer-events:none;z-index:41;padding:6px 11px;border-radius:8px;background:rgba(7,11,20,0.82);backdrop-filter:blur(10px);border:1px solid rgba(56,189,248,0.45);color:#f1f5f9;font:600 11px Inter,sans-serif;letter-spacing:0.04em;white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,0.5);');
+    document.body.appendChild(sgCalloutBox);
+  }
 
   function ensureSurgArm() {
     if (sgGroup || typeof THREE === 'undefined' || typeof scene === 'undefined') return;
@@ -2879,6 +2894,9 @@ if (location.search.indexOf('embed=1') >= 0) {
       if (d.cmd === 'toggle_flow') document.getElementById('btn-flow')?.click();
       if (d.cmd === 'reset_layers') document.getElementById('btn-reset-layers')?.click();
       if (d.cmd === 'labels') {
+        sgLabelsVisible = !!d.value;
+        if (sgCalloutSvg) sgCalloutSvg.style.display = sgLabelsVisible ? '' : 'none';
+        if (sgCalloutBox) sgCalloutBox.style.display = sgLabelsVisible ? '' : 'none';
         document.querySelectorAll('#pins-layer, [id*="pin"], [class*="pin"], [class*="label"]').forEach(el => {
           el.style.display = d.value ? '' : 'none';
         });
@@ -2941,6 +2959,33 @@ if (location.search.indexOf('embed=1') >= 0) {
     sgZone.material.opacity = d.deflected ? 0.85 : 0.30;
     sgHalo.rotation.y += 0.05;
     sgHalo.material.color.setHex(d.deflected ? 0xef4444 : 0x38bdf8);
+
+    // Update premium SVG pointer arrow & frosted callout box tracking the 3D surgical tip
+    ensureCallout();
+    if (sgCalloutSvg && typeof camera !== 'undefined') {
+      sgCalloutSvg.style.display = sgLabelsVisible ? '' : 'none';
+      sgCalloutBox.style.display = sgLabelsVisible ? '' : 'none';
+      const p2d = safePos.clone().project(camera);
+      const tx = (p2d.x * 0.5 + 0.5) * window.innerWidth;
+      const ty = (-p2d.y * 0.5 + 0.5) * window.innerHeight;
+      const bx = Math.max(16, Math.min(window.innerWidth - 230, tx - 175));
+      const by = Math.max(16, Math.min(window.innerHeight - 50, ty - 68));
+      const col = d.deflected ? '#f59e0b' : '#38bdf8';
+      sgCalloutLine.setAttribute('x1', bx + 110);
+      sgCalloutLine.setAttribute('y1', by + 26);
+      sgCalloutLine.setAttribute('x2', tx - 6);
+      sgCalloutLine.setAttribute('y2', ty - 6);
+      sgCalloutLine.setAttribute('stroke', col);
+      sgCalloutDot.setAttribute('cx', tx);
+      sgCalloutDot.setAttribute('cy', ty);
+      sgCalloutDot.setAttribute('fill', col);
+      sgCalloutBox.style.left = bx + 'px';
+      sgCalloutBox.style.top = by + 'px';
+      sgCalloutBox.style.borderColor = col;
+      sgCalloutBox.innerHTML = d.deflected
+        ? `<span style="color:#f59e0b">&#9679; QNX 8.0 DEFLECTING</span> &middot; ${d.clearance_mm} mm SAFE`
+        : `<span style="color:#10b981">&#9679; ENDO-WRIST TIP</span> &middot; ${d.clearance_mm} mm CLEAR`;
+    }
   });
 })();
 </script>
