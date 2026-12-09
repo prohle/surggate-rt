@@ -2876,33 +2876,55 @@ if (location.search.indexOf('embed=1') >= 0) {
     sgDeflectLine.visible = false;
     sgGroup.add(sgDeflectLine);
 
-    // 6. Prosthetic Transcatheter Aortic Stent-Valve (nitinol wireframe cylinder + inner ring)
+    // 6. Realistic Prosthetic Transcatheter Aortic Stent-Valve (nitinol lattice + 3 pericardial leaflets)
     sgStent = new THREE.Group();
     const stentMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.28, 0.28, 0.36, 16, 4, true),
-      new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0369a1, wireframe: true, metalness: 0.9, roughness: 0.15 })
+      new THREE.CylinderGeometry(0.42, 0.42, 0.56, 20, 6, true),
+      new THREE.MeshStandardMaterial({ color: 0xe2e8f0, emissive: 0x0284c7, emissiveIntensity: 0.35, wireframe: true, metalness: 0.95, roughness: 0.12 })
     );
-    const leafletRing = new THREE.Mesh(
-      new THREE.TorusGeometry(0.26, 0.025, 10, 24),
-      new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.35 })
+    const cuffTop = new THREE.Mesh(
+      new THREE.TorusGeometry(0.42, 0.032, 12, 32),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.85, roughness: 0.2 })
     );
-    leafletRing.rotation.x = Math.PI / 2;
-    sgStent.add(stentMesh);
-    sgStent.add(leafletRing);
-    sgStent.position.set(0.35, 0.55, 0.95);
-    sgStent.visible = false;
+    cuffTop.rotation.x = Math.PI / 2; cuffTop.position.y = 0.26;
+    const cuffBot = cuffTop.clone(); cuffBot.position.y = -0.26;
+    const leafletMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, side: THREE.DoubleSide, roughness: 0.35 });
+    for (let k = 0; k < 3; k++) {
+      const lf = new THREE.Mesh(new THREE.CircleGeometry(0.36, 16, 0, Math.PI * 0.62), leafletMat);
+      lf.rotation.x = Math.PI / 2 - 0.25;
+      lf.rotation.z = (k * 2 * Math.PI) / 3;
+      sgStent.add(lf);
+    }
+    sgStent.add(stentMesh, cuffTop, cuffBot);
+    sgStent.position.set(0.15, 0.40, 0.65);
+    sgStent.visible = true;
+    sgStent.scale.set(0.55, 0.75, 0.55);
     sgGroup.add(sgStent);
 
     // 7. Precision Surgical Resection / Annulus Cut Guide Ring
     sgCutRing = new THREE.Mesh(
-      new THREE.TorusGeometry(0.31, 0.014, 10, 32),
-      new THREE.MeshBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.85 })
+      new THREE.TorusGeometry(0.46, 0.02, 12, 36),
+      new THREE.MeshBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.9 })
     );
-    sgCutRing.position.set(0.35, 0.55, 0.95);
-    sgCutRing.visible = false;
+    sgCutRing.position.set(0.15, 0.40, 0.65);
+    sgCutRing.rotation.x = Math.PI / 2;
+    sgCutRing.visible = true;
     sgGroup.add(sgCutRing);
 
     scene.add(sgGroup);
+  }
+
+  // Auto-open the heart on load in ?embed=1 mode so chambers, valves & surgical arm are immediately visible
+  if (location.search.indexOf('embed=1') >= 0) {
+    setTimeout(() => {
+      const ant = document.querySelector('button[data-layer="anteriorWall"]');
+      if (ant && ant.classList.contains('active')) ant.click();
+      const peri = document.querySelector('button[data-layer="pericardium"]');
+      if (peri && peri.classList.contains('active')) peri.click();
+      const sl = document.getElementById('cutaway-slider');
+      if (sl) { sl.value = '60'; sl.dispatchEvent(new Event('input', { bubbles: true })); }
+      ensureSurgArm();
+    }, 600);
   }
 
   function mapMM(pt) {
