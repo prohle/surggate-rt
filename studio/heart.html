@@ -2771,6 +2771,51 @@
         window.addEventListener('load', startSimulation);
       }
     })();
-  </script>
+  
+// === SurgGate-RT Live QNX 8.0 Surgical Arm & BPM Sync Bridge ===
+(function() {
+  let sgGroup = null, sgTip = null, sgShaft = null, sgZone = null;
+  function ensureSurgArm() {
+    if (sgGroup || typeof THREE === 'undefined' || typeof scene === 'undefined') return;
+    sgGroup = new THREE.Group();
+    sgZone = new THREE.Mesh(
+      new THREE.SphereGeometry(0.42, 20, 20),
+      new THREE.MeshBasicMaterial({ color: 0xef4444, wireframe: true, transparent: true, opacity: 0.45 })
+    );
+    sgZone.position.set(0.65, 0.25, 1.35);
+    sgGroup.add(sgZone);
+
+    sgTip = new THREE.Mesh(
+      new THREE.SphereGeometry(0.11, 16, 16),
+      new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x065f46, roughness: 0.2 })
+    );
+    sgGroup.add(sgTip);
+
+    const shaftGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(2.8, 1.8, 2.8), new THREE.Vector3(0.9, 0.3, 1.6)]);
+    sgShaft = new THREE.Line(shaftGeo, new THREE.LineBasicMaterial({ color: 0x38bdf8 }));
+    sgGroup.add(sgShaft);
+    scene.add(sgGroup);
+  }
+
+  window.addEventListener('message', (ev) => {
+    const d = ev.data;
+    if (!d || d.type !== 'surggate_tick') return;
+    if (typeof d.bpm === 'number' && isFinite(d.bpm)) {
+      bpm = Math.max(40, Math.min(180, Math.round(d.bpm)));
+    }
+    ensureSurgArm();
+    if (!sgTip || !d.safe_tip) return;
+    // Map QNX 8.0 mm coordinates around coronary epicardial surface
+    const sx = 0.65 + (d.safe_tip[0] - 22.0) * 0.045;
+    const sy = 0.25 + (d.safe_tip[1] - 12.0) * 0.045;
+    const sz = 1.35 + (d.safe_tip[2] - 6.0) * 0.045;
+    sgTip.position.set(sx, sy, sz);
+    sgTip.material.color.setHex(d.deflected ? 0xf59e0b : 0x10b981);
+    sgZone.material.opacity = d.deflected ? 0.85 : 0.35;
+    sgShaft.geometry.setFromPoints([new THREE.Vector3(2.8, 1.8, 2.8), new THREE.Vector3(sx, sy, sz)]);
+  });
+})();
+</script>
+
 </body>
 </html>
