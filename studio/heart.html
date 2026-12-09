@@ -2619,6 +2619,13 @@ if (location.search.indexOf('embed=1') >= 0) {
           const avOpenAngle = isVentricularSystoleOrIsoRelax ? 0.02 : (0.52 + atrialPulse * 0.28);
           const slOpenAngle = isEjecting ? (0.48 + ventPulse * 0.25) : 0.02;
 
+          // Biophysical helical ventricular torsion (~11 deg wringing twist) + anatomical levocardia tilt
+          if (typeof heartRoot !== 'undefined') {
+            heartRoot.rotation.z = THREE.MathUtils.lerp(heartRoot.rotation.z, 0.22 + ventPulse * 0.04, 0.2);
+            heartRoot.rotation.y = THREE.MathUtils.lerp(heartRoot.rotation.y, ventPulse * 0.19, 0.25);
+            heartRoot.scale.y = THREE.MathUtils.lerp(heartRoot.scale.y, 1.0 - ventPulse * 0.055, 0.25);
+          }
+
           valveLeaflets.tricuspid.forEach(l => { l.pivot.rotation.z = THREE.MathUtils.lerp(l.pivot.rotation.z, avOpenAngle, 0.28); });
           valveLeaflets.mitral.forEach(l => { l.pivot.rotation.z = THREE.MathUtils.lerp(l.pivot.rotation.z, avOpenAngle, 0.28); });
           valveLeaflets.aortic.forEach(l => { l.pivot.rotation.z = THREE.MathUtils.lerp(l.pivot.rotation.z, -slOpenAngle, 0.32); });
