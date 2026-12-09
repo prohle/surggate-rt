@@ -183,6 +183,8 @@ int main(int argc, char **argv) {
     while (1) {
         int cli = accept(srv, NULL, NULL);
         if (cli < 0) continue;
+        struct timeval tv = {.tv_sec = 0, .tv_usec = 200000}; /* 200 ms SO_RCVTIMEO guard */
+        setsockopt(cli, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
         ssize_t got = 0;
         while (got < IGTL_FRAME_SIZE) {
             ssize_t r = recv(cli, buf + got, (size_t)(IGTL_FRAME_SIZE - got), 0);
