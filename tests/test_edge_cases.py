@@ -20,7 +20,6 @@ PORT = 18944
 def send_raw(data: bytes) -> str:
     with socket.create_connection(("127.0.0.1", PORT), timeout=1.5) as s:
         s.sendall(data)
-        s.shutdown(socket.SHUT_WR)
         return s.recv(1024).decode("utf-8", errors="replace").strip()
 
 
