@@ -2890,6 +2890,17 @@ if (location.search.indexOf('embed=1') >= 0) {
     const d = ev.data;
     if (!d) return;
     if (d.type === 'heart_cmd') {
+      if (d.cmd === 'toggle_layer' && d.value) {
+        document.querySelector(`button[data-layer="${d.value}"]`)?.click();
+      }
+      if (d.cmd === 'expose_inside') {
+        const ant = document.querySelector('button[data-layer="anteriorWall"]');
+        if (ant && ant.classList.contains('active')) ant.click();
+        const peri = document.querySelector('button[data-layer="pericardium"]');
+        if (peri && peri.classList.contains('active')) peri.click();
+        const sl = document.getElementById('cutaway-slider');
+        if (sl) { sl.value = '58'; sl.dispatchEvent(new Event('input', { bubbles: true })); }
+      }
       if (d.cmd === 'toggle_cutaway') document.getElementById('btn-cutaway')?.click();
       if (d.cmd === 'toggle_flow') document.getElementById('btn-flow')?.click();
       if (d.cmd === 'reset_layers') document.getElementById('btn-reset-layers')?.click();

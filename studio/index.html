@@ -182,10 +182,12 @@
             <input type="range" id="expSlider" min="0" max="100" value="0" oninput="setExplode(this.value)" />
           </div>
           <div class="btn-grid">
-            <button class="primary" onclick="sendHeartCmd('toggle_cutaway')">Toggle Cutaway</button>
+            <button class="primary" onclick="sendHeartCmd('expose_inside')">Expose Valves &amp; Chambers</button>
+            <button onclick="sendHeartCmd('toggle_layer','anteriorWall')">Toggle Front Wall</button>
+            <button onclick="sendHeartCmd('toggle_layer','posteriorWall')">Toggle Back Wall</button>
             <button onclick="sendHeartCmd('toggle_flow')">Toggle Blood Flow</button>
-            <button onclick="setCutPlane('coronal');setCutDepth(54)">4-Chamber View</button>
-            <button onclick="sendHeartCmd('reset_layers')">Reset Layers</button>
+            <button onclick="setCutPlane('coronal');setCutDepth(54)">4-Chamber Slice</button>
+            <button onclick="sendHeartCmd('reset_layers')">Reset All Layers</button>
           </div>
         </div>
 
