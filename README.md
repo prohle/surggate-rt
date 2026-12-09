@@ -1,81 +1,129 @@
-# SurgGate-RT — Deterministic Surgical Robot Arm Virtual-Fixture Controller on QNX 8.0
+# SurgGate-RT
 
-![SurgGate-RT 6-DOF Surgical Robot Arm & TAVR OR Setup](docs/media/surggate_or_render.png)
+**A reproducible QNX-native enforcement prototype for a surgical-instrument exclusion zone, with measured policy decisions and verifiable evidence.**
 
-**QNX Global Hackathon Submission**  
-**Category:** Robotics & Medical  
-**Bonus Target:** Best Use of QNX-specific Technologies ($3,500 USD; max stackable with Grand Prize = $13,500 USD)  
-**Target OS:** QNX Neutrino RTOS 8.0 (`procnto-smp-instr`, QEMU x86_64) | **Toolchain:** QNX SDP 8.0 (`qcc -Vgcc_ntox86_64`)
+QNX Global Hackathon · Category: Robotics & Medical · Bonus target: Best Use of QNX-specific Technologies  
+Target: QNX Neutrino 8.0 (`procnto-smp-instr`) in QEMU x86_64 · Toolchain: QNX SDP 8.0, `qcc -Vgcc_ntox86_64`
 
----
+![Fixture OFF vs ON on the same QNX 8.0 process and the same input](docs/media/02_fixture_before_after.png)
 
-## Overview
-
-**SurgGate-RT** is an open-source, deterministic surgical robot arm virtual-fixture controller running natively on **QNX Neutrino 8.0**. It connects an open-source biophysical beating-heart model (**PhysioNet `ECGSYN` / McSharry et al. 2003 IEEE TBME**) over the industry-standard **OpenIGTLink v2** binary surgical protocol (`TRANSFORM` frames) into a native QNX 8.0 C control process (`/dev/surggate/arm`).
-
-- **Open-Source Cardiac Motion Driver:** `cardiac/mcsharry_igtl.py` integrates the 3-ODE McSharry dynamical model (P-Q-R-S-T electrical/mechanical contraction, heart rate variability, respiratory drift, and live arrhythmia spikes) and packs standard 106-byte **OpenIGTLink v2 `TRANSFORM`** frames.
-- **Dual-Target C Virtual-Fixture Kernel (`qnx/src/surggate_rt.c`):** Compiles from the **exact same C source** for both **QNX 8.0 (`qcc`)** and **Linux (`gcc`)** for an apples-to-apples side-by-side latency comparison.
-  - 3-DOF surgical arm forward kinematics `(q1, q2, q3) -> tooltip (x, y, z)` in mm
-  - 3D constant-velocity **Kalman cardiac motion predictor** (30 ms lookahead)
-  - 3D signed-distance **no-cut virtual fixture** around the pulsing coronary artery (enforces `>= 2.0 mm` safety margin)
-  - Native QNX 8.0 Resource Manager (`/dev/surggate/arm`), `SCHED_FIFO` Priority 62, and hardware `ClockCycles()` timing
-- **Luxury 3-Column Surgical Robotics Workstation (`studio/`):**
-  - Unobstructed anatomical 3D beating heart (`studio/heart.html`) with **8-layer translucent glass dissection** (`Solid → 14% Glass → Hidden`), helical systolic torsion, and **clinically accurate 6-phase Transfemoral TAVR** (extra-stiff guidewire → curved blue aortic-arch catheter → 15/85 landing zone → 165 BPM Rapid Ventricular Pacing → balloon inflation & calcified leaflet displacement → deflation & withdrawal).
-  - **Live QNX 8.0 `ClockCycles()` Oscilloscope**, **Coronary Ostia Clearance Gauge**, **TAVR Balloon Pressure Gauge**, **TAVR Device Anatomy & QNX 8.0 Sensor Pinout**, **BEFORE vs. AFTER** QNX comparison toggle, **live 6/6 on-screen Edge-Case Runner**, toggleable labels, and Web Speech clinical voice narration.
-  - **Blender 4.5 Cycles OR Render (`blender/render_tavr_or.py`):** Reproducible 1600×900 studio render of the 6-DOF surgical robot arm, delivery handle, sterile table, and TAVR heart setup.
-
-*(Scope note: Actuator state and 3D surgical arm geometry are simulated in software; timing figures are observed QEMU/WSL measurements, not hardware WCET certification.)*
+*Simulated geometry. Left: the commanded tip applied as-is. Right: the corrected tip returned by the controller. Both panels come from one controller process fed the same frame.*
 
 ---
 
-## Build & Run (Reproducible on QNX 8.0 QEMU + Linux)
+## What this is, and what it is not
 
-### 1. Cross-Compile for QNX 8.0 (`qcc`) and Linux (`gcc`)
-```bash
-source ~/qnx800/qnxsdp-env.sh
-cd qnx
-make all
-# QNX 8.0 binary : qnx/build/qnx_x86_64/surggate_rt (/usr/lib/ldqnx-64.so.2)
-# Linux binary   : qnx/build/linux/surggate_rt_linux
-```
+**Is:** a native QNX 8.0 user-space controller (`qnx/src/surggate_rt.c`) that receives OpenIGTLink-style frames carrying a measured coronary-vessel position and a commanded 3-DOF instrument pose, tracks and predicts the vessel (constant-gain α–β, +30 ms), and returns a corrected tip that stays at least **4 mm (vessel radius) + 2 mm (margin)** away from both the measured and the predicted vessel centre. A supervisor (`qnx/src/surggate_supervisor.c`) restarts the controller and drives a *simulated* actuator state.
 
-### 2. Run QNX 8.0 QEMU (`:18944`) and Linux (`:18945`) Side-by-Side
-```bash
-# On Linux host:
-./qnx/build/linux/surggate_rt_linux 18945 &
+**Is not:** a certified safety function, a hardware-enforced gate, a validated cardiac model, or a worst-case-timing demonstration. Actuator state and instrument geometry are simulated. The coronary motion is a **McSharry ECGSYN-driven synthetic trajectory** (ECGSYN is an ECG model; the mapping to vessel displacement is our own hand-tuned test signal). In a physical deployment the actuator interfaces would have to be reachable *only* through the gate, otherwise the enforcement can be bypassed.
 
-# Inside QNX 8.0 QEMU (with hostfwd=tcp::18944-:18944):
-/tmp/surggate_rt 18944 &
-cat /dev/surggate/arm
-```
-
-### 3. Launch Three.js 3D Surgical Studio
-```bash
-python studio/server.py
-# Open http://127.0.0.1:8790
-```
+![Architecture and trust boundary](docs/visuals/01_architecture.svg)
 
 ---
 
-## Verified Failure-Mode & Edge-Case Matrix (Live on QNX 8.0 QEMU)
+## Results
 
-| Failure Mode | How SurgGate-RT Handles It | Verified Result |
-| :--- | :--- | :--- |
-| **Arrhythmia Spike (`72 -> 165 BPM`)** | 30 ms Kalman cardiac motion predictor + 3D signed-distance virtual fixture | `min_clearance = 2.6 mm (>= 2.0 mm)` across 30 frames |
-| **8-Thread CPU Contention (1 kHz loop)** | QNX 8.0 `SCHED_FIFO` Priority 62 vs. Linux `SCHED_OTHER` (same C source) | **QNX 8.0:** `1.53 ms` max, **`0` misses** vs. **Linux:** `11.08 ms` max, `1` miss |
-| **Controller Crash (`SIGSEGV` / `SIGKILL`)** | QNX microkernel fault isolation + `surggate_supervisor` E-STOP & respawn | Caught `sig=11` & `sig=9`, clamped E-STOP, respawned cleanly |
-| **`NaN` / `Inf` Sensor Corruption** | `isfinite()` guard before kinematics | Rejected with `non_finite_input`, `estop: 1` |
-| **`dist == 0.0 mm` Singularity** | Deterministic `+Z` safe retraction (no divide-by-zero) | `deflected = 1`, `clearance = 2.0 mm` |
-| **Truncated / Malformed OpenIGTLink Packet** | 200 ms `SO_RCVTIMEO` + header validation | Dropped cleanly; valid frames continue uninterrupted |
+All numbers below are produced by scripts in this repository and stored as JSON under `evidence/` and `benchmarks/results/`.
 
-Run the full live edge-case suite yourself:
+### Proof 1 — the correction, with the fixture toggled on the same process
+
+Same synthetic trajectory (1000 frames at 10 ms), same QNX 8.0 process, only two mode words differ. *True clearance* = distance from the effective tip to the vessel position **30 ms later** (assumed actuation delay) minus the 4 mm vessel radius. Reproduce: `python evaluation/run_fixture_eval.py`.
+
+| Scenario | Mode | Min true clearance | Frames inside vessel | Frames < 2 mm | Position error to future vessel, RMSE / max |
+| :--- | :--- | ---: | ---: | ---: | ---: |
+| 72 bpm | A: fixture OFF | −3.50 mm | 609 | 915 | 1.93 / 9.89 mm *(α–β)* |
+| 72 bpm | B: fixture ON, no prediction | −2.81 mm | 35 | 534 | 1.21 / 5.63 mm *(measured)* |
+| 72 bpm | C: fixture ON, α–β +30 ms | −2.81 mm | 35 | 409 | 1.93 / 9.89 mm |
+| tachycardia | A: fixture OFF | −3.30 mm | 614 | 987 | 1.03 / 4.77 mm |
+| tachycardia | B: fixture ON, no prediction | −0.88 mm | 12 | 537 | 0.90 / 3.38 mm |
+| tachycardia | C: fixture ON, α–β +30 ms | −0.88 mm | 12 | 471 | 1.04 / 4.77 mm |
+
+Honest reading:
+- The correction cuts intrusion from ~610 frames to 12–35 frames, but **does not eliminate it** when the vessel keeps moving during a 30 ms actuation delay.
+- The α–β predictor, with the current fixed gains, has a **larger** position error than simply using the measured position (1.93 vs 1.21 mm RMSE at 72 bpm). Its measurable benefit here is fewer frames inside the 2 mm margin (534 → 409 and 537 → 471), because the exclusion zone is enforced around both centres.
+- Measured-position enforcement matters: in the vessel-jump edge case, correcting against the prediction alone would leave the tip 4.22 mm from the measured centre (inside the 6 mm volume); the controller instead returns 6.00 mm.
+
+![Prediction and timing evidence](docs/media/03_prediction_and_timing.png)
+
+### Proof 2 — standalone periodic wake-up benchmark under load
+
+`benchmarks/run_linux_loaded.sh` and the QNX runs write one JSON per run to `benchmarks/results/`; the chart is generated from those files. Metric: lateness of wake-ups against an absolute 1 ms schedule; deadline = lateness > 2 ms; 5 runs × 500 samples, 8 CPU hogs.
+
+| Configuration | Policy applied | p99 across runs (min / median / max) | Runs with >2 ms misses |
+| :--- | :--- | :--- | :--- |
+| QNX `SCHED_FIFO` 62, QEMU guest | yes | 2.8 / 6.8 / 35.2 ms | 5 / 5 |
+| QNX default priority, QEMU guest | yes | seconds (hogs share its priority) | 5 / 5 |
+| Linux `SCHED_OTHER`, WSL2 native | yes | 7.0 / 10.7 / 11.5 ms | 5 / 5 |
+| Linux `SCHED_FIFO` | **no** (no privilege; not escalated) | not a valid result | — |
+
+**This does not show that QNX has lower jitter here.** QNX runs inside QEMU on the same busy host that runs Linux natively, so host scheduling dominates, and the QNX clock-period change did not take effect (tick stayed ≈1 ms). It is a standalone scheduling benchmark, not a surgical-control WCET and not an apples-to-apples OS comparison; that needs identical hardware (for example a Raspberry Pi 5) and a real-time class on both systems.
+
+Per-frame controller compute time (decode → correction, same C source): QNX 8.0 emulated in QEMU ≈ 19 µs p50, Linux native ≈ 1 µs p50 (`benchmarks/latest_benchmark.json`). **Linux computes this small control function faster in the current host setup.** SurgGate-RT uses QNX for its real-time scheduling and process architecture; arithmetic speed is not the claim.
+
+### Proof 3 — controller failure: detection, simulated safe state, restart
+
+SIGKILL injected into the running QNX controller while a client streams valid frames at 100 Hz. All times are QNX `CLOCK_MONOTONIC`, relative to the injection (`evidence/fault_recovery.json`; raw console lines in `evidence/fault_console_excerpt.txt`):
+
+| t (ms) | Event |
+| ---: | :--- |
+| 0.0 | SIGKILL injected into the controller |
+| 3.6 | Supervisor detects the exit |
+| 5.4 | Simulated actuator state → **ESTOP** |
+| 56.4 | Respawn (after a deliberate 50 ms settle) |
+| 87.5 | Controller process up |
+| 99.1 | First valid frame processed; actuator state returns to RUN |
+
+A client sending at 100 Hz saw an **81.9 ms** outage (6 failed requests). The actuator is a state file, not a relay; this is process supervision with a held safe-state flag.
+
+![Fault recovery timeline](docs/media/04_fault_recovery.png)
+
+### Live edge-case suite
+
+`python tests/test_edge_cases.py [port]` — 8/8 pass on the QNX 8.0 process and on the Linux build: NaN, Inf, `dist == 0` singularity, truncated frame (200 ms receive timeout), invalid message type, 72→165 bpm arrhythmia, vessel jump (measured position binds), stale-gap predictor reset.
+
+---
+
+## Run it
+
 ```bash
-python tests/test_edge_cases.py
+# build (QNX 8.0 via qcc when the SDP environment is present, plus Linux gcc builds)
+bash qnx/build.sh
+
+# boot the QNX 8.0 image in QEMU with the ports forwarded (18944 controller, 18950 supervisor control)
+bash qnx/scripts/qemu_run.sh
+
+# inside the QNX guest: supervisor + controller (control port 18950 is a demo/test hook, not a safety path)
+/tmp/surggate_supervisor /tmp/surggate_rt 18944 18950 &
+
+# host: the workstation
+python studio/server.py            # http://127.0.0.1:8790
 ```
 
-## Evidence of Genuine QNX 8.0 Use
-- **QNX 8.0 Resource Manager & Real-Time Controller:** `qnx/src/surggate_rt.c` (`dispatch_create`, `resmgr_attach("/dev/surggate/arm")`, `iofunc_attr_init`, `SCHED_FIFO` Priority 62, `ClockCycles()`, `SYSPAGE_ENTRY(qtime)->cycles_per_sec`).
-- **QNX 8.0 Build System:** `qnx/Makefile` (`qcc -Vgcc_ntox86_64`).
+The workstation has three actions and three KPIs: **Command Collision** (sends the commanded tip into the moving no-cut zone), **Inject Tachycardia** (72 → ~165 bpm synthetic rhythm), **Kill Controller** (SIGKILL on the QNX process through the supervisor); **minimum true clearance** (fixture off vs on, measured against the vessel 30 ms later), **scheduling jitter** (p99 / max from the stored benchmark artifacts) and **recovery time** (SIGKILL to listening and to first valid frame). A strip at the bottom shows the supervisor's live console lines and the simulated actuator state.
+
+```bash
+python evaluation/run_fixture_eval.py            # Proof 1 -> evidence/fixture_eval.json
+python tests/test_edge_cases.py 18944            # live edge cases
+python -m unittest discover -s tests             # unit tests
+```
+
+QNX SDP 8.0 is required to reproduce the QNX runs.
+
+## Protocol note (disclosed packing)
+
+Frames are 106-byte OpenIGTLink v2 `TRANSFORM` messages with an **application-specific packing**: joint commands in body floats 0–2, controller mode words in floats 3–4 (fixture-off flag, predictor on/off), and the measured vessel position in the translation column. The rotation block therefore does **not** hold a valid rotation. The header timestamp carries the acquisition time of the measurement.
+
+## Where the QNX-specific parts are
+
+- `qnx/src/surggate_rt.c` — resource manager `/dev/surggate/arm` (`dispatch_create`, `resmgr_attach`, `iofunc_*`), `SCHED_FIFO` 62, `ClockCycles()` timing, process-local alpha-beta tracker and exclusion-zone projection.
+- `qnx/src/surggate_supervisor.c` — `waitpid()` supervision, controller stdout captured through a pipe, `CLOCK_MONOTONIC` event log, simulated actuator state, and a demo control port (`KILL` / `STATUS`).
+- `qnx/src/rt_jitter_bench.c` — standalone periodic benchmark (`ClockPeriod`, `clock_nanosleep`).
+- `qnx/build.sh` — `qcc -Vgcc_ntox86_64` build for all three.
+
+## Other material
+
+`studio/index.html` is the recording-sized workstation (large text, labels on, no voice). `studio/advanced.html` keeps the earlier anatomical TAVR/dissection view for reference; its animation is scripted in the browser and is **not** driven by the controller, and its sensor-pin table lists planned interfaces that are not implemented. `blender/render_tavr_or.py` renders an illustrative operating-room scene. `docs/rules.md` records the official hackathon rules digest.
 
 ## License
+
 MIT — see [LICENSE](LICENSE).

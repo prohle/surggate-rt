@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>SurgGate-RT — Fixture OFF vs ON (same controller process, same input)</title>
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #04070d; font-family: Inter, system-ui, sans-serif; color: #f1f5f9; }
+    canvas { display: block; width: 100%; height: 100%; }
+    .half { position: fixed; top: 0; bottom: 0; width: 50%; pointer-events: none; }
+    #L { left: 0; border-right: 1px solid rgba(148,163,184,.35); } #R { left: 50%; }
+    .cap { position: absolute; top: 8px; left: 16px; text-shadow: 0 2px 8px #000; }
+    .cap .t { font-size: 20px; font-weight: 700; letter-spacing: .04em; color: #cbd5e1; }
+    .cap .big { font-size: 60px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.05; }
+    .cap .s { font-size: 22px; font-weight: 600; }
+    .bad { color: #f87171; } .good { color: #34d399; } .amb { color: #fbbf24; } .mut { color: #94a3b8; }
+    #bot { position: fixed; left: 0; right: 0; bottom: 0; padding: 6px 16px 8px; background: rgba(4,7,13,.88); border-top: 1px solid rgba(148,163,184,.25); }
+    #ann { font-size: 21px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #leg { font-size: 19px; margin-top: 3px; white-space: nowrap; }
+    #leg span { margin-right: 22px; } #leg i { display: inline-block; width: 13px; height: 13px; border-radius: 50%; margin-right: 7px; vertical-align: -1px; }
+  </style>
+</head>
+<body>
+<div class="half" id="L"><div class="cap"><div class="t">FIXTURE OFF · commanded tip applied</div><div class="big" id="lBig">—</div><div class="s" id="lSub">waiting for frames…</div></div></div>
+<div class="half" id="R"><div class="cap"><div class="t">FIXTURE ON · corrected tip applied</div><div class="big" id="rBig">—</div><div class="s" id="rSub"></div></div></div>
+<div id="bot">
+  <div id="ann">waiting for controller frames…</div>
+  <div id="leg">
+    <span><i style="background:#dc2626"></i>measured vessel</span>
+    <span><i style="border:2px solid #22d3ee"></i>predicted +30 ms</span>
+    <span><i style="border:2px dashed #f59e0b"></i>exclusion volume</span>
+    <span><i style="background:#ef4444"></i>commanded tip</span>
+    <span><i style="background:#10b981"></i>corrected tip</span>
+    <span class="mut">simulated geometry</span>
+  </div>
+</div>
+<script>
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x04070d);
+const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 400);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
+renderer.setScissorTest(true); document.body.appendChild(renderer.domElement);
+scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+const dl = new THREE.DirectionalLight(0xffffff, 0.9); dl.position.set(30, -40, 60); scene.add(dl);
+
+const R_VESSEL = 4.0, R_EXCL = 6.0;
+const mk = (geo, mat) => { const m = new THREE.Mesh(geo, mat); scene.add(m); return m; };
+const S = (r, w = 28) => new THREE.SphereGeometry(r, w, w);
+const measured = mk(S(R_VESSEL), new THREE.MeshStandardMaterial({ color: 0xdc2626, emissive: 0x450a0a, roughness: .4, transparent: true, opacity: 0.55 }));
+const predicted = mk(S(R_VESSEL, 20), new THREE.MeshBasicMaterial({ color: 0x22d3ee, wireframe: true, transparent: true, opacity: .8 }));
+const exclM = mk(S(R_EXCL), new THREE.MeshBasicMaterial({ color: 0xf59e0b, wireframe: true, transparent: true, opacity: .28 }));
+const exclP = mk(S(R_EXCL), new THREE.MeshBasicMaterial({ color: 0xf59e0b, wireframe: true, transparent: true, opacity: .14 }));
+const cmd = mk(S(1.7), new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xb91c1c, emissiveIntensity: 1.1 }));
+const fix = mk(S(1.7), new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x059669, emissiveIntensity: 1.0 }));
+const base = mk(S(1.5), new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: .8, roughness: .3 })); base.position.set(0, 0, 6);
+const elbow = mk(S(1.0), new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: .8, roughness: .25 }));
+const line = (c) => { const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: c })); scene.add(l); return l; };
+const link1 = line(0x94a3b8), link2 = line(0xef4444), linkFix = line(0x10b981), corr = line(0xf59e0b);
+const grid = new THREE.GridHelper(80, 16, 0x1e293b, 0x111827); grid.rotation.x = Math.PI / 2; grid.position.set(20, 14, 0); scene.add(grid);
+
+const V = (a) => new THREE.Vector3(a[0], a[1], a[2]);
+const setLine = (l, a, b) => l.geometry.setFromPoints([a, b]);
+const fmt = (x, d = 2) => (x >= 0 ? '+' : '') + Number(x).toFixed(d);
+let last = null;
+
+addEventListener('message', (ev) => {
+  const d = ev.data;
+  if (!d || d.type !== 'fixture_tick' || !d.qnx || d.qnx.error) return;
+  last = d;
+  const q = d.qnx, o = d.qnx_off || d.qnx, j = d.joints || { q1: 18, q2: 22, q3: 0 };
+  const m = V(q.meas_vessel), p = V(q.pred_vessel), t = V(q.tip), s = V(q.safe_tip);
+  measured.position.copy(m); predicted.position.copy(p); exclM.position.copy(m); exclP.position.copy(p);
+  cmd.position.copy(t); fix.position.copy(s);
+  const el = new THREE.Vector3(18 * Math.cos(j.q1 * Math.PI / 180), 18 * Math.sin(j.q1 * Math.PI / 180), 6);
+  elbow.position.copy(el);
+  setLine(link1, new THREE.Vector3(0, 0, 6), el); setLine(link2, el, t); setLine(linkFix, el, s); setLine(corr, t, s);
+  const cc = o.clearance_cmd_mm;
+  const lb = document.getElementById('lBig'); lb.textContent = fmt(cc) + ' mm';
+  lb.className = 'big ' + (cc < 0 ? 'bad' : cc < 2 ? 'amb' : 'good');
+  document.getElementById('lSub').innerHTML = cc < 0 ? '<span class="bad">INSIDE the vessel</span>' : cc < 2 ? '<span class="amb">inside the 2 mm margin</span>' : '<span class="good">outside the zone</span>';
+  const rb = document.getElementById('rBig'); rb.textContent = fmt(q.clearance_mm) + ' mm'; rb.className = 'big good';
+  document.getElementById('rSub').innerHTML = `<span class="good">corrected by ${q.corr_mm.toFixed(2)} mm</span> <span class="mut">(${q.binding} binds)</span>`;
+  document.getElementById('ann').innerHTML =
+    `No-cut volume 4 mm + 2 mm · commanded <span class="${cc < 0 ? 'bad' : ''}">${fmt(cc)}</span> → corrected <span class="good">${fmt(q.clearance_mm)} mm</span> · ` +
+    `α–β error ${q.pred_rms_mm.toFixed(2)} mm RMS / ${q.pred_n} frames`;
+});
+
+const target = new THREE.Vector3(15, 9, 6);
+function renderHalf(x, w, h, right) {
+  renderer.setViewport(x, 0, w, h); renderer.setScissor(x, 0, w, h);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+  camera.position.set(target.x + 2, target.y - 50, target.z + 28); camera.lookAt(target.x, target.y + 2, target.z);
+  const o = last ? (last.qnx_off || last.qnx) : null;
+  const intr = o && o.clearance_cmd_mm < 0;
+  predicted.visible = right; exclP.visible = right;
+  fix.visible = right; linkFix.visible = right; corr.visible = right;
+  exclM.material.color.setHex(!right && intr ? 0xef4444 : 0xf59e0b);
+  exclM.material.opacity = !right && intr ? 0.5 : 0.28;
+  cmd.material.transparent = right; cmd.material.opacity = right ? 0.45 : 1.0; cmd.scale.setScalar(right ? 0.75 : 1.0);
+  renderer.render(scene, camera);
+}
+function frame() {
+  requestAnimationFrame(frame);
+  const W = innerWidth, H = innerHeight, hw = Math.floor(W / 2);
+  renderHalf(0, hw, H, false);
+  renderHalf(hw, W - hw, H, true);
+}
+frame();
+addEventListener('resize', () => renderer.setSize(innerWidth, innerHeight));
+</script>
+</body>
+</html>

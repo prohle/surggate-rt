@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import copy
 import json
+import math
 import os
 import socket
 import sys
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -20,7 +22,41 @@ QNX_ADDR = ("127.0.0.1", int(os.environ.get("SURGGATE_QNX_PORT", "18944")))
 LINUX_ADDR = ("127.0.0.1", int(os.environ.get("SURGGATE_LINUX_PORT", "18945")))
 
 HEART = McSharryHeartModel(base_bpm=72.0)
-JOINTS = {"q1": 18.0, "q2": 22.0, "q3": 0.0}
+JOINTS = {"q1": 18.0, "q2": 22.0, "q3": 9.0}
+SAFE_POSE = {"q1": 18.0, "q2": 22.0, "q3": 9.0}        # commanded tip stays well clear of the vessel
+COLLISION_POSE = {"q1": 0.4, "q2": 81.4, "q3": 0.0}  # commanded tip hovers inside the vessel's motion envelope
+SUP_ADDR = ("127.0.0.1", int(os.environ.get("SURGGATE_SUP_PORT", "18950")))
+KPI: dict = {}
+
+
+def _kpi_reset() -> None:
+    KPI.update(n=0, on_min=float("inf"), off_min=float("inf"), inside_on=0, inside_off=0)
+
+
+_kpi_reset()
+
+
+def _kpi_snapshot() -> dict:
+    f = lambda v: None if v == float("inf") else round(v, 2)  # noqa: E731
+    return {"frames": KPI["n"], "min_true_clearance_on_mm": f(KPI["on_min"]), "min_true_clearance_off_mm": f(KPI["off_min"]),
+            "frames_inside_on": KPI["inside_on"], "frames_inside_off": KPI["inside_off"]}
+
+
+def _supervisor(cmd: str) -> dict:
+    try:
+        with socket.create_connection(SUP_ADDR, timeout=1.5) as s:
+            s.sendall((cmd + "\n").encode())
+            return json.loads(s.recv(16384).decode("utf-8", errors="replace").strip())
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "error": str(exc), "lines": [], "fault": None, "actuator": "UNREACHABLE"}
+
+
+def _kpis() -> dict:
+    b = _load_benchmarks()["configs"]
+    pick = lambda name: next((c for c in b if c["config"] == name), None)  # noqa: E731
+    q, l = pick("qnx_sched_fifo_qemu"), pick("linux_default_wsl")
+    row = lambda c: None if not c else {"p99_median_us": c["p99_us"]["median"], "max_us": c["max_us"]["max"], "runs": c["runs"], "samples": c["samples_per_run"], "hogs": c["cpu_hogs"]}  # noqa: E731
+    return {"jitter": {"qnx_fifo_qemu": row(q), "linux_default_wsl": row(l)}}
 QNX_LATS: list[float] = []
 LINUX_LATS: list[float] = []
 
@@ -29,10 +65,45 @@ def _send_igtl(addr: tuple[str, int], frame: bytes) -> dict:
     try:
         with socket.create_connection(addr, timeout=1.0) as s:
             s.sendall(frame)
-            raw = s.recv(1024).decode("utf-8", errors="replace").strip()
+            raw = s.recv(4096).decode("utf-8", errors="replace").strip()
             return json.loads(raw)
     except Exception as exc:
         return {"error": str(exc), "latency_us": 0.0, "clearance_mm": 0.0, "deflected": 0, "breaches": 0}
+
+
+RESULTS_DIR = Path(__file__).resolve().parent.parent / "benchmarks" / "results"
+
+
+def _load_benchmarks() -> dict:
+    """Aggregate stored loaded-periodic benchmark artifacts (benchmarks/results/*.json). Nothing is hard-coded."""
+    runs: dict[str, list[dict]] = {}
+    for p in sorted(RESULTS_DIR.glob("*.json")):
+        try:
+            r = json.loads(p.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if "config" in r:
+            runs.setdefault(r["config"], []).append(r)
+    out = []
+    for cfg, rs in runs.items():
+        def agg(key: str) -> dict:
+            vals = sorted(float(x[key]) for x in rs)
+            return {"min": round(vals[0], 1), "median": round(vals[len(vals) // 2], 1), "max": round(vals[-1], 1)}
+        out.append({
+            "config": cfg,
+            "os": rs[0].get("os"),
+            "sched": rs[0].get("sched"),
+            "sched_applied": all(x.get("sched_applied") for x in rs),
+            "environment": rs[0].get("environment"),
+            "runs": len(rs),
+            "samples_per_run": rs[0].get("samples"),
+            "cpu_hogs": rs[0].get("cpu_hogs"),
+            "p50_us": agg("p50_jitter_us"),
+            "p99_us": agg("p99_jitter_us"),
+            "max_us": agg("max_jitter_us"),
+            "deadline_misses_2ms": sum(int(x.get("deadline_misses_2ms", 0)) for x in rs),
+        })
+    return {"configs": out, "source_dir": "benchmarks/results"}
 
 
 def _stats(vals: list[float]) -> dict:
@@ -63,31 +134,69 @@ class SurgGateHandler(BaseHTTPRequestHandler):
         if path in ("/", "/index.html"):
             self._send(200, (STUDIO_DIR / "index.html").read_bytes(), "text/html; charset=utf-8")
             return
+        if path == "/advanced.html":
+            self._send(200, (STUDIO_DIR / "advanced.html").read_bytes(), "text/html; charset=utf-8")
+            return
+        if path == "/api/qnx_status":
+            self._send(200, json.dumps(_supervisor("STATUS")).encode("utf-8"))
+            return
+        if path == "/api/kpis":
+            self._send(200, json.dumps(_kpis()).encode("utf-8"))
+            return
         if path == "/heart.html":
             self._send(200, (STUDIO_DIR / "heart.html").read_bytes(), "text/html; charset=utf-8")
             return
         if path == "/tavr_scene.html":
             self._send(200, (STUDIO_DIR / "tavr_scene.html").read_bytes(), "text/html; charset=utf-8")
             return
+        if path == "/fixture_scene.html":
+            self._send(200, (STUDIO_DIR / "fixture_scene.html").read_bytes(), "text/html; charset=utf-8")
+            return
+        if path == "/api/benchmarks":
+            self._send(200, json.dumps(_load_benchmarks()).encode("utf-8"))
+            return
+        if path == "/api/benchmark_runs":
+            runs = [json.loads(p.read_text(encoding="utf-8")) for p in sorted(RESULTS_DIR.glob("*.json"))]
+            self._send(200, json.dumps(runs).encode("utf-8"))
+            return
+        if path.startswith("/evidence/") or path.startswith("/visuals/"):
+            base = (STUDIO_DIR.parent / "evidence") if path.startswith("/evidence/") else (STUDIO_DIR.parent / "docs" / "visuals")
+            f = (base / Path(path).name)
+            if f.is_file():
+                ct = "application/json" if f.suffix == ".json" else ("image/svg+xml" if f.suffix == ".svg" else "text/html; charset=utf-8")
+                self._send(200, f.read_bytes(), ct)
+                return
         if path == "/api/tick":
             c = HEART.step(dt=0.02)
             frame = pack_openigtlink_transform(
-                "PhysioNet_ECGSYN", c.vessel_x_mm, c.vessel_y_mm, c.vessel_z_mm,
-                JOINTS["q1"], JOINTS["q2"], JOINTS["q3"],
+                "ECGSYN_SYNTH_COR", c.vessel_x_mm, c.vessel_y_mm, c.vessel_z_mm,
+                JOINTS["q1"], JOINTS["q2"], JOINTS["q3"], ts=c.t_sec,
             )
             qnx_res = _send_igtl(QNX_ADDR, frame)
-            lin_res = _send_igtl(LINUX_ADDR, frame)
+            frame_off = pack_openigtlink_transform(
+                "ECGSYN_SYNTH_COR", c.vessel_x_mm, c.vessel_y_mm, c.vessel_z_mm,
+                JOINTS["q1"], JOINTS["q2"], JOINTS["q3"], ts=c.t_sec, fixture_enabled=False,
+            )
+            qnx_off = _send_igtl(QNX_ADDR, frame_off)  # same input, fixture toggled off (same process)
             if "error" not in qnx_res:
                 QNX_LATS.append(float(qnx_res.get("latency_us", 0.0)))
-            if "error" not in lin_res:
-                LINUX_LATS.append(float(lin_res.get("latency_us", 0.0)))
+                # Ground truth for the KPI: the vessel position 30 ms after this frame (assumed actuation delay)
+                fut = copy.deepcopy(HEART).step(dt=0.03)
+                fv = (fut.vessel_x_mm, fut.vessel_y_mm, fut.vessel_z_mm)
+                on = math.dist(qnx_res["safe_tip"], fv) - 4.0
+                off = math.dist(qnx_res["tip"], fv) - 4.0
+                KPI["n"] += 1
+                KPI["on_min"] = min(KPI["on_min"], on)
+                KPI["off_min"] = min(KPI["off_min"], off)
+                KPI["inside_on"] += int(on < 0)
+                KPI["inside_off"] += int(off < 0)
             payload = {
                 "cardiac": c.__dict__,
                 "joints": JOINTS,
                 "qnx": qnx_res,
-                "linux": lin_res,
+                "qnx_fixture_off": qnx_off,
                 "qnx_stats": _stats(QNX_LATS),
-                "linux_stats": _stats(LINUX_LATS),
+                "kpi": _kpi_snapshot(),
             }
             self._send(200, json.dumps(payload).encode("utf-8"))
             return
@@ -99,7 +208,21 @@ class SurgGateHandler(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(n).decode("utf-8") or "{}")
         if path == "/api/arrhythmia":
             HEART.arrhythmia_active = not HEART.arrhythmia_active
+            _kpi_reset()
             self._send(200, json.dumps({"arrhythmia": HEART.arrhythmia_active}).encode("utf-8"))
+            return
+        if path == "/api/collision":
+            on = bool(body.get("on", True))
+            JOINTS.update(COLLISION_POSE if on else SAFE_POSE)
+            _kpi_reset()
+            self._send(200, json.dumps({"collision": on, "joints": JOINTS}).encode("utf-8"))
+            return
+        if path == "/api/kill":
+            self._send(200, json.dumps(_supervisor("KILL")).encode("utf-8"))
+            return
+        if path == "/api/kpi_reset":
+            _kpi_reset()
+            self._send(200, b'{"ok":true}')
             return
         if path == "/api/joints":
             for k in ("q1", "q2", "q3"):
@@ -112,7 +235,7 @@ class SurgGateHandler(BaseHTTPRequestHandler):
             def raw_qnx(data: bytes) -> str:
                 with socket.create_connection(QNX_ADDR, timeout=1.5) as s:
                     s.sendall(data)
-                    return s.recv(1024).decode("utf-8", errors="replace").strip()
+                    return s.recv(4096).decode("utf-8", errors="replace").strip()
             results = []
             # 1. NaN
             r1 = json.loads(raw_qnx(pack_openigtlink_transform("PhysioNet_ECGSYN", float("nan"), 12.0, 6.0, 18.0, 22.0, 0.0)))
@@ -135,11 +258,19 @@ class SurgGateHandler(BaseHTTPRequestHandler):
             # 6. Arrhythmia 72->165 BPM
             h = McSharryHeartModel(base_bpm=72.0); h.arrhythmia_active = True
             mc = 999.0
-            for _ in range(15):
+            for i in range(15):
                 c = h.step(0.01)
-                rx = json.loads(raw_qnx(pack_openigtlink_transform("PhysioNet_ECGSYN", c.vessel_x_mm, c.vessel_y_mm, c.vessel_z_mm, 18.0, 22.0, 0.0)))
+                rx = json.loads(raw_qnx(pack_openigtlink_transform("ECGSYN_SYNTH_COR", c.vessel_x_mm, c.vessel_y_mm, c.vessel_z_mm, 18.0, 22.0, 0.0, ts=100.0 + c.t_sec)))
                 mc = min(mc, float(rx.get("clearance_mm", 0.0)))
             results.append({"name": "Arrhythmia (72->165 BPM)", "pass": mc >= 2.0, "detail": f"min_clearance={mc}mm (>=2.0mm)"})
+            # 7. Vessel jump: measured position moves faster than the alpha-beta predictor can follow.
+            #    The correction must honour the MEASURED position, not only the predicted one.
+            for i in range(6):
+                raw_qnx(pack_openigtlink_transform("ECGSYN_SYNTH_COR", 18.0, 12.0, 6.0, 18.0, 22.0, 0.0, ts=200.0 + 0.02 * i))
+            rj = json.loads(raw_qnx(pack_openigtlink_transform("ECGSYN_SYNTH_COR", 27.84, 14.56, 6.0, 18.0, 22.0, 0.0, ts=200.12)))
+            sx, sy, sz = rj.get("safe_tip", [0, 0, 0])
+            d_meas = math.dist((sx, sy, sz), (27.84, 14.56, 6.0))
+            results.append({"name": "Vessel Jump (measured vs predicted)", "pass": rj.get("deflected") == 1 and d_meas >= 5.99 and rj.get("clearance_mm", 0) >= 1.99, "detail": f"binding={rj.get('binding')} dist_to_measured={d_meas:.2f}mm clearance={rj.get('clearance_mm')}mm"})
             self._send(200, json.dumps({"passed": sum(1 for r in results if r["pass"]), "total": len(results), "results": results}).encode("utf-8"))
             return
         self._send(404, b'{"error":"not found"}')
@@ -147,7 +278,7 @@ class SurgGateHandler(BaseHTTPRequestHandler):
 
 def main() -> None:
     port = int(os.environ.get("SURGGATE_UI_PORT", "8790"))
-    server = HTTPServer(("127.0.0.1", port), SurgGateHandler)
+    server = ThreadingHTTPServer(("127.0.0.1", port), SurgGateHandler)
     print(f"[SurgGate-RT Studio] http://127.0.0.1:{port} | QNX={QNX_ADDR} | Linux={LINUX_ADDR}")
     server.serve_forever()
 

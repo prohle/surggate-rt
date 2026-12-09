@@ -1,0 +1,1 @@
+{"config":"linux_default_wsl","os":"Linux","environment":"WSL2 Ubuntu 24.04 native, 6 logical CPUs","sched":"default","sched_applied":true,"samples":500,"cpu_hogs":8,"timer_tick_us":0,"metric":"wake-up lateness vs absolute 1 ms schedule","p50_jitter_us":45.69,"p99_jitter_us":11395.77,"max_jitter_us":14503.93,"deadline_misses_2ms":26}

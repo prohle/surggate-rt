@@ -1,0 +1,1 @@
+{"config":"qnx_sched_fifo_qemu","os":"QNX 8.0","environment":"QEMU x86_64 guest on WSL2 host, 2 vCPU","sched":"SCHED_FIFO_62","sched_applied":true,"samples":500,"cpu_hogs":8,"timer_tick_us":1000,"metric":"wake-up lateness vs absolute 1 ms schedule","p50_jitter_us":1047.02,"p99_jitter_us":35187.14,"max_jitter_us":39168.81,"deadline_misses_2ms":195}

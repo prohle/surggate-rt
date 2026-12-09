@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><title>Fault recovery timeline</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box} html,body{background:#05080f;color:#e2e8f0;font-family:Inter,Segoe UI,Arial,sans-serif}
+body{width:1600px;height:620px;padding:24px 32px}
+h1{font-size:22px} .sub{color:#94a3b8;font-size:13px;margin:4px 0 12px}
+canvas{width:1536px;height:330px;background:#0a101c;border:1px solid #1e293b;border-radius:10px;display:block}
+.row{display:flex;gap:14px;margin-top:12px}
+.k{flex:1;background:#0a101c;border:1px solid #1e293b;border-radius:10px;padding:10px 14px}
+.k .l{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#64748b}.k .v{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}
+.cap{color:#94a3b8;font-size:12px;line-height:1.55;margin-top:10px}
+</style></head><body>
+<h1>Controller failure: detected, simulated actuator held in ESTOP, process restarted</h1>
+<div class="sub">SIGKILL injected into the running QNX 8.0 controller while a client streams valid frames at 100 Hz. Times are QNX CLOCK_MONOTONIC, relative to the injection.</div>
+<canvas id="c" width="1536" height="330"></canvas>
+<div class="row" id="k"></div>
+<div class="cap" id="cap"></div>
+<script>
+(async () => {
+  const d = await (await fetch('/evidence/fault_recovery.json')).json();
+  const tl = d.timeline_ms_from_fault_injection, T = Object.fromEntries(tl.map(e => [e.event, e.t_ms]));
+  const c = document.getElementById('c'), x = c.getContext('2d'), W = c.width, H = c.height;
+  const maxT = Math.ceil((T.FIRST_VALID_FRAME + 12) / 10) * 10, gx = t => 60 + t / maxT * (W - 100);
+  x.font = '12px sans-serif'; x.strokeStyle = '#1e293b'; x.fillStyle = '#64748b';
+  for (let t = 0; t <= maxT; t += 10) { x.beginPath(); x.moveTo(gx(t), 30); x.lineTo(gx(t), H - 30); x.stroke(); x.fillText(t + ' ms', gx(t) - 14, H - 12); }
+  // actuator state band
+  const band = (a, b, col, label) => { x.fillStyle = col; x.fillRect(gx(a), 214, gx(b) - gx(a), 34); x.fillStyle = '#0b1220'; x.font = '700 13px sans-serif'; x.fillText(label, gx(a) + 8, 236); };
+  x.fillStyle = '#94a3b8'; x.font = '12px sans-serif'; x.fillText('simulated actuator state', 62, 206);
+  band(0, T['ACTUATOR_STATE=ESTOP'], '#34d399', 'RUN');
+  band(T['ACTUATOR_STATE=ESTOP'], T.FIRST_VALID_FRAME, '#f59e0b', 'ESTOP (held until first valid frame)');
+  band(T.FIRST_VALID_FRAME, maxT, '#34d399', 'RUN');
+  // controller liveness band
+  x.fillStyle = '#94a3b8'; x.font = '12px sans-serif'; x.fillText('controller process', 62, 140);
+  const band2 = (a, b, col, label) => { x.fillStyle = col; x.fillRect(gx(a), 148, gx(b) - gx(a), 30); x.fillStyle = '#0b1220'; x.font = '700 13px sans-serif'; x.fillText(label, gx(a) + 8, 168); };
+  x.fillStyle = '#38bdf8'; x.font = '12px sans-serif'; x.fillText('(controller was running and serving frames until the injection at t = 0)', 62, 190);
+  band2(0, T.CONTROLLER_START, '#ef4444', 'dead / restarting');
+  band2(T.CONTROLLER_START, T.FIRST_VALID_FRAME, '#a78bfa', 'starting');
+  band2(T.FIRST_VALID_FRAME, maxT, '#38bdf8', 'serving');
+  // markers
+  const marks = [['FAULT_INJECT', 'SIGKILL injected'], ['EXIT_DETECTED', 'exit detected'], ['ACTUATOR_STATE=ESTOP', 'actuator → ESTOP'], ['RESPAWN', 'respawn (after 50 ms settle)'], ['CONTROLLER_START', 'controller up'], ['FIRST_VALID_FRAME', 'first valid frame']];
+  marks.forEach(([k, lab], i) => {
+    const t = T[k]; if (t === undefined) return; const yy = 40 + (i % 3) * 22;
+    x.strokeStyle = '#e2e8f0'; x.beginPath(); x.moveTo(gx(t), yy + 8); x.lineTo(gx(t), 146); x.stroke();
+    x.fillStyle = '#f1f5f9'; x.font = '12px sans-serif'; x.fillText(`${t.toFixed(1)} ms  ${lab}`, gx(t) + 4, yy + 4);
+  });
+  const cv = d.client_view || {};
+  document.getElementById('k').innerHTML = [
+    ['Exit detected after', T.EXIT_DETECTED.toFixed(1) + ' ms'],
+    ['Actuator in ESTOP after', T['ACTUATOR_STATE=ESTOP'].toFixed(1) + ' ms'],
+    ['First valid frame after', T.FIRST_VALID_FRAME.toFixed(1) + ' ms'],
+    ['Client-observed outage', (cv.client_observed_outage_ms ?? '—') + ' ms'],
+    ['Failed client requests', cv.failed_requests ?? '—'],
+  ].map(([l, v]) => `<div class="k"><div class="l">${l}</div><div class="v">${v}</div></div>`).join('');
+  document.getElementById('cap').innerHTML = 'Evidence: the supervisor and controller print <code>EVT … mono_ms=</code> lines to the QNX console (kept in the repository log); the actuator is a <b>simulated</b> state file, not a hardware relay. ' +
+    'The 50 ms respawn delay is a deliberate settle time. Measured in a QEMU guest; not a hardware or WCET figure. This demonstrates process supervision and a held safe-state flag, not a certified safety function.';
+})();
+</script></body></html>

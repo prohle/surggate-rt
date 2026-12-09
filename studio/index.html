@@ -3,615 +3,136 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SurgGate-RT — QNX 8.0 Surgical Robotics Workstation</title>
+  <title>SurgGate-RT — QNX 8.0 exclusion-zone controller</title>
   <style>
-    :root {
-      --bg: #04070d; --surface: #0a101c; --surface-2: #101829; --border: rgba(148,163,184,0.14);
-      --border-hi: rgba(56,189,248,0.38); --text: #f1f5f9; --muted: #64748b; --sub: #94a3b8;
-      --accent: #38bdf8; --ok: #10b981; --warn: #f59e0b; --bad: #ef4444;
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
+    :root { --bg:#05080f; --panel:#0a101c; --line:#1e293b; --text:#f1f5f9; --mut:#94a3b8; --ok:#34d399; --bad:#f87171; --amb:#fbbf24; --acc:#38bdf8; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: Inter, "Segoe UI", system-ui, sans-serif; }
     html, body { height: 100%; background: var(--bg); color: var(--text); overflow: hidden; }
-    .app { display: grid; grid-template-rows: 58px 1fr; height: 100vh; }
-
-    /* Luxury Top Bar */
-    header {
-      display: flex; justify-content: space-between; align-items: center; padding: 0 24px;
-      background: linear-gradient(180deg, #0b1220 0%, #070b14 100%);
-      border-bottom: 1px solid var(--border);
-    }
-    .brand { display: flex; align-items: center; gap: 12px; }
-    .brand-mark { width: 10px; height: 10px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 12px var(--ok); }
-    .brand h1 { font-size: 15px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
-    .brand h1 span { color: var(--accent); font-weight: 400; }
-    .brand-meta { font-size: 11px; color: var(--muted); letter-spacing: 0.04em; border-left: 1px solid var(--border); padding-left: 12px; }
-    .header-actions { display: flex; align-items: center; gap: 10px; }
-    .status-pill { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; padding: 5px 12px; border-radius: 999px; background: rgba(16,185,129,0.1); border: 1px solid rgba(16,185,129,0.35); color: #6ee7b7; }
-    .status-pill.warn { background: rgba(245,158,11,0.14); border-color: rgba(245,158,11,0.5); color: #fcd34d; }
-
-    /* 3-Column Clinical Workstation */
-    .workspace { display: grid; grid-template-columns: 300px 1fr 340px; height: calc(100vh - 58px); }
-    @media (max-width: 1180px) { .workspace { grid-template-columns: 260px 1fr 300px; } }
-    aside {
-      background: var(--surface); padding: 18px; overflow-y: auto;
-      display: flex; flex-direction: column; gap: 16px;
-    }
-    aside.left { border-right: 1px solid var(--border); }
-    aside.right { border-left: 1px solid var(--border); }
-
-    /* Center Stage: Unobstructed 3D Heart Viewport */
-    main { position: relative; background: #03060c; overflow: hidden; }
-    main iframe { width: 100%; height: 100%; border: none; display: block; }
-    .viewport-badge {
-      position: absolute; top: 14px; right: 14px;
-      display: flex; flex-direction: column; gap: 6px; padding: 10px 14px;
-      background: rgba(7,11,20,0.62); backdrop-filter: blur(10px);
-      border: 1px solid var(--border); border-radius: 10px; font-size: 11px;
-      pointer-events: none; min-width: 158px;
-    }
-    .vb-item { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
-    .vb-item span { color: var(--muted); font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.08em; }
-    .vb-item b { font-variant-numeric: tabular-nums; font-size: 12px; }
-
-    .narrator {
-      position: absolute; bottom: 14px; left: 14px; right: 14px;
-      display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;
-      pointer-events: none; z-index: 30;
-    }
-    .nar-box {
-      background: rgba(7,11,20,0.78); backdrop-filter: blur(12px);
-      border: 1px solid var(--border); border-radius: 9px; padding: 9px 12px;
-    }
-    .nar-box .n-tag { font-size: 9.5px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 3px; }
-    .nar-box .n-txt { font-size: 11.5px; color: var(--text); line-height: 1.35; }
-    .nar-fail { border-color: rgba(239,68,68,0.45); }
-    .nar-fail .n-tag { color: #f87171; }
-    .nar-act { border-color: rgba(245,158,11,0.45); }
-    .nar-act .n-tag { color: #fbbf24; }
-    .nar-save { border-color: rgba(16,185,129,0.45); }
-    .nar-save .n-tag { color: #34d399; }
-
-    /* Panels & Controls */
-    .section-title { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
-    .card { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
-    .slider-group { margin-bottom: 12px; }
-    .slider-head { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 6px; color: var(--sub); }
-    .slider-head b { color: var(--text); font-variant-numeric: tabular-nums; }
-    input[type=range] {
-      width: 100%; -webkit-appearance: none; height: 4px; border-radius: 2px;
-      background: #1e293b; outline: none; cursor: pointer;
-    }
-    input[type=range]::-webkit-slider-thumb {
-      -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%;
-      background: var(--accent); box-shadow: 0 0 10px rgba(56,189,248,0.6);
-    }
-    .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    button {
-      background: #131d31; color: var(--text); border: 1px solid var(--border);
-      border-radius: 7px; padding: 9px 11px; font-size: 11px; font-weight: 600;
-      letter-spacing: 0.03em; cursor: pointer; transition: 0.15s;
-    }
-    button:hover { border-color: var(--accent); background: #182540; }
-    button.danger { background: rgba(239,68,68,0.14); border-color: rgba(239,68,68,0.5); color: #fecaca; }
-    button.danger:hover { background: rgba(239,68,68,0.25); }
-    button.primary { background: rgba(56,189,248,0.15); border-color: var(--border-hi); color: #bae6fd; }
-
-    /* Telemetry & ECG */
-    canvas#ecg, canvas#latScope { width: 100%; height: 84px; background: #050912; border-radius: 7px; border: 1px solid var(--border); display: block; }
-    .gauge-wrap { margin-top: 8px; }
-    .gauge-head { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--sub); margin-bottom: 4px; }
-    .gauge-track { width: 100%; height: 7px; background: #080d18; border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
-    .gauge-fill { height: 100%; transition: width 0.12s, background 0.12s; border-radius: 999px; }
-    .kpi-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
-    .kpi { background: #080d18; border: 1px solid var(--border); border-radius: 8px; padding: 10px; }
-    .kpi .k-lbl { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
-    .kpi .k-val { font-size: 18px; font-weight: 700; margin-top: 3px; font-variant-numeric: tabular-nums; }
-    table { width: 100%; border-collapse: collapse; font-size: 11px; font-variant-numeric: tabular-nums; }
-    th, td { text-align: left; padding: 7px 4px; border-bottom: 1px solid var(--border); }
-    th { color: var(--muted); font-weight: 600; font-size: 10px; text-transform: uppercase; }
-    .ok { color: var(--ok); font-weight: 700; }
-    .warn { color: var(--warn); font-weight: 700; }
-    .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; color: #93c5fd; line-height: 1.65; }
+    .app { display: grid; grid-template-rows: auto auto auto 1fr auto; gap: 10px; height: 100vh; padding: 10px 16px 10px; }
+    header { display: flex; justify-content: space-between; align-items: baseline; }
+    header h1 { font-size: 30px; font-weight: 800; letter-spacing: .01em; }
+    header h1 span { color: var(--acc); font-weight: 600; font-size: 20px; margin-left: 12px; }
+    header a { color: var(--mut); font-size: 16px; text-decoration: none; }
+    .actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .btn { font-size: 24px; font-weight: 800; padding: 12px 10px; border-radius: 12px; border: 2px solid var(--line); background: var(--panel); color: var(--text); cursor: pointer; }
+    .btn small { display: block; font-size: 17px; font-weight: 500; color: var(--mut); margin-top: 2px; }
+    .btn.on { border-color: var(--amb); background: rgba(251,191,36,.12); }
+    .btn.kill { border-color: #b91c1c; background: rgba(239,68,68,.12); }
+    .btn:hover { filter: brightness(1.25); }
+    .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 8px 14px; min-height: 108px; }
+    .kpi .l { font-size: 17px; color: var(--mut); font-weight: 600; letter-spacing: .03em; }
+    .kpi .v { font-size: 34px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.15; }
+    .kpi .s { font-size: 16px; color: var(--mut); line-height: 1.3; }
+    .stage { position: relative; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #03060c; min-height: 0; }
+    .stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: none; }
+    #down { display: none; position: absolute; inset: 0; background: rgba(120,20,20,.55); align-items: center; justify-content: center; font-size: 44px; font-weight: 800; text-shadow: 0 2px 10px #000; }
+    .strip { display: grid; grid-template-columns: 1fr 300px; gap: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 8px 14px; }
+    .strip .t { font-size: 16px; color: var(--mut); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+    #console { font-family: "JetBrains Mono", Consolas, monospace; font-size: 17px; line-height: 1.35; height: 92px; overflow: hidden; color: #a5f3fc; white-space: pre; }
+    #console .evt { color: #fde68a; }
+    .act { text-align: center; border-left: 1px solid var(--line); padding-left: 12px; }
+    .act .v { font-size: 38px; font-weight: 800; }
+    .act .s { font-size: 15px; color: var(--mut); }
+    .good { color: var(--ok); } .bad { color: var(--bad); } .amb { color: var(--amb); }
   </style>
 </head>
 <body>
-  <div class="app">
-    <header>
-      <div class="brand">
-        <div class="brand-mark" id="liveDot"></div>
-        <h1>SurgGate<span>-RT</span></h1>
-        <div class="brand-meta">QNX Neutrino 8.0 &middot; OpenIGTLink v2 &middot; PhysioNet McSharry 3-ODE</div>
-      </div>
-      <div class="header-actions">
-        <span id="fixturePill" class="status-pill">VIRTUAL FIXTURE ARMED</span>
-        <button id="btnCompare" class="danger" onclick="toggleBypass()">BEFORE: Without QNX</button>
-        <button id="btnLabels" onclick="toggleLabels()">Labels: OFF</button>
-        <button id="btnVoice" class="primary" onclick="toggleVoice()">Voice: ON</button>
-        <button id="btnArr" class="danger" onclick="toggleArr()">Inject Arrhythmia</button>
-      </div>
-    </header>
+<div class="app">
+  <header>
+    <h1>SurgGate-RT<span>native QNX 8.0 exclusion-zone controller · simulated instrument</span></h1>
+    <a href="/advanced.html">anatomy / advanced view</a>
+  </header>
 
-    <div class="workspace">
-      <!-- LEFT PANEL: Surgical Arm & Intervention Controls -->
-      <aside class="left">
-        <div class="card" id="anatomyCard" style="border-color:rgba(16,185,129,0.35);">
-          <div class="section-title"><span>Active Surgical Contact Zone</span><span id="zoneStatus" class="ok">FREE SPACE</span></div>
-          <div id="zoneName" style="font-size:14px;font-weight:700;margin-bottom:4px;">Safe Approach Corridor</div>
-          <div id="zoneDesc" style="font-size:11px;color:var(--sub);line-height:1.45;">Tooltip clear of critical coronary structures.</div>
-        </div>
-
-        <div class="card">
-          <div class="section-title"><span>EndoWrist Arm Kinematics</span><span>3-DOF</span></div>
-          <div class="slider-group">
-            <div class="slider-head"><span>Joint q1 (Azimuth)</span><b id="q1v">18.0&deg;</b></div>
-            <input type="range" id="q1" min="-45" max="60" value="18" step="0.5" oninput="sendJoints()" />
-          </div>
-          <div class="slider-group">
-            <div class="slider-head"><span>Joint q2 (Pitch)</span><b id="q2v">22.0&deg;</b></div>
-            <input type="range" id="q2" min="-45" max="60" value="22" step="0.5" oninput="sendJoints()" />
-          </div>
-          <div class="slider-group" style="margin-bottom:0;">
-            <div class="slider-head"><span>Insertion q3 (Depth)</span><b id="q3v">0.0 mm</b></div>
-            <input type="range" id="q3" min="-8" max="8" value="0" step="0.2" oninput="sendJoints()" />
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="section-title"><span>Clinical Procedures &amp; Presets</span></div>
-          <div class="btn-grid">
-            <button class="primary" onclick="startTAVR()" style="grid-column:span 2;">TAVR: Aortic Valve Replacement</button>
-            <button onclick="preset(18, 22, 0)">Safe Approach</button>
-            <button class="danger" onclick="preset(12, 16, 0)">Graze Coronary</button>
-            <button onclick="preset(35, 38, 4)">Retract Clear</button>
-            <button onclick="preset(5, 10, -2)">Deep Annulus</button>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="section-title"><span>Anatomical Dissection &amp; Cutaway</span></div>
-          <div class="slider-group">
-            <div class="slider-head"><span>Section Plane</span></div>
-            <select id="cutPlaneSel" onchange="setCutPlane(this.value)" style="width:100%;background:#080d18;color:var(--text);border:1px solid var(--border);border-radius:6px;padding:7px 8px;font-size:12px;">
-              <option value="coronal" selected>4-Chamber Coronal (Inside)</option>
-              <option value="shortaxis">Short-Axis Transverse</option>
-              <option value="sagittal">Sagittal Septal Cut</option>
-              <option value="none">Intact (No Slicing)</option>
-            </select>
-          </div>
-          <div class="slider-group">
-            <div class="slider-head"><span>Cutaway Depth</span><b id="cutv">54%</b></div>
-            <input type="range" id="cutSlider" min="0" max="100" value="54" oninput="setCutDepth(this.value)" />
-          </div>
-          <div class="slider-group">
-            <div class="slider-head"><span>Explode Layers</span><b id="expv">0%</b></div>
-            <input type="range" id="expSlider" min="0" max="100" value="0" oninput="setExplode(this.value)" />
-          </div>
-          <div class="btn-grid">
-            <button class="primary" onclick="sendHeartCmd('expose_inside')">Expose Inside</button>
-            <button onclick="sendHeartCmd('toggle_flow')">Blood Flow</button>
-            <button onclick="sendHeartCmd('toggle_layer','pericardium')">1. Pericardium</button>
-            <button onclick="sendHeartCmd('toggle_layer','anteriorWall')">2. Anterior Wall</button>
-            <button onclick="sendHeartCmd('toggle_layer','posteriorWall')">3. Posterior Wall</button>
-            <button onclick="sendHeartCmd('toggle_layer','septaInternal')">4. Septa/Internal</button>
-            <button onclick="sendHeartCmd('toggle_layer','valves')">5. 4 Heart Valves</button>
-            <button onclick="sendHeartCmd('toggle_layer','greatVessels')">6. Great Vessels</button>
-            <button onclick="sendHeartCmd('toggle_layer','coronaries')">7. Coronaries</button>
-            <button onclick="sendHeartCmd('toggle_layer','conduction')">8. Conduction</button>
-            <button onclick="setCutPlane('coronal');setCutDepth(54)">4-Chamber Slice</button>
-            <button onclick="sendHeartCmd('reset_layers')">Reset All Layers</button>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="section-title"><span>Safety Envelope (QNX 8.0)</span></div>
-          <div class="mono">
-            Vessel Radius : 4.00 mm<br/>
-            Safety Margin : 2.00 mm<br/>
-            Kalman Lookah : 30.0 ms<br/>
-            Scheduler     : SCHED_FIFO p62<br/>
-            Device Node   : /dev/surggate/arm
-          </div>
-        </div>
-      </aside>
-
-      <!-- CENTER STAGE: Unobstructed 3D Anatomical Heart & Surgical Intervention -->
-      <main>
-        <iframe id="heartFrame" src="/heart.html?embed=1"></iframe>
-        <div id="viewportBadge" class="viewport-badge" style="display:none;">
-          <div class="vb-item"><span>Clearance</span><b id="vbClear" class="ok">-- mm</b></div>
-          <div class="vb-item"><span>QNX Virtual Fixture</span><b id="vbState" class="ok">CLEAR</b></div>
-          <div class="vb-item"><span>Heart Rate</span><b id="vbHr">72.0 BPM</b></div>
-          <div class="vb-item"><span>QNX p99</span><b id="vbLat">-- us</b></div>
-        </div>
-        <div id="narratorBar" class="narrator" style="display:none;">
-          <div class="nar-box nar-fail"><div class="n-tag">1. Hazard / Failure</div><div id="narFail" class="n-txt">No active hazard — safe corridor.</div></div>
-          <div class="nar-box nar-act"><div class="n-tag">2. QNX 8.0 Action</div><div id="narAct" class="n-txt">Monitoring OpenIGTLink v2 @ SCHED_FIFO p62.</div></div>
-          <div class="nar-box nar-save"><div class="n-tag">3. Saved / Corrected</div><div id="narSave" class="n-txt">Coronary artery intact (0 breaches).</div></div>
-        </div>
-      </main>
-
-      <!-- RIGHT PANEL: Clinical Telemetry & QNX 8.0 vs. Linux Proof -->
-      <aside class="right">
-        <div class="card">
-          <div class="section-title"><span>PhysioNet McSharry ECG</span><span id="hrLabel" style="color:var(--ok)">72.0 BPM</span></div>
-          <canvas id="ecg" width="300" height="96"></canvas>
-          <div class="kpi-row">
-            <div class="kpi"><div class="k-lbl">Vessel Clearance</div><div id="kpiClear" class="k-val ok">-- mm</div></div>
-            <div class="kpi"><div class="k-lbl">OpenIGTLink Frames</div><div id="kpiFrames" class="k-val">0</div></div>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="section-title"><span>Live QNX 8.0 ClockCycles() Oscilloscope</span><span id="latNow" style="color:var(--accent)">-- us</span></div>
-          <canvas id="latScope" width="300" height="84"></canvas>
-          <div class="gauge-wrap">
-            <div class="gauge-head"><span>Coronary Ostia Clearance (Min 2.0 mm)</span><b id="gClrTxt">-- mm</b></div>
-            <div class="gauge-track"><div id="gClrBar" class="gauge-fill" style="width:60%;background:var(--ok);"></div></div>
-          </div>
-          <div class="gauge-wrap">
-            <div class="gauge-head"><span>TAVR Balloon Pressure (Rupture Cap 5.5 atm)</span><b id="gBarTxt">0.0 atm</b></div>
-            <div class="gauge-track"><div id="gBarFill" class="gauge-fill" style="width:0%;background:var(--accent);"></div></div>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="section-title"><span>QNX 8.0 vs. Linux (Same C Source)</span></div>
-          <table>
-            <thead><tr><th>OS</th><th>p50</th><th>p99</th><th>Max</th><th>State</th></tr></thead>
-            <tbody id="benchBody"></tbody>
-          </table>
-        </div>
-
-        <div class="card">
-          <div class="section-title">
-            <span>Live QNX 8.0 Edge-Case Proof</span>
-            <button class="primary" style="padding:3px 8px;font-size:10px;" onclick="runEdgeCases()">Run 6/6 Live</button>
-          </div>
-          <div id="edgeResults" class="mono" style="font-size:10.5px;">Click "Run 6/6 Live" to test NaN, Inf, singularity, truncated frames &amp; arrhythmia on QNX 8.0.</div>
-        </div>
-
-        <div class="card">
-          <div class="section-title"><span>TAVR Device Anatomy &amp; QNX 8.0 Sensor Pins</span></div>
-          <table>
-            <thead><tr><th>Device Component</th><th>QNX 8.0 Pin / Bus</th><th>Monitors</th></tr></thead>
-            <tbody>
-              <tr><td><b>Flex Control Handle</b></td><td><code>/dev/surggate/arm</code></td><td>Arch flexion &amp; 15/85 depth</td></tr>
-              <tr><td><b>Balloon Inflation Port</b></td><td><code>ADC_CH0 (IRQ)</code></td><td>Pressure cap (rupture guard)</td></tr>
-              <tr><td><b>Distal Tip EM Tracker</b></td><td><code>OpenIGTLink :18944</code></td><td>3D pose &amp; <code>ClockCycles()</code> jitter</td></tr>
-              <tr><td><b>RV Pacing Lead</b></td><td><code>GPIO_IRQ_ECG</code></td><td>R-wave pulse &amp; 165 BPM RVP</td></tr>
-              <tr><td><b>Coronary Ostia Guard</b></td><td><code>SCHED_FIFO p62</code></td><td><code>&gt;= 2.0 mm</code> virtual fixture</td></tr>
-              <tr><td><b>Safety Relay (STO)</b></td><td><code>GPIO_OUT_ESTOP</code></td><td><code>SIGSEGV</code> / <code>NaN</code> zero-torque</td></tr>
-            </tbody>
-          </table>
-        </div>
-
-        <div class="card">
-          <div class="section-title"><span>Kalman 30ms Predictor &amp; Pose</span></div>
-          <div id="telem" class="mono">Connecting to QNX 8.0...</div>
-        </div>
-      </aside>
-    </div>
+  <div class="actions">
+    <button class="btn" id="bCol" onclick="toggleCollision()">Command Collision<small id="bColS">send the tip into the moving no-cut zone</small></button>
+    <button class="btn" id="bTac" onclick="toggleTachy()">Inject Tachycardia<small id="bTacS">72 → 165 bpm synthetic ECGSYN rhythm</small></button>
+    <button class="btn kill" id="bKill" onclick="killController()">Kill Controller<small>SIGKILL the QNX process, watch recovery</small></button>
   </div>
 
-  <script>
-    const ecgBuf = [], latBuf = [];
-    let currentBalloonAtm = 0.0;
+  <div class="kpis">
+    <div class="kpi"><div class="l">MIN TRUE CLEARANCE (vessel 30 ms later)</div>
+      <div class="v" id="k1"><span class="bad" id="k1off">—</span> <span style="color:var(--mut);font-size:24px">off →</span> <span class="good" id="k1on">—</span> <span style="font-size:22px">on</span></div>
+      <div class="s" id="k1s">since last scenario change · simulated geometry</div></div>
+    <div class="kpi"><div class="l">SCHEDULING JITTER (stored benchmark artifacts)</div>
+      <div class="v" id="k2">—</div>
+      <div class="s" id="k2s">QNX SCHED_FIFO in QEMU · p99 / max</div></div>
+    <div class="kpi"><div class="l">RECOVERY TIME (SIGKILL → controller serving)</div>
+      <div class="v" id="k3">—</div>
+      <div class="s" id="k3s">no fault injected yet</div></div>
+  </div>
 
-    function drawLatScope(us) {
-      latBuf.push(us); if (latBuf.length > 120) latBuf.shift();
-      const c = document.getElementById('latScope'), ctx = c.getContext('2d');
-      ctx.clearRect(0, 0, c.width, c.height);
-      const maxV = Math.max(250, ...latBuf) * 1.15;
-      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.6; ctx.beginPath();
-      latBuf.forEach((v, i) => {
-        const x = (i / 120) * c.width;
-        const y = c.height - 6 - (v / maxV) * (c.height - 14);
-        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-      });
-      ctx.stroke();
+  <div class="stage">
+    <iframe id="fx" src="/fixture_scene.html"></iframe>
+    <div id="down">CONTROLLER DOWN · actuator held in ESTOP (simulated)</div>
+  </div>
+
+  <div class="strip">
+    <div><div class="t">QNX console · live from the supervisor (EVT lines carry CLOCK_MONOTONIC ms)</div><div id="console">connecting…</div></div>
+    <div class="act"><div class="t">Simulated actuator</div><div class="v" id="act">—</div><div class="s">state file, not a relay</div></div>
+  </div>
+</div>
+
+<script>
+let collision = false, tachy = false;
+const $ = (id) => document.getElementById(id);
+const post = (p, b) => fetch(p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b || {}) }).then(r => r.json());
+const fmt = (x, d = 2) => (x >= 0 ? '+' : '') + Number(x).toFixed(d);
+
+async function toggleCollision() {
+  collision = !collision; await post('/api/collision', { on: collision });
+  $('bCol').classList.toggle('on', collision);
+  $('bColS').textContent = collision ? 'ON: commanded tip is inside the zone — click to release' : 'send the tip into the moving no-cut zone';
+}
+async function toggleTachy() {
+  tachy = !tachy; await post('/api/arrhythmia');
+  $('bTac').classList.toggle('on', tachy);
+  $('bTacS').textContent = tachy ? 'ON: ~165 bpm — click to restore 72 bpm' : '72 → 165 bpm synthetic ECGSYN rhythm';
+}
+async function killController() { await post('/api/kill'); }
+
+async function loop() {
+  try {
+    const d = await (await fetch('/api/tick')).json();
+    const down = !!d.qnx.error;
+    $('down').style.display = down ? 'flex' : 'none';
+    if (!down) $('fx').contentWindow.postMessage({ type: 'fixture_tick', qnx: d.qnx, qnx_off: d.qnx_fixture_off, joints: d.joints }, '*');
+    const k = d.kpi;
+    $('k1off').textContent = k.min_true_clearance_off_mm === null ? '—' : fmt(k.min_true_clearance_off_mm) + ' mm';
+    $('k1on').textContent = k.min_true_clearance_on_mm === null ? '—' : fmt(k.min_true_clearance_on_mm) + ' mm';
+    $('k1s').textContent = `${k.frames} frames · inside vessel: off ${k.frames_inside_off}, on ${k.frames_inside_on} · simulated geometry`;
+  } catch (e) {}
+  setTimeout(loop, 110);
+}
+async function status() {
+  try {
+    const s = await (await fetch('/api/qnx_status')).json();
+    const a = $('act'); a.textContent = s.actuator || '—'; a.className = 'v ' + (s.actuator === 'RUN' ? 'good' : 'amb');
+    $('console').innerHTML = (s.lines || []).slice(-6).map(l => `<div class="${l.includes('EVT') ? 'evt' : ''}">${l.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</div>`).join('') || 'no data (supervisor unreachable)';
+    const f = s.fault;
+    if (f && f.ready_ms > 0) {
+      $('k3').innerHTML = `<span class="good">${f.ready_ms.toFixed(0)} ms</span> <span style="font-size:20px;color:var(--mut)">to serving</span>`;
+      $('k3s').textContent = `after SIGKILL: exit detected ${f.detect_ms.toFixed(1)} · ESTOP ${f.estop_ms.toFixed(1)} · respawn ${f.respawn_ms.toFixed(1)} · listening ${f.ready_ms.toFixed(1)}` +
+        (f.recovery_ms > 0 ? ` · first valid frame ${f.recovery_ms.toFixed(0)} ms (depends on client cadence)` : ' · waiting for first valid frame') + ' · QEMU';
+    } else if (f) {
+      $('k3').innerHTML = '<span class="amb">recovering…</span>';
+      $('k3s').textContent = 'fault injected; waiting for the first valid frame';
     }
-
-    function drawEcg(v) {
-      ecgBuf.push(v); if (ecgBuf.length > 140) ecgBuf.shift();
-      const c = document.getElementById('ecg'), ctx = c.getContext('2d');
-      ctx.clearRect(0, 0, c.width, c.height);
-      ctx.strokeStyle = '#10b981'; ctx.lineWidth = 1.8; ctx.beginPath();
-      ecgBuf.forEach((val, i) => {
-        const x = (i / 140) * c.width;
-        const y = c.height * 0.68 - val * 1.3;
-        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-      });
-      ctx.stroke();
+  } catch (e) {}
+  setTimeout(status, 400);
+}
+async function kpis() {
+  try {
+    const j = (await (await fetch('/api/kpis')).json()).jitter;
+    const q = j.qnx_fifo_qemu, l = j.linux_default_wsl;
+    if (q) {
+      $('k2').innerHTML = `p99 <span class="amb">${(q.p99_median_us / 1000).toFixed(1)} ms</span> · max <span class="amb">${(q.max_us / 1000).toFixed(1)} ms</span>`;
+      $('k2s').textContent = `QNX SCHED_FIFO 62 in QEMU, median p99 of ${q.runs} runs × ${q.samples} samples, ${q.hogs} CPU hogs` +
+        (l ? ` · Linux default (WSL2): p99 ${(l.p99_median_us / 1000).toFixed(1)}, max ${(l.max_us / 1000).toFixed(1)} ms · not an apples-to-apples comparison` : '');
     }
-
-    let labelsOn = false, voiceOn = true, bypassQnx = false, wasDeflected = false, lastSpokenAt = 0;
-
-    function toggleBypass() {
-      bypassQnx = !bypassQnx;
-      const b = document.getElementById('btnCompare');
-      b.textContent = bypassQnx ? 'AFTER: Enable QNX 8.0' : 'BEFORE: Without QNX';
-      b.className = bypassQnx ? 'primary' : 'danger';
-      if (bypassQnx) {
-        preset(12, 16, 0);
-        lastSpokenAt = 0;
-        speak('Before mode: QNX virtual fixture disabled. Unguarded blade breaches coronary artery.');
-      } else {
-        lastSpokenAt = 0;
-        speak('After mode: QNX 8.0 virtual fixture active. Blade deflected to 2 millimeter safe margin.');
-      }
-    }
-
-    async function runEdgeCases() {
-      const box = document.getElementById('edgeResults');
-      box.textContent = 'Running 6 live edge cases against QNX 8.0...';
-      const r = await (await fetch('/api/edge_cases', { method: 'POST' })).json();
-      const beforeMap = {
-        'NaN Input Guard': 'NaN -> Wild Actuator Jump',
-        'Inf Input Guard': 'Inf -> Unbounded Torque',
-        'dist==0 Singularity': 'dx/0 -> NaN Crash',
-        'Truncated Frame (200ms)': 'Indefinite recv() Hang',
-        'Invalid IGTL Type': 'Parser Crash / Corrupt Pose',
-        'Arrhythmia (72->165 BPM)': 'Lag -> Coronary Breach (<0mm)'
-      };
-      const rows = r.results.map(x =>
-        `<tr><td>${x.name}</td><td class="warn">${beforeMap[x.name] || 'Fail'}</td><td class="ok">${x.detail}</td></tr>`
-      ).join('') +
-      `<tr><td>8-Hog CPU Load (1kHz)</td><td class="warn">Linux: 11.08ms (1 miss)</td><td class="ok">QNX 8.0: 1.53ms (0 miss)</td></tr>`;
-      box.innerHTML =
-        `<table><thead><tr><th>Edge Case</th><th>Before (No QNX)</th><th>After (QNX 8.0)</th></tr></thead><tbody>${rows}</tbody></table>` +
-        `<div style="margin-top:6px;color:var(--ok);font-weight:700;">VERIFIED: ${r.passed}/${r.total} LIVE EDGE CASES + 7.2x LOWER TAIL JITTER</div>`;
-      lastSpokenAt = 0;
-      speak(`Edge case verification complete. ${r.passed} of ${r.total} passed live on QNX 8.0.`);
-    }
-
-    function speak(text) {
-      if (!voiceOn || !('speechSynthesis' in window)) return;
-      const now = Date.now();
-      if (now - lastSpokenAt < 1800) return;
-      lastSpokenAt = now;
-      window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      u.rate = 1.05; u.pitch = 1.0;
-      window.speechSynthesis.speak(u);
-    }
-
-    function sendHeartCmd(cmd, value) {
-      document.getElementById('heartFrame')?.contentWindow?.postMessage({ type: 'heart_cmd', cmd, value }, '*');
-      if (cmd === 'toggle_cutaway') { lastSpokenAt = 0; speak('Toggling anatomical cutaway view.'); }
-      if (cmd === 'toggle_flow') { lastSpokenAt = 0; speak('Toggling hemorheology blood flow.'); }
-      if (cmd === 'reset_layers') {
-        document.getElementById('cutSlider').value = 0;
-        document.getElementById('cutv').textContent = '0%';
-        lastSpokenAt = 0; speak('Anatomical layers reset.');
-      }
-    }
-
-    function setCutPlane(mode) {
-      document.getElementById('cutPlaneSel').value = mode;
-      document.getElementById('heartFrame')?.contentWindow?.postMessage({ type: 'heart_cmd', cmd: 'cut_plane', value: mode }, '*');
-      lastSpokenAt = 0; speak(`Dissection plane set to ${mode}.`);
-    }
-
-    function setExplode(val) {
-      document.getElementById('expSlider').value = val;
-      document.getElementById('expv').textContent = `${val}%`;
-      document.getElementById('heartFrame')?.contentWindow?.postMessage({ type: 'heart_cmd', cmd: 'explode', value: +val }, '*');
-    }
-
-    function setCutDepth(val) {
-      document.getElementById('cutSlider').value = val;
-      document.getElementById('cutv').textContent = `${val}%`;
-      document.getElementById('heartFrame')?.contentWindow?.postMessage({ type: 'heart_cmd', cmd: 'cut_depth', value: +val }, '*');
-    }
-
-    function toggleLabels() {
-      labelsOn = !labelsOn;
-      document.getElementById('viewportBadge').style.display = labelsOn ? 'flex' : 'none';
-      document.getElementById('narratorBar').style.display = labelsOn ? 'grid' : 'none';
-      document.getElementById('btnLabels').textContent = labelsOn ? 'Labels: ON' : 'Labels: OFF';
-      document.getElementById('heartFrame')?.contentWindow?.postMessage({ type: 'heart_cmd', cmd: 'labels', value: labelsOn }, '*');
-      speak(labelsOn ? 'Viewport labels enabled.' : 'Viewport labels hidden.');
-    }
-
-    function toggleVoice() {
-      voiceOn = !voiceOn;
-      document.getElementById('btnVoice').textContent = voiceOn ? 'Voice: ON' : 'Voice: OFF';
-      document.getElementById('btnVoice').className = voiceOn ? 'primary' : '';
-      if (voiceOn) { lastSpokenAt = 0; speak('Voice announcements active.'); }
-      else if ('speechSynthesis' in window) { window.speechSynthesis.cancel(); }
-    }
-
-    let tavrTimer = null;
-    async function setPacing(on) {
-      const btn = document.getElementById('btnArr');
-      const isOn = btn.textContent.includes('ACTIVE');
-      if (isOn !== on) await toggleArr();
-    }
-
-    function startTAVR() {
-      if (tavrTimer) clearInterval(tavrTimer);
-      sendHeartCmd('expose_inside');
-      sendHeartCmd('tavr_stage', { reset: true, wire: 0, cath: 0, balloon: 0, seated: false });
-      sendHeartCmd('cam_focus', 'macro');
-      lastSpokenAt = 0;
-      speak('Step 1. Advancing extra-stiff guidewire up the aortic arch into the left ventricle.');
-      let step = 0;
-      tavrTimer = setInterval(() => {
-        step++;
-        if (step <= 22) {
-          // Step 1: Guidewire visibly traverses up descending aorta -> arch -> LV apex
-          sendHeartCmd('tavr_stage', { wire: step / 22, cath: 0, balloon: 0, seated: false });
-        } else if (step <= 46) {
-          // Step 2: Blue catheter + crimped stent-valve visibly travel along arch to aortic annulus
-          if (step === 23) { lastSpokenAt = 0; speak('Step 2. Tracking crimped valve over guidewire across aortic arch to landing zone.'); }
-          const u = (step - 22) / 24;
-          preset(+(35 - 23.5 * u).toFixed(1), +(38 - 22 * u).toFixed(1), +(4 - 5 * u).toFixed(1));
-          sendHeartCmd('tavr_stage', { wire: 1, cath: u, balloon: 0, seated: false });
-        } else if (step <= 72) {
-          // Step 3: Rapid Ventricular Pacing (165 BPM) + Balloon visibly blows up, expanding stent & pushing calcified leaflets
-          if (step === 47) {
-            setPacing(true);
-            lastSpokenAt = 0;
-            speak('Step 3. Rapid ventricular pacing at 165 BPM. Inflating balloon to expand valve and displace calcified leaflets.');
-          }
-          const b = (step - 46) / 26;
-          currentBalloonAtm = b * 4.8;
-          sendHeartCmd('tavr_stage', { wire: 1, cath: 1, balloon: b, seated: true });
-        } else if (step <= 86) {
-          // Step 4: Balloon visibly deflates & pacing stops
-          if (step === 73) {
-            setPacing(false);
-            lastSpokenAt = 0;
-            speak('Step 4. Deflating balloon. Normal sinus rhythm restored.');
-          }
-          const b = Math.max(0, 1 - (step - 72) / 14);
-          currentBalloonAtm = b * 4.8;
-          sendHeartCmd('tavr_stage', { wire: 1, cath: 1, balloon: b, seated: true });
-        } else if (step <= 108) {
-          // Step 5: Blue catheter + guidewire smoothly retract back out along arch, leaving expanded valve seated
-          if (step === 87) {
-            sendHeartCmd('cam_focus', 'overview');
-            lastSpokenAt = 0;
-            speak('Step 5. Retracting delivery catheter. Prosthetic aortic valve seated. Coronary ostia patent.');
-          }
-          const u = Math.max(0, 1 - (step - 86) / 22);
-          preset(+(11.5 + 23.5 * (1 - u)).toFixed(1), +(16 + 22 * (1 - u)).toFixed(1), +(-1 + 5 * (1 - u)).toFixed(1));
-          sendHeartCmd('tavr_stage', { wire: u, cath: u, balloon: 0, seated: true });
-        } else {
-          clearInterval(tavrTimer);
-          tavrTimer = null;
-        }
-      }, 110);
-    }
-
-    function preset(q1, q2, q3) {
-      document.getElementById('q1').value = q1;
-      document.getElementById('q2').value = q2;
-      document.getElementById('q3').value = q3;
-      sendJoints();
-      lastSpokenAt = 0;
-      speak(`Moving surgical arm to azimuth ${q1} degrees, pitch ${q2} degrees.`);
-    }
-
-    async function sendJoints() {
-      const q1 = +document.getElementById('q1').value, q2 = +document.getElementById('q2').value, q3 = +document.getElementById('q3').value;
-      document.getElementById('q1v').innerHTML = `${q1.toFixed(1)}&deg;`;
-      document.getElementById('q2v').innerHTML = `${q2.toFixed(1)}&deg;`;
-      document.getElementById('q3v').textContent = `${q3.toFixed(1)} mm`;
-      await fetch('/api/joints', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ q1, q2, q3 }) });
-    }
-
-    async function toggleArr() {
-      const r = await (await fetch('/api/arrhythmia', { method: 'POST' })).json();
-      document.getElementById('btnArr').textContent = r.arrhythmia ? 'Stop Arrhythmia (ACTIVE)' : 'Inject Arrhythmia';
-      lastSpokenAt = 0;
-      speak(r.arrhythmia ? 'Arrhythmia spike injected. Predictive Kalman tracking active.' : 'Normal sinus rhythm restored.');
-    }
-
-    async function loop() {
-      try {
-        const d = await (await fetch('/api/tick')).json();
-        const c = d.cardiac, q = d.qnx, l = d.linux;
-        const hrText = `${c.heart_rate_bpm} BPM` + (c.arrhythmia ? ' • ARR' : '');
-        document.getElementById('hrLabel').textContent = hrText;
-        document.getElementById('vbHr').textContent = hrText;
-        drawEcg(c.ecg_mv);
-        drawLatScope(q.latency_us || 0);
-        document.getElementById('latNow').textContent = `${q.latency_us || 0} us`;
-        const clrPct = Math.max(0, Math.min(100, ((q.clearance_mm || 0) / 10.0) * 100));
-        document.getElementById('gClrTxt').textContent = `${q.clearance_mm} mm`;
-        const gClr = document.getElementById('gClrBar');
-        gClr.style.width = `${clrPct}%`;
-        gClr.style.background = q.deflected ? 'var(--warn)' : 'var(--ok)';
-        document.getElementById('gBarTxt').textContent = `${currentBalloonAtm.toFixed(1)} atm`;
-        const gBal = document.getElementById('gBarFill');
-        gBal.style.width = `${Math.min(100, (currentBalloonAtm / 5.5) * 100)}%`;
-        gBal.style.background = currentBalloonAtm > 4.5 ? 'var(--warn)' : 'var(--accent)';
-
-        const activeTip = bypassQnx ? q.tip : q.safe_tip;
-        const activeDeflect = bypassQnx ? 0 : q.deflected;
-        document.getElementById('heartFrame')?.contentWindow?.postMessage({
-          type: 'surggate_tick', bpm: c.heart_rate_bpm, arrhythmia: c.arrhythmia,
-          tip: q.tip, safe_tip: activeTip, deflected: activeDeflect, clearance_mm: q.clearance_mm
-        }, '*');
-
-        const clr = bypassQnx && q.deflected ? '0.00 mm (BREACH!)' : `${q.clearance_mm} mm`;
-        document.getElementById('vbClear').textContent = clr;
-        document.getElementById('kpiClear').textContent = clr;
-        document.getElementById('kpiFrames').textContent = q.frames || 0;
-        document.getElementById('vbLat').textContent = `${d.qnx_stats.p99} us`;
-
-        const pill = document.getElementById('fixturePill');
-        const vbSt = document.getElementById('vbState');
-        if (bypassQnx && q.deflected) {
-          pill.className = 'status-pill warn'; pill.textContent = 'BEFORE: CORONARY BREACH!';
-          vbSt.className = 'warn'; vbSt.textContent = 'VESSEL BREACHED';
-        } else if (q.deflected) {
-          pill.className = 'status-pill warn'; pill.textContent = 'QNX DEFLECTING BLADE';
-          vbSt.className = 'warn'; vbSt.textContent = 'DEFLECTED SAFE';
-          if (!wasDeflected) speak('Warning. QNX virtual fixture active. Surgical blade deflected safe.');
-        } else {
-          pill.className = 'status-pill'; pill.textContent = 'VIRTUAL FIXTURE ARMED';
-          vbSt.className = 'ok'; vbSt.textContent = 'CLEAR';
-          if (wasDeflected) speak('Coronary clearance restored.');
-        }
-        wasDeflected = !!q.deflected;
-
-        const narFail = document.getElementById('narFail');
-        const narAct = document.getElementById('narAct');
-        const narSave = document.getElementById('narSave');
-        if (bypassQnx && q.deflected) {
-          narFail.textContent = 'CRITICAL: Unguarded scalpel pierced LAD Coronary Artery (0.00 mm)!';
-          narAct.textContent = 'DISABLED (BEFORE MODE) — No QNX virtual-fixture intervention.';
-          narSave.textContent = 'NOT SAVED — Coronary hemorrhage risk without QNX 8.0.';
-        } else if (q.deflected) {
-          narFail.textContent = `HAZARD: Commanded blade entered 6.0 mm coronary no-cut zone${c.arrhythmia ? ' during arrhythmia' : ''}.`;
-          narAct.textContent = `QNX 8.0 SCHED_FIFO p62 + 30 ms Kalman predictor deflected tooltip in ${q.latency_us} us.`;
-          narSave.textContent = `SAVED: LAD Coronary Artery protected at ${q.clearance_mm} mm safe margin (0 breaches).`;
-        } else if (c.arrhythmia) {
-          narFail.textContent = `HAZARD: Sudden tachycardia/arrhythmia (${c.heart_rate_bpm} BPM) accelerating vessel motion.`;
-          narAct.textContent = 'QNX 8.0 Kalman predictor tracking beat 30 ms ahead via OpenIGTLink v2.';
-          narSave.textContent = `PROTECTED: Safe ${q.clearance_mm} mm clearance maintained through arrhythmia.`;
-        } else {
-          narFail.textContent = 'No active collision — surgical arm in safe approach corridor.';
-          narAct.textContent = `QNX 8.0 /dev/surggate/arm verifying every 106-byte OpenIGTLink frame (${q.latency_us} us).`;
-          narSave.textContent = `INTACT: ${q.clearance_mm} mm coronary clearance · 0 breaches · 0 deadline misses.`;
-        }
-
-        // Update Left-Panel Active Surgical Contact / Proximity Anatomy Card
-        const zCard = document.getElementById('anatomyCard');
-        const zStat = document.getElementById('zoneStatus');
-        const zName = document.getElementById('zoneName');
-        const zDesc = document.getElementById('zoneDesc');
-        if (q.deflected) {
-          zCard.style.borderColor = 'rgba(239,68,68,0.75)';
-          zStat.className = 'warn'; zStat.textContent = 'CONTACT BLOCKED';
-          zName.textContent = 'LAD Coronary Artery (No-Cut Zone)';
-          zDesc.textContent = `QNX 8.0 virtual fixture actively deflecting tooltip at ${q.clearance_mm} mm safety margin.`;
-        } else if (q.clearance_mm < 5.5) {
-          zCard.style.borderColor = 'rgba(245,158,11,0.55)';
-          zStat.className = 'warn'; zStat.textContent = 'PROXIMITY';
-          zName.textContent = 'Left Ventricular Epicardium';
-          zDesc.textContent = `Approaching myocardial wall (${q.clearance_mm} mm from coronary boundary).`;
-        } else {
-          zCard.style.borderColor = 'rgba(16,185,129,0.35)';
-          zStat.className = 'ok'; zStat.textContent = 'FREE SPACE';
-          zName.textContent = 'Safe Approach Corridor';
-          zDesc.textContent = `Tooltip clear of critical coronary structures (${q.clearance_mm} mm clearance).`;
-        }
-
-        document.getElementById('benchBody').innerHTML = `
-          <tr><td><b>QNX 8.0</b></td><td>${d.qnx_stats.p50}us</td><td>${d.qnx_stats.p99}us</td><td>${d.qnx_stats.max}us</td><td class="${q.deflected ? 'warn' : 'ok'}">${q.deflected ? 'DEFLECT' : 'CLEAR'}</td></tr>
-          <tr><td><b>Linux</b></td><td>${d.linux_stats.p50}us</td><td>${d.linux_stats.p99}us</td><td>${d.linux_stats.max}us</td><td>${l.deflected ? 'DEFLECT' : 'CLEAR'}</td></tr>
-        `;
-        document.getElementById('telem').innerHTML =
-          `Vessel (mm)  : [${c.vessel_x_mm}, ${c.vessel_y_mm}, ${c.vessel_z_mm}]<br/>` +
-          `Kalman 30ms  : [${(q.pred_vessel||[]).join(', ')}]<br/>` +
-          `Safe Tooltip : [${(q.safe_tip||[]).join(', ')}]`;
-      } catch (e) {}
-      setTimeout(loop, 80);
-    }
-    loop();
-  </script>
+  } catch (e) {}
+}
+kpis(); loop(); status();
+</script>
 </body>
 </html>

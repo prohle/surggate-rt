@@ -1,0 +1,1 @@
+{"config":"linux_sched_fifo_wsl","os":"Linux","environment":"WSL2 Ubuntu 24.04 native, 6 logical CPUs","sched":"SCHED_FIFO_62","sched_applied":false,"samples":500,"cpu_hogs":8,"timer_tick_us":0,"metric":"wake-up lateness vs absolute 1 ms schedule","p50_jitter_us":46.60,"p99_jitter_us":5827.32,"max_jitter_us":8822.99,"deadline_misses_2ms":12}

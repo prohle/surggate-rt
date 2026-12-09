@@ -1,8 +1,12 @@
-"""PhysioNet ECGSYN (McSharry et al., 2003 IEEE TBME) 3-ODE Cardiac Model + OpenIGTLink v2 Binary Protocol.
+"""McSharry ECGSYN-driven synthetic coronary motion trajectory + OpenIGTLink v2 framing.
 
-Generates realistic P-Q-R-S-T electrical & mechanical cardiac wall-motion trajectories
-with Heart Rate Variability (HRV), Respiratory Sinus Arrhythmia, and arrhythmia spikes,
-and encodes standard OpenIGTLink v2 TRANSFORM frames (58-byte header + 48-byte 3x4 matrix).
+ECGSYN (McSharry et al., 2003, IEEE TBME) is an ECG model: three coupled ODEs producing a P-Q-R-S-T
+waveform with heart-rate variability and respiratory modulation. The mapping from the ECG state to a
+3D coronary-vessel displacement implemented below is OUR OWN synthetic, hand-tuned mapping. It is a
+test-signal generator for the controller, NOT a validated biophysical model of cardiac mechanics.
+
+Frames are OpenIGTLink v2 TRANSFORM messages (58-byte header + 48-byte body) using the disclosed
+application-specific packing described in pack_openigtlink_transform().
 """
 
 from __future__ import annotations
@@ -96,18 +100,24 @@ def pack_openigtlink_transform(
     q1: float = 0.0,
     q2: float = 0.0,
     q3: float = 0.0,
+    ts: float | None = None,
+    fixture_enabled: bool = True,
+    predict: bool = True,
 ) -> bytes:
-    """Encode a standard OpenIGTLink v2 TRANSFORM message (58-byte header + 48-byte body = 106 bytes).
+    """Encode an OpenIGTLink v2 TRANSFORM message (58-byte header + 48-byte body = 106 bytes).
 
-    Stores the 3D coronary vessel translation in (tx, ty, tz) and desired surgical joint angles
-    in the first column of the 3x3 rotation block for single-frame low-latency transport.
+    DISCLOSED APPLICATION-SPECIFIC PACKING: the measured vessel position goes in the translation
+    column (body floats 9..11) and the arm joint commands (q1 deg, q2 deg, q3 mm) occupy body floats
+    0..2, i.e. the first row of the rotation block. The rotation block is therefore NOT a valid
+    rigid-body rotation. `ts` is the acquisition time of the measurement in seconds (simulation time
+    when driving from the ECGSYN model); defaults to wall-clock time.
     """
     version = 2
     msg_type = b"TRANSFORM".ljust(12, b"\x00")
     dev_name = device_name.encode("ascii")[:20].ljust(20, b"\x00")
-    now = time.time()
+    now = time.time() if ts is None else float(ts)
     ts_sec = int(now)
-    ts_frac = int((now - ts_sec) * (1 << 32))
+    ts_frac = int((now - ts_sec) * (1 << 32)) & 0xFFFFFFFF
     body_size = 48
     crc = 0
 
@@ -115,8 +125,11 @@ def pack_openigtlink_transform(
     body = struct.pack(
         ">12f",
         q1, q2, q3,
-        0.0, 1.0, 0.0,
+        0.0 if fixture_enabled else 1.0, 1.0 if predict else 0.0, 0.0,
         0.0, 0.0, 1.0,
         tx, ty, tz,
     )
+    # NOTE: floats 3..5 carry controller mode words in this application-specific packing:
+    #   float3 = fixture-OFF flag (0 = fixture on), float4 = predictor on (1) / off (0).
+    # Floats 9..11 are the measured vessel position (mm); floats 0..2 are the joint commands.
     return header + body

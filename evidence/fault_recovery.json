@@ -1,0 +1,45 @@
+{
+  "clock": "QNX CLOCK_MONOTONIC (supervisor and controller on the same guest)",
+  "timeline_ms_from_fault_injection": [
+    {
+      "event": "FAULT_INJECT",
+      "t_ms": 0.0
+    },
+    {
+      "event": "EXIT_DETECTED",
+      "t_ms": 3.637
+    },
+    {
+      "event": "ACTUATOR_STATE=ESTOP",
+      "t_ms": 5.421
+    },
+    {
+      "event": "RESPAWN",
+      "t_ms": 56.429
+    },
+    {
+      "event": "SPAWNED",
+      "t_ms": 58.113
+    },
+    {
+      "event": "CONTROLLER_START",
+      "t_ms": 87.482
+    },
+    {
+      "event": "FIRST_VALID_FRAME",
+      "t_ms": 99.126
+    }
+  ],
+  "client_view": {
+    "first_failed_request_host_ms": 1341.44,
+    "first_ok_request_after_host_ms": 1423.38,
+    "client_observed_outage_ms": 81.9,
+    "controller_frame_counter_after_restart": 1,
+    "failed_requests": 6
+  },
+  "notes": [
+    "Actuator is a SIMULATED state file (/tmp/actuator_state), not a hardware relay.",
+    "The 50 ms respawn delay is a deliberate settle time in the supervisor.",
+    "Runs in QEMU; timings are emulated-guest observations, not hardware figures."
+  ]
+}

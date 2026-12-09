@@ -16,7 +16,7 @@ from mcsharry_igtl import McSharryHeartModel, pack_openigtlink_transform  # noqa
 def _send(port: int, frame: bytes) -> dict:
     with socket.create_connection(("127.0.0.1", port), timeout=1.5) as s:
         s.sendall(frame)
-        return json.loads(s.recv(1024).decode("utf-8"))
+        return json.loads(s.recv(4096).decode("utf-8"))
 
 
 def _pct(vals: list[float], p: float) -> float:
@@ -33,7 +33,7 @@ def main(n: int = 100) -> int:
         if i == n // 2:
             heart.arrhythmia_active = True
         c = heart.step(0.01)
-        frame = pack_openigtlink_transform("PhysioNet_ECGSYN", c.vessel_x_mm, c.vessel_y_mm, c.vessel_z_mm, 18.0, 22.0, 0.0)
+        frame = pack_openigtlink_transform("ECGSYN_SYNTH_COR", c.vessel_x_mm, c.vessel_y_mm, c.vessel_z_mm, 18.0, 22.0, 0.0, ts=c.t_sec)
         qr = _send(18944, frame)
         lr = _send(18945, frame)
         qnx_lats.append(float(qr["latency_us"]))
@@ -44,15 +44,17 @@ def main(n: int = 100) -> int:
     summary = {
         "frames": n,
         "protocol": "OpenIGTLink v2 TRANSFORM (106 bytes)",
-        "cardiac_model": "PhysioNet ECGSYN (McSharry et al. 2003 3-ODE)",
-        "qnx_8_0_qemu": {
+        "cardiac_model": "McSharry ECGSYN-driven synthetic coronary motion (not a validated mechanical model)",
+        "metric": "controller compute time per frame (decode -> correction); QNX emulated in QEMU, Linux native WSL2; not a WCET, not end-to-end",
+        "qnx_8_0_qemu_emulated": {
             "p50_us": _pct(qnx_lats, 0.50),
             "p95_us": _pct(qnx_lats, 0.95),
             "p99_us": _pct(qnx_lats, 0.99),
             "max_us": round(max(qnx_lats), 2),
             "deflections": qnx_deflects,
+            "pred_rms_mm": qr.get("pred_rms_mm"),
         },
-        "wsl_linux": {
+        "wsl2_linux_native": {
             "p50_us": _pct(lin_lats, 0.50),
             "p95_us": _pct(lin_lats, 0.95),
             "p99_us": _pct(lin_lats, 0.99),

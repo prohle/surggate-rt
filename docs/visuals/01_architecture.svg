@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="620" viewBox="0 0 1400 620" font-family="Inter, Segoe UI, Arial, sans-serif">
+  <rect width="1400" height="620" fill="#05080f"/>
+  <text x="40" y="46" fill="#f1f5f9" font-size="24" font-weight="700">SurgGate-RT — architecture and trust boundary</text>
+  <text x="40" y="72" fill="#94a3b8" font-size="14">Host-side pieces are simulation. Only the controller and supervisor run natively on QNX 8.0 (qcc, QEMU x86_64).</text>
+
+  <!-- legend -->
+  <rect x="40" y="92" width="16" height="16" fill="#1e293b" stroke="#64748b"/><text x="64" y="105" fill="#cbd5e1" font-size="13">Host simulation (Windows / Python / browser)</text>
+  <rect x="430" y="92" width="16" height="16" fill="#0c4a6e" stroke="#38bdf8"/><text x="454" y="105" fill="#cbd5e1" font-size="13">Native QNX 8.0 process</text>
+  <rect x="680" y="92" width="16" height="16" fill="#3f2a05" stroke="#f59e0b" stroke-dasharray="3 2"/><text x="704" y="105" fill="#cbd5e1" font-size="13">Simulated actuator state (not hardware)</text>
+
+  <!-- host column -->
+  <rect x="40" y="140" width="330" height="96" rx="10" fill="#1e293b" stroke="#64748b"/>
+  <text x="58" y="170" fill="#f1f5f9" font-size="16" font-weight="700">McSharry ECGSYN</text>
+  <text x="58" y="192" fill="#94a3b8" font-size="13">+ our synthetic mapping to 3D coronary</text>
+  <text x="58" y="212" fill="#94a3b8" font-size="13">motion (test signal, not validated)</text>
+
+  <rect x="40" y="290" width="330" height="96" rx="10" fill="#1e293b" stroke="#64748b"/>
+  <text x="58" y="320" fill="#f1f5f9" font-size="16" font-weight="700">OpenIGTLink v2 TRANSFORM frames</text>
+  <text x="58" y="342" fill="#94a3b8" font-size="13">106 bytes, application-specific packing:</text>
+  <text x="58" y="362" fill="#94a3b8" font-size="13">joints + mode words in rotation block, vessel in translation</text>
+
+  <!-- QNX column -->
+  <rect x="470" y="140" width="470" height="246" rx="10" fill="#0c4a6e" stroke="#38bdf8" stroke-width="2"/>
+  <text x="490" y="170" fill="#e0f2fe" font-size="16" font-weight="700">QNX 8.0 controller (surggate_rt, user-space process)</text>
+  <text x="490" y="198" fill="#bae6fd" font-size="13">1. decode frame, validate (NaN/Inf, size, type, timeout)</text>
+  <text x="490" y="220" fill="#bae6fd" font-size="13">2. alpha-beta predictor, +30 ms, variable dt, stale reset</text>
+  <text x="490" y="242" fill="#bae6fd" font-size="13">3. forward kinematics of the commanded tip (2-link + q3)</text>
+  <text x="490" y="264" fill="#bae6fd" font-size="13">4. project tip out of exclusion volumes (4 mm + 2 mm)</text>
+  <text x="490" y="286" fill="#bae6fd" font-size="13">   around BOTH measured and predicted vessel positions</text>
+  <text x="490" y="314" fill="#bae6fd" font-size="13">5. reply: commanded / corrected clearance, vectors, timing</text>
+  <text x="490" y="344" fill="#7dd3fc" font-size="12">SCHED_FIFO 62 · /dev/surggate/arm resource manager · ClockCycles()</text>
+  <text x="490" y="366" fill="#7dd3fc" font-size="12">Timing spans decode→correction only; QEMU-emulated; not a WCET</text>
+
+  <rect x="470" y="430" width="470" height="110" rx="10" fill="#0c4a6e" stroke="#38bdf8"/>
+  <text x="490" y="460" fill="#e0f2fe" font-size="16" font-weight="700">QNX 8.0 supervisor (surggate_supervisor)</text>
+  <text x="490" y="486" fill="#bae6fd" font-size="13">waitpid() detects exit · writes ESTOP · 50 ms settle · respawns</text>
+  <text x="490" y="508" fill="#bae6fd" font-size="13">controller writes RUN only after its first valid frame</text>
+  <text x="490" y="528" fill="#7dd3fc" font-size="12">All transitions logged with CLOCK_MONOTONIC ms timestamps</text>
+
+  <!-- right column -->
+  <rect x="1040" y="140" width="320" height="96" rx="10" fill="#1e293b" stroke="#64748b"/>
+  <text x="1058" y="170" fill="#f1f5f9" font-size="16" font-weight="700">Simulated 3-DOF instrument</text>
+  <text x="1058" y="192" fill="#94a3b8" font-size="13">commanded tip + corrected tip +</text>
+  <text x="1058" y="212" fill="#94a3b8" font-size="13">correction vector (browser, Three.js)</text>
+
+  <rect x="1040" y="430" width="320" height="110" rx="10" fill="#3f2a05" stroke="#f59e0b" stroke-dasharray="5 3"/>
+  <text x="1058" y="460" fill="#fde68a" font-size="16" font-weight="700">Simulated actuator state</text>
+  <text x="1058" y="486" fill="#fcd34d" font-size="13">/tmp/actuator_state: ESTOP / RUN</text>
+  <text x="1058" y="508" fill="#fcd34d" font-size="13">Deployment requirement: real actuator</text>
+  <text x="1058" y="528" fill="#fcd34d" font-size="13">interfaces must be reachable ONLY via the gate</text>
+
+  <!-- arrows -->
+  <g stroke="#94a3b8" stroke-width="2" fill="none" marker-end="url(#a)">
+    <path d="M205 236 L205 290"/>
+    <path d="M370 338 L470 300"/>
+    <path d="M940 200 L1040 188"/>
+    <path d="M705 386 L705 430"/>
+    <path d="M940 485 L1040 485"/>
+  </g>
+  <defs><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#94a3b8"/></marker></defs>
+  <text x="40" y="590" fill="#64748b" font-size="12">Linux builds of the same C source exist only as a comparison target; they are not part of the deployed architecture.</text>
+</svg>

@@ -1,19 +1,21 @@
 {
   "frames": 100,
   "protocol": "OpenIGTLink v2 TRANSFORM (106 bytes)",
-  "cardiac_model": "PhysioNet ECGSYN (McSharry et al. 2003 3-ODE)",
-  "qnx_8_0_qemu": {
-    "p50_us": 13.13,
-    "p95_us": 15.48,
-    "p99_us": 20.71,
-    "max_us": 20.71,
-    "deflections": 1
+  "cardiac_model": "McSharry ECGSYN-driven synthetic coronary motion (not a validated mechanical model)",
+  "metric": "controller compute time per frame (decode -> correction); QNX emulated in QEMU, Linux native WSL2; not a WCET, not end-to-end",
+  "qnx_8_0_qemu_emulated": {
+    "p50_us": 18.71,
+    "p95_us": 22.63,
+    "p99_us": 25.31,
+    "max_us": 25.31,
+    "deflections": 0,
+    "pred_rms_mm": 0.735
   },
-  "wsl_linux": {
-    "p50_us": 1.1,
-    "p95_us": 1.56,
-    "p99_us": 1.81,
-    "max_us": 1.81,
-    "deflections": 1
+  "wsl2_linux_native": {
+    "p50_us": 0.97,
+    "p95_us": 1.5,
+    "p99_us": 2.02,
+    "max_us": 2.02,
+    "deflections": 0
   }
 }

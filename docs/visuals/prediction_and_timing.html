@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><title>Prediction and timing evidence</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box} html,body{background:#05080f;color:#e2e8f0;font-family:Inter,Segoe UI,Arial,sans-serif}
+body{width:1600px;height:900px;padding:22px 28px}
+h1{font-size:22px} .sub{color:#94a3b8;font-size:13px;margin:4px 0 14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.card{background:#0a101c;border:1px solid #1e293b;border-radius:10px;padding:14px}
+.card h2{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#38bdf8;margin-bottom:8px}
+canvas{width:100%;height:300px;background:#050912;border-radius:6px;display:block}
+table{width:100%;border-collapse:collapse;font-size:12px;margin-top:10px;font-variant-numeric:tabular-nums}
+th,td{padding:5px 6px;border-bottom:1px solid #1e293b;text-align:left} th{color:#64748b;font-size:10px;text-transform:uppercase}
+.cap{color:#94a3b8;font-size:11.5px;line-height:1.55;margin-top:8px}
+.bad{color:#f87171}.good{color:#34d399}.amb{color:#fbbf24}
+</style></head><body>
+<h1>Does the correction prevent intrusion, and how does the timing behave under load?</h1>
+<div class="sub">Both panels are generated from stored JSON artifacts (evidence/fixture_eval.json, benchmarks/results/*.json). Nothing is hard-coded.</div>
+<div class="grid">
+  <div class="card">
+    <h2>1 · True clearance to the vessel 30 ms later (tachycardia trajectory, 1000 frames)</h2>
+    <canvas id="c1" width="740" height="300"></canvas>
+    <table id="t1"></table>
+    <div class="cap" id="cap1"></div>
+  </div>
+  <div class="card">
+    <h2>2 · Standalone periodic wake-up benchmark (1 kHz target, 8 CPU hogs, 5 runs × 500 samples)</h2>
+    <canvas id="c2" width="740" height="300"></canvas>
+    <table id="t2"></table>
+    <div class="cap" id="cap2"></div>
+  </div>
+</div>
+<script>
+(async () => {
+  const ev = await (await fetch('/evidence/fixture_eval.json')).json();
+  const runs = await (await fetch('/api/benchmark_runs')).json();
+  const key = Object.keys(ev.results).find(k => k.startsWith('QNX')) || Object.keys(ev.results)[0];
+  const R = ev.results[key];
+  // ---- panel 1 -------------------------------------------------------------------------
+  const c1 = document.getElementById('c1'), x = c1.getContext('2d');
+  const S = R.tachycardia, series = {
+    'A fixture OFF': [S.A_fixture_off.series.true_clearance_mm, '#ef4444'],
+    'B fixture ON, no prediction': [S.B_fixture_on_no_prediction.series.true_clearance_mm, '#f59e0b'],
+    'C fixture ON + α–β +30 ms': [S.C_fixture_on_prediction.series.true_clearance_mm, '#10b981'],
+  };
+  const lo = -5, hi = 14, W = c1.width, H = c1.height, px = i => 44 + i / 1000 * (W - 56), py = v => H - 22 - (v - lo) / (hi - lo) * (H - 36);
+  x.strokeStyle = '#1e293b'; x.fillStyle = '#64748b'; x.font = '11px sans-serif';
+  [-4, 0, 2, 4, 8, 12].forEach(v => { x.beginPath(); x.moveTo(44, py(v)); x.lineTo(W - 12, py(v)); x.stroke(); x.fillText(v + ' mm', 4, py(v) + 4); });
+  x.strokeStyle = '#ef4444'; x.setLineDash([6, 4]); x.beginPath(); x.moveTo(44, py(0)); x.lineTo(W - 12, py(0)); x.stroke();
+  x.strokeStyle = '#f59e0b'; x.beginPath(); x.moveTo(44, py(2)); x.lineTo(W - 12, py(2)); x.stroke(); x.setLineDash([]);
+  x.fillStyle = '#ef4444'; x.fillText('0 = vessel surface', W - 130, py(0) - 4); x.fillStyle = '#f59e0b'; x.fillText('+2 mm margin', W - 112, py(2) - 4);
+  Object.entries(series).forEach(([n, [s, col]]) => { x.strokeStyle = col; x.lineWidth = 1.4; x.beginPath(); s.forEach((v, i) => i ? x.lineTo(px(i), py(Math.max(lo, Math.min(hi, v)))) : x.moveTo(px(i), py(v))); x.stroke(); });
+  x.lineWidth = 1; let lx = 56; Object.entries(series).forEach(([n, [, col]]) => { x.fillStyle = col; x.fillRect(lx, 8, 10, 10); x.fillStyle = '#cbd5e1'; x.fillText(n, lx + 14, 17); lx += 14 + x.measureText(n).width + 18; });
+  const row = (sc, name, m) => `<tr><td>${sc}</td><td>${name}</td><td class="${m.min_true_clearance_mm < 0 ? 'bad' : 'good'}">${m.min_true_clearance_mm}</td><td>${m.frames_inside_vessel}</td><td>${m.frames_inside_margin}</td><td>${m.position_error_to_future_vessel_mm.rmse} / ${m.position_error_to_future_vessel_mm.max}</td></tr>`;
+  document.getElementById('t1').innerHTML = '<tr><th>Scenario</th><th>Mode</th><th>Min true clr (mm)</th><th>Frames inside vessel</th><th>Frames &lt; 2 mm</th><th>Pos. error RMSE / max (mm)</th></tr>' +
+    ['normal_72bpm', 'tachycardia'].map(sc => ['A_fixture_off', 'B_fixture_on_no_prediction', 'C_fixture_on_prediction'].map(m => row(sc === 'normal_72bpm' ? '72 bpm' : 'tachy', m.replace(/_/g, ' ').replace('fixture ', ''), R[sc][m])).join('')).join('');
+  document.getElementById('cap1').innerHTML = `Same QNX 8.0 process (${key}), same synthetic ECGSYN-driven trajectory, only the two mode words change. True clearance uses the vessel position 30 ms after each frame (assumed actuation delay). ` +
+    `The correction reduces intrusion substantially but does <b>not</b> eliminate it under a 30 ms delay, and the α–β predictor has a <b>larger</b> position error than using the measured position alone; its benefit here is fewer frames inside the 2 mm margin. Simulated geometry, synthetic motion.`;
+  // ---- panel 2 -------------------------------------------------------------------------
+  const names = { qnx_sched_fifo_qemu: 'QNX SCHED_FIFO 62 · QEMU', qnx_default_qemu: 'QNX default prio · QEMU', linux_default_wsl: 'Linux SCHED_OTHER · WSL2', linux_sched_fifo_wsl: 'Linux SCHED_FIFO (not applied)' };
+  const by = {}; runs.forEach(r => (by[r.config] = by[r.config] || []).push(r));
+  const cfgs = Object.keys(names).filter(k => by[k]);
+  const c2 = document.getElementById('c2'), y = c2.getContext('2d'), W2 = c2.width, H2 = c2.height;
+  const lg = v => Math.log10(Math.max(v, 10)), lmin = 1, lmax = 7.2, gx = v => 190 + (lg(v) - lmin) / (lmax - lmin) * (W2 - 205);
+  y.font = '11px sans-serif'; y.strokeStyle = '#1e293b'; y.fillStyle = '#64748b';
+  [10, 100, 1000, 10000, 100000, 1000000, 10000000].forEach(v => { y.beginPath(); y.moveTo(gx(v), 8); y.lineTo(gx(v), H2 - 24); y.stroke(); y.fillText(v >= 1000 ? (v / 1000) + ' ms' : v + ' µs', gx(v) - 14, H2 - 8); });
+  y.strokeStyle = '#ef4444'; y.setLineDash([5, 4]); y.beginPath(); y.moveTo(gx(2000), 8); y.lineTo(gx(2000), H2 - 24); y.stroke(); y.setLineDash([]);
+  y.fillStyle = '#f87171'; y.fillText('2 ms deadline', gx(2000) + 4, 18);
+  cfgs.forEach((k, i) => {
+    const yy = 44 + i * 62; y.fillStyle = '#cbd5e1'; y.fillText(names[k], 6, yy + 4);
+    by[k].forEach((r, j) => {
+      y.fillStyle = by[k][0].sched_applied ? (k.startsWith('qnx') ? '#38bdf8' : '#94a3b8') : '#475569';
+      y.beginPath(); y.arc(gx(r.p99_jitter_us), yy - 8 + j * 3, 4, 0, 6.3); y.fill();
+      y.strokeStyle = y.fillStyle; y.beginPath(); y.moveTo(gx(r.p99_jitter_us), yy - 8 + j * 3); y.lineTo(gx(r.max_jitter_us), yy - 8 + j * 3); y.stroke();
+    });
+  });
+  y.fillStyle = '#64748b'; y.fillText('dot = run p99, line extends to run max (log scale)', 190, H2 - 36);
+  const med = a => { const s = [...a].sort((p, q) => p - q); return s[Math.floor(s.length / 2)]; };
+  document.getElementById('t2').innerHTML = '<tr><th>Config</th><th>Policy applied</th><th>p50 med (µs)</th><th>p99 min / med / max (µs)</th><th>Runs with &gt;2 ms misses</th></tr>' +
+    cfgs.map(k => { const a = by[k]; return `<tr><td>${names[k]}</td><td class="${a[0].sched_applied ? 'good' : 'bad'}">${a[0].sched_applied ? 'yes' : 'NO (EPERM)'}</td><td>${med(a.map(r => r.p50_jitter_us)).toFixed(0)}</td><td>${Math.min(...a.map(r => r.p99_jitter_us)).toFixed(0)} / ${med(a.map(r => r.p99_jitter_us)).toFixed(0)} / ${Math.max(...a.map(r => r.p99_jitter_us)).toFixed(0)}</td><td>${a.filter(r => r.deadline_misses_2ms > 0).length}/${a.length}</td></tr>`; }).join('');
+  document.getElementById('cap2').innerHTML = `Metric: wake-up lateness vs an absolute 1 ms schedule; deadline = lateness &gt; 2 ms. ${runs[0].samples} samples/run, ${runs[0].cpu_hogs} CPU hogs. QNX runs inside QEMU (2 vCPU) on the same WSL2 host that runs Linux natively, so this is <b>not</b> an apples-to-apples OS comparison, ` +
+    `and it is a standalone scheduling benchmark, not a surgical-control WCET. In this setup QNX SCHED_FIFO shows <b>no</b> tail-latency advantage (QEMU host scheduling dominates). A valid comparison needs identical hardware and a real-time class on both systems.`;
+})();
+</script></body></html>

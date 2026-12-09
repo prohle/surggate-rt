@@ -6,17 +6,18 @@ on:
   pull_request:
 
 jobs:
-  build-and-test:
+  linux-build-and-test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Compile Dual-Target Surgical Kernel (Linux gcc)
-        run: cd qnx && make linux
-      - name: Start Linux SurgGate-RT & Run End-to-End OpenIGTLink Tests
+      - name: Build Linux controller, supervisor and benchmark (qcc builds need the QNX SDP, skipped here)
+        run: bash qnx/build.sh
+      - name: Start Linux controller and run unit tests + live edge cases (same C source as the QNX build)
         run: |
           ./qnx/build/linux/surggate_rt_linux 18945 &
           sleep 1
           python -m unittest discover -s tests -v
+          python tests/test_edge_cases.py 18945
