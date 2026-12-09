@@ -383,47 +383,55 @@
     function startTAVR() {
       if (tavrTimer) clearInterval(tavrTimer);
       sendHeartCmd('expose_inside');
+      sendHeartCmd('tavr_stage', { reset: true, wire: 0, cath: 0, balloon: 0, seated: false });
       sendHeartCmd('cam_focus', 'macro');
       lastSpokenAt = 0;
-      speak('Phase 1. Extra-stiff guidewire placed in left ventricular apex. Advancing crimped valve across aortic arch.');
+      speak('Step 1. Advancing extra-stiff guidewire up the aortic arch into the left ventricle.');
       let step = 0;
       tavrTimer = setInterval(() => {
         step++;
-        if (step <= 20) {
-          // Phase 1-2: Retrograde advance across Aortic Arch -> Aortic Annulus Landing Zone
-          const t = step / 20;
-          preset(+(35 - 24 * t).toFixed(1), +(38 - 22 * t).toFixed(1), +(4 - 5 * t).toFixed(1));
-          sendHeartCmd('tavr_deploy', 0.08);
-        } else if (step <= 38) {
-          // Phase 3: Co-planar 15/85 Landing Zone alignment + QNX 8.0 Coronary Ostia guard
-          if (step === 21) { lastSpokenAt = 0; speak('Phase 3. Aligning 15 85 landing zone at aortic annulus. QNX 8.0 guarding coronary ostia.'); }
-          preset(11.5, 16.0, -1.0);
-          sendHeartCmd('tavr_deploy', 0.18);
-        } else if (step <= 68) {
-          // Phase 4-5: Rapid Ventricular Pacing (165 BPM) + Controlled Balloon Inflation & Valve Deployment
-          if (step === 39) {
+        if (step <= 22) {
+          // Step 1: Guidewire visibly traverses up descending aorta -> arch -> LV apex
+          sendHeartCmd('tavr_stage', { wire: step / 22, cath: 0, balloon: 0, seated: false });
+        } else if (step <= 46) {
+          // Step 2: Blue catheter + crimped stent-valve visibly travel along arch to aortic annulus
+          if (step === 23) { lastSpokenAt = 0; speak('Step 2. Tracking crimped valve over guidewire across aortic arch to landing zone.'); }
+          const u = (step - 22) / 24;
+          preset(+(35 - 23.5 * u).toFixed(1), +(38 - 22 * u).toFixed(1), +(4 - 5 * u).toFixed(1));
+          sendHeartCmd('tavr_stage', { wire: 1, cath: u, balloon: 0, seated: false });
+        } else if (step <= 72) {
+          // Step 3: Rapid Ventricular Pacing (165 BPM) + Balloon visibly blows up, expanding stent & pushing calcified leaflets
+          if (step === 47) {
             setPacing(true);
             lastSpokenAt = 0;
-            speak('Phase 4. Rapid ventricular pacing active at 165 BPM. Inflating balloon and deploying cobalt-chromium stent valve.');
+            speak('Step 3. Rapid ventricular pacing at 165 BPM. Inflating balloon to expand valve and displace calcified leaflets.');
           }
-          const dep = 0.18 + ((step - 38) / 30) * 0.82;
-          sendHeartCmd('tavr_deploy', dep);
-        } else if (step <= 90) {
-          // Phase 6: Balloon deflation, pace cessation, catheter retrieval & coronary patency check
-          if (step === 69) {
+          const b = (step - 46) / 26;
+          sendHeartCmd('tavr_stage', { wire: 1, cath: 1, balloon: b, seated: true });
+        } else if (step <= 86) {
+          // Step 4: Balloon visibly deflates & pacing stops
+          if (step === 73) {
             setPacing(false);
+            lastSpokenAt = 0;
+            speak('Step 4. Deflating balloon. Normal sinus rhythm restored.');
+          }
+          const b = Math.max(0, 1 - (step - 72) / 14);
+          sendHeartCmd('tavr_stage', { wire: 1, cath: 1, balloon: b, seated: true });
+        } else if (step <= 108) {
+          // Step 5: Blue catheter + guidewire smoothly retract back out along arch, leaving expanded valve seated
+          if (step === 87) {
             sendHeartCmd('cam_focus', 'overview');
             lastSpokenAt = 0;
-            speak('Phase 6. Balloon deflated. Normal sinus rhythm restored. Retrieving delivery catheter. Coronary ostia patent.');
+            speak('Step 5. Retracting delivery catheter. Prosthetic aortic valve seated. Coronary ostia patent.');
           }
-          const t = (step - 68) / 22;
-          preset(+(11.5 + 23.5 * t).toFixed(1), +(16.0 + 22.0 * t).toFixed(1), +(-1.0 + 5.0 * t).toFixed(1));
-          sendHeartCmd('tavr_deploy', 1.0);
+          const u = Math.max(0, 1 - (step - 86) / 22);
+          preset(+(11.5 + 23.5 * (1 - u)).toFixed(1), +(16 + 22 * (1 - u)).toFixed(1), +(-1 + 5 * (1 - u)).toFixed(1));
+          sendHeartCmd('tavr_stage', { wire: u, cath: u, balloon: 0, seated: true });
         } else {
           clearInterval(tavrTimer);
           tavrTimer = null;
         }
-      }, 115);
+      }, 110);
     }
 
     function preset(q1, q2, q3) {

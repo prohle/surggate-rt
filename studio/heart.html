@@ -2794,7 +2794,7 @@ if (location.search.indexOf('embed=1') >= 0) {
 (function() {
   let sgGroup = null, sgShaft = null, sgWrist = null, sgJawL = null, sgJawR = null;
   let sgGhostTip = null, sgDeflectLine = null, sgZone = null, sgHalo = null;
-  let sgStent = null, sgCutRing = null, sgBalloon = null, sgCalcified = null, sgStentDeploy = 0.0;
+  let sgStent = null, sgCutRing = null, sgBalloon = null, sgCalcified = null, sgArchCurve = null, sgCatheter = null, sgGuidewire = null, sgStentDeploy = 0.0;
   let sgCalloutSvg = null, sgCalloutLine = null, sgCalloutDot = null, sgCalloutBox = null, sgLabelsVisible = false;
   const TROCAR = new THREE.Vector3(3.1, 2.2, 3.6);
   const UP = new THREE.Vector3(0, 1, 0);
@@ -2833,31 +2833,37 @@ if (location.search.indexOf('embed=1') >= 0) {
     sgHalo.position.copy(sgZone.position);
     sgGroup.add(sgHalo);
 
-    // 2. Curved Blue Transfemoral TAVR Delivery Catheter (entering via Aortic Arch -> Aortic Root)
-    const archCurve = new THREE.CatmullRomCurve3([
+    // 2. Curved Blue Transfemoral TAVR Delivery Catheter Path (Descending Aorta -> Aortic Arch -> Aortic Annulus)
+    sgArchCurve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(-1.35, -1.6, -0.4),
       new THREE.Vector3(-1.15, 1.35, 0.15),
       new THREE.Vector3(-0.35, 2.15, 0.55),
       new THREE.Vector3(0.28, 1.55, 0.95),
       new THREE.Vector3(0.20, 0.42, 1.55)
     ]);
-    const catheter = new THREE.Mesh(
-      new THREE.TubeGeometry(archCurve, 40, 0.095, 14, false),
+    sgCatheter = new THREE.Mesh(
+      new THREE.TubeGeometry(sgArchCurve, 40, 0.095, 14, false),
       new THREE.MeshStandardMaterial({ color: 0x2563eb, emissive: 0x1d4ed8, emissiveIntensity: 0.25, roughness: 0.28, metalness: 0.2 })
     );
-    sgGroup.add(catheter);
+    sgCatheter.geometry.setDrawRange(0, 0); // Starts retracted; grows along arch during traversal!
+    sgGroup.add(sgCatheter);
 
-    // Metallic Guidewire extending from catheter tip into Left Ventricle apex
+    // Metallic Guidewire extending from descending aorta -> arch -> Left Ventricle apex
     const wireCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-1.35, -1.6, -0.4),
+      new THREE.Vector3(-1.15, 1.35, 0.15),
+      new THREE.Vector3(-0.35, 2.15, 0.55),
+      new THREE.Vector3(0.28, 1.55, 0.95),
       new THREE.Vector3(0.20, 0.42, 1.55),
       new THREE.Vector3(0.05, -0.45, 1.35),
       new THREE.Vector3(-0.22, -1.25, 1.15)
     ]);
-    const guidewire = new THREE.Mesh(
-      new THREE.TubeGeometry(wireCurve, 20, 0.022, 8, false),
-      new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.95, roughness: 0.15 })
+    sgGuidewire = new THREE.Mesh(
+      new THREE.TubeGeometry(wireCurve, 50, 0.026, 8, false),
+      new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0x94a3b8, emissiveIntensity: 0.3, metalness: 0.95, roughness: 0.15 })
     );
-    sgGroup.add(guidewire);
+    sgGuidewire.geometry.setDrawRange(0, 0); // Starts retracted; traverses first!
+    sgGroup.add(sgGuidewire);
 
     // 3. Articulated Carbon-Fiber & Titanium Robotic Shaft (secondary EndoWrist control arm)
     sgShaft = new THREE.Mesh(
@@ -3006,6 +3012,53 @@ if (location.search.indexOf('embed=1') >= 0) {
             if (f >= 30) clearInterval(glide);
           }, 25);
         }
+      }
+      if (d.cmd === 'tavr_stage') {
+        ensureSurgArm();
+        const s = d.value || {};
+        // 1. Guidewire traversal (0..1)
+        if (sgGuidewire && typeof s.wire === 'number') {
+          const totalIdx = sgGuidewire.geometry.index ? sgGuidewire.geometry.index.count : sgGuidewire.geometry.attributes.position.count;
+          sgGuidewire.geometry.setDrawRange(0, Math.floor(totalIdx * Math.max(0, Math.min(1, s.wire))));
+        }
+        // 2. Blue catheter traversal along aortic arch (0..1)
+        if (sgCatheter && sgArchCurve && typeof s.cath === 'number') {
+          const u = Math.max(0, Math.min(1, s.cath));
+          const totalIdx = sgCatheter.geometry.index ? sgCatheter.geometry.index.count : sgCatheter.geometry.attributes.position.count;
+          sgCatheter.geometry.setDrawRange(0, Math.floor(totalIdx * u));
+          if (sgStent && !s.seated) {
+            sgStent.visible = u > 0.05;
+            sgStent.position.copy(sgArchCurve.getPointAt(u));
+            const tan = sgArchCurve.getTangentAt(u);
+            sgStent.quaternion.setFromUnitVectors(UP, tan);
+            sgStent.scale.set(0.26, 0.65, 0.26);
+          }
+        }
+        // 3. Balloon inflation & stent expansion at aortic annulus (0..1)
+        if (typeof s.balloon === 'number') {
+          const b = Math.max(0, Math.min(1, s.balloon));
+          if (sgStent && s.seated) {
+            sgStent.visible = true;
+            sgStent.position.set(0.20, 0.42, 1.55);
+            sgStent.quaternion.identity();
+            const sc = 0.28 + Math.max(sgStentDeploy, b) * 0.72;
+            sgStentDeploy = Math.max(sgStentDeploy, b);
+            sgStent.scale.set(sc, 0.65 + sgStentDeploy * 0.35, sc);
+          }
+          if (sgBalloon) {
+            sgBalloon.visible = b > 0.05;
+            const bsc = 0.22 + b * 0.85;
+            sgBalloon.scale.set(bsc, 1.0, bsc);
+          }
+          if (sgCalcified) {
+            const rad = 0.22 + sgStentDeploy * 0.38;
+            sgCalcified.children.forEach(cLeaf => {
+              const ang = cLeaf.userData.ang || 0;
+              cLeaf.position.set(Math.cos(ang) * rad, 0, Math.sin(ang) * rad);
+            });
+          }
+        }
+        if (s.reset) { sgStentDeploy = 0; }
       }
       if (d.cmd === 'tavr_deploy') {
         ensureSurgArm();
