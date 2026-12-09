@@ -66,6 +66,9 @@ class SurgGateHandler(BaseHTTPRequestHandler):
         if path == "/heart.html":
             self._send(200, (STUDIO_DIR / "heart.html").read_bytes(), "text/html; charset=utf-8")
             return
+        if path == "/tavr_scene.html":
+            self._send(200, (STUDIO_DIR / "tavr_scene.html").read_bytes(), "text/html; charset=utf-8")
+            return
         if path == "/api/tick":
             c = HEART.step(dt=0.02)
             frame = pack_openigtlink_transform(
