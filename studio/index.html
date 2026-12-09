@@ -377,8 +377,9 @@
     function startTAVR() {
       if (tavrTimer) clearInterval(tavrTimer);
       sendHeartCmd('expose_inside');
+      sendHeartCmd('cam_focus', 'macro');
       lastSpokenAt = 0;
-      speak('Starting transcatheter aortic valve replacement. Advancing robotic delivery arm into aortic root.');
+      speak('Starting transcatheter aortic valve replacement. Zooming to aortic annulus. Advancing robotic delivery arm.');
       let step = 0;
       tavrTimer = setInterval(() => {
         step++;
@@ -399,7 +400,10 @@
           sendHeartCmd('tavr_deploy', dep);
         } else if (step <= 95) {
           // Phase 4: Retract robotic delivery arm, leaving deployed valve seated
-          if (step === 76) { lastSpokenAt = 0; speak('Valve seated. Retracting robotic delivery arm. Zero coronary breaches.'); }
+          if (step === 76) {
+            sendHeartCmd('cam_focus', 'overview');
+            lastSpokenAt = 0; speak('Valve seated. Retracting robotic delivery arm. Zero coronary breaches.');
+          }
           const t = (step - 75) / 20;
           preset(+(11.5 + 23.5 * t).toFixed(1), +(16.0 + 22.0 * t).toFixed(1), +(-1.0 + 5.0 * t).toFixed(1));
           sendHeartCmd('tavr_deploy', 1.0);
