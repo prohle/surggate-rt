@@ -101,6 +101,8 @@
       </div>
       <div class="header-actions">
         <span id="fixturePill" class="status-pill">VIRTUAL FIXTURE ARMED</span>
+        <button id="btnLabels" onclick="toggleLabels()">Labels: ON</button>
+        <button id="btnVoice" class="primary" onclick="toggleVoice()">Voice: ON</button>
         <button id="btnArr" class="danger" onclick="toggleArr()">Inject Arrhythmia</button>
       </div>
     </header>
@@ -149,7 +151,7 @@
       <!-- CENTER STAGE: Unobstructed 3D Anatomical Heart & Surgical Intervention -->
       <main>
         <iframe id="heartFrame" src="/heart.html?embed=1"></iframe>
-        <div class="viewport-badge">
+        <div id="viewportBadge" class="viewport-badge">
           <div class="vb-item"><span>Clearance</span><b id="vbClear" class="ok">-- mm</b></div>
           <div class="vb-item"><span>QNX Virtual Fixture</span><b id="vbState" class="ok">CLEAR</b></div>
           <div class="vb-item"><span>Heart Rate</span><b id="vbHr">72.0 BPM</b></div>
@@ -199,11 +201,41 @@
       ctx.stroke();
     }
 
+    let labelsOn = true, voiceOn = true, wasDeflected = false, lastSpokenAt = 0;
+
+    function speak(text) {
+      if (!voiceOn || !('speechSynthesis' in window)) return;
+      const now = Date.now();
+      if (now - lastSpokenAt < 1800) return;
+      lastSpokenAt = now;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.rate = 1.05; u.pitch = 1.0;
+      window.speechSynthesis.speak(u);
+    }
+
+    function toggleLabels() {
+      labelsOn = !labelsOn;
+      document.getElementById('viewportBadge').style.display = labelsOn ? 'flex' : 'none';
+      document.getElementById('btnLabels').textContent = labelsOn ? 'Labels: ON' : 'Labels: OFF';
+      speak(labelsOn ? 'Viewport labels enabled.' : 'Viewport labels hidden.');
+    }
+
+    function toggleVoice() {
+      voiceOn = !voiceOn;
+      document.getElementById('btnVoice').textContent = voiceOn ? 'Voice: ON' : 'Voice: OFF';
+      document.getElementById('btnVoice').className = voiceOn ? 'primary' : '';
+      if (voiceOn) { lastSpokenAt = 0; speak('Voice announcements active.'); }
+      else if ('speechSynthesis' in window) { window.speechSynthesis.cancel(); }
+    }
+
     function preset(q1, q2, q3) {
       document.getElementById('q1').value = q1;
       document.getElementById('q2').value = q2;
       document.getElementById('q3').value = q3;
       sendJoints();
+      lastSpokenAt = 0;
+      speak(`Moving surgical arm to azimuth ${q1} degrees, pitch ${q2} degrees.`);
     }
 
     async function sendJoints() {
@@ -217,6 +249,8 @@
     async function toggleArr() {
       const r = await (await fetch('/api/arrhythmia', { method: 'POST' })).json();
       document.getElementById('btnArr').textContent = r.arrhythmia ? 'Stop Arrhythmia (ACTIVE)' : 'Inject Arrhythmia';
+      lastSpokenAt = 0;
+      speak(r.arrhythmia ? 'Arrhythmia spike injected. Predictive Kalman tracking active.' : 'Normal sinus rhythm restored.');
     }
 
     async function loop() {
@@ -244,10 +278,13 @@
         if (q.deflected) {
           pill.className = 'status-pill warn'; pill.textContent = 'QNX DEFLECTING BLADE';
           vbSt.className = 'warn'; vbSt.textContent = 'DEFLECTED SAFE';
+          if (!wasDeflected) speak('Warning. QNX virtual fixture active. Surgical blade deflected safe.');
         } else {
           pill.className = 'status-pill'; pill.textContent = 'VIRTUAL FIXTURE ARMED';
           vbSt.className = 'ok'; vbSt.textContent = 'CLEAR';
+          if (wasDeflected) speak('Coronary clearance restored.');
         }
+        wasDeflected = !!q.deflected;
 
         document.getElementById('benchBody').innerHTML = `
           <tr><td><b>QNX 8.0</b></td><td>${d.qnx_stats.p50}us</td><td>${d.qnx_stats.p99}us</td><td>${d.qnx_stats.max}us</td><td class="${q.deflected ? 'warn' : 'ok'}">${q.deflected ? 'DEFLECT' : 'CLEAR'}</td></tr>
