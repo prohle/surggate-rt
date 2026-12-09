@@ -53,6 +53,24 @@
     .vb-item span { color: var(--muted); font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.08em; }
     .vb-item b { font-variant-numeric: tabular-nums; font-size: 12px; }
 
+    .narrator {
+      position: absolute; bottom: 14px; left: 14px; right: 14px;
+      display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;
+      pointer-events: none; z-index: 30;
+    }
+    .nar-box {
+      background: rgba(7,11,20,0.78); backdrop-filter: blur(12px);
+      border: 1px solid var(--border); border-radius: 9px; padding: 9px 12px;
+    }
+    .nar-box .n-tag { font-size: 9.5px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 3px; }
+    .nar-box .n-txt { font-size: 11.5px; color: var(--text); line-height: 1.35; }
+    .nar-fail { border-color: rgba(239,68,68,0.45); }
+    .nar-fail .n-tag { color: #f87171; }
+    .nar-act { border-color: rgba(245,158,11,0.45); }
+    .nar-act .n-tag { color: #fbbf24; }
+    .nar-save { border-color: rgba(16,185,129,0.45); }
+    .nar-save .n-tag { color: #34d399; }
+
     /* Panels & Controls */
     .section-title { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
     .card { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
@@ -192,6 +210,11 @@
           <div class="vb-item"><span>Heart Rate</span><b id="vbHr">72.0 BPM</b></div>
           <div class="vb-item"><span>QNX p99</span><b id="vbLat">-- us</b></div>
         </div>
+        <div id="narratorBar" class="narrator">
+          <div class="nar-box nar-fail"><div class="n-tag">1. Hazard / Failure</div><div id="narFail" class="n-txt">No active hazard — safe corridor.</div></div>
+          <div class="nar-box nar-act"><div class="n-tag">2. QNX 8.0 Action</div><div id="narAct" class="n-txt">Monitoring OpenIGTLink v2 @ SCHED_FIFO p62.</div></div>
+          <div class="nar-box nar-save"><div class="n-tag">3. Saved / Corrected</div><div id="narSave" class="n-txt">Coronary artery intact (0 breaches).</div></div>
+        </div>
       </main>
 
       <!-- RIGHT PANEL: Clinical Telemetry & QNX 8.0 vs. Linux Proof -->
@@ -327,6 +350,7 @@
     function toggleLabels() {
       labelsOn = !labelsOn;
       document.getElementById('viewportBadge').style.display = labelsOn ? 'flex' : 'none';
+      document.getElementById('narratorBar').style.display = labelsOn ? 'grid' : 'none';
       document.getElementById('btnLabels').textContent = labelsOn ? 'Labels: ON' : 'Labels: OFF';
       document.getElementById('heartFrame')?.contentWindow?.postMessage({ type: 'heart_cmd', cmd: 'labels', value: labelsOn }, '*');
       speak(labelsOn ? 'Viewport labels enabled.' : 'Viewport labels hidden.');
@@ -401,6 +425,27 @@
           if (wasDeflected) speak('Coronary clearance restored.');
         }
         wasDeflected = !!q.deflected;
+
+        const narFail = document.getElementById('narFail');
+        const narAct = document.getElementById('narAct');
+        const narSave = document.getElementById('narSave');
+        if (bypassQnx && q.deflected) {
+          narFail.textContent = 'CRITICAL: Unguarded scalpel pierced LAD Coronary Artery (0.00 mm)!';
+          narAct.textContent = 'DISABLED (BEFORE MODE) — No QNX virtual-fixture intervention.';
+          narSave.textContent = 'NOT SAVED — Coronary hemorrhage risk without QNX 8.0.';
+        } else if (q.deflected) {
+          narFail.textContent = `HAZARD: Commanded blade entered 6.0 mm coronary no-cut zone${c.arrhythmia ? ' during arrhythmia' : ''}.`;
+          narAct.textContent = `QNX 8.0 SCHED_FIFO p62 + 30 ms Kalman predictor deflected tooltip in ${q.latency_us} us.`;
+          narSave.textContent = `SAVED: LAD Coronary Artery protected at ${q.clearance_mm} mm safe margin (0 breaches).`;
+        } else if (c.arrhythmia) {
+          narFail.textContent = `HAZARD: Sudden tachycardia/arrhythmia (${c.heart_rate_bpm} BPM) accelerating vessel motion.`;
+          narAct.textContent = 'QNX 8.0 Kalman predictor tracking beat 30 ms ahead via OpenIGTLink v2.';
+          narSave.textContent = `PROTECTED: Safe ${q.clearance_mm} mm clearance maintained through arrhythmia.`;
+        } else {
+          narFail.textContent = 'No active collision — surgical arm in safe approach corridor.';
+          narAct.textContent = `QNX 8.0 /dev/surggate/arm verifying every 106-byte OpenIGTLink frame (${q.latency_us} us).`;
+          narSave.textContent = `INTACT: ${q.clearance_mm} mm coronary clearance · 0 breaches · 0 deadline misses.`;
+        }
 
         // Update Left-Panel Active Surgical Contact / Proximity Anatomy Card
         const zCard = document.getElementById('anatomyCard');
