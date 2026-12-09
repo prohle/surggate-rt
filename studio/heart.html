@@ -2865,31 +2865,21 @@ if (location.search.indexOf('embed=1') >= 0) {
     sgGuidewire.geometry.setDrawRange(0, 0); // Starts retracted; traverses first!
     sgGroup.add(sgGuidewire);
 
-    // 3. Articulated Carbon-Fiber & Titanium Robotic Shaft (secondary EndoWrist control arm)
+    // 3. Secondary straight shaft hidden in Transfemoral TAVR mode (catheter + guidewire traverse the Aortic Arch)
     sgShaft = new THREE.Mesh(
       new THREE.CylinderGeometry(0.065, 0.075, 1.0, 14),
       new THREE.MeshStandardMaterial({ color: 0x64748b, emissive: 0x0f172a, metalness: 0.85, roughness: 0.2 })
     );
+    sgShaft.visible = false;
     sgGroup.add(sgShaft);
 
-    // 4. EndoWrist Titanium Micro-Joint + Dual Micro-Scalpel/Forceps Jaws
+    // 4. Hidden in Transfemoral TAVR mode
     sgWrist = new THREE.Group();
-    const clevis = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.13, 0.11, 0.30, 16),
-      new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0x334155, metalness: 0.92, roughness: 0.12 })
-    );
-    sgWrist.add(clevis);
-
+    sgWrist.visible = false;
     const jawMat = new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x059669, emissiveIntensity: 0.45, metalness: 0.8, roughness: 0.18 });
     sgJawL = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.48, 12), jawMat);
-    sgJawL.position.set(-0.06, -0.34, 0);
-    sgJawL.rotation.z = Math.PI - 0.15;
-    sgWrist.add(sgJawL);
-
     sgJawR = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.48, 12), jawMat);
-    sgJawR.position.set(0.06, -0.34, 0);
-    sgJawR.rotation.z = Math.PI + 0.15;
-    sgWrist.add(sgJawR);
+    sgWrist.add(sgJawL, sgJawR);
     sgGroup.add(sgWrist);
 
     // 5. Ghost Commanded Tooltip + Deflection Vector
