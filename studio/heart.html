@@ -134,6 +134,13 @@
   </style>
 </head>
 <body>
+<script>
+if (location.search.indexOf('embed=1') >= 0) {
+  const st = document.createElement('style');
+  st.textContent = '#ui,#hud,.panel,.controls,#controls,#sidebar,#overlay,#legend,#ecg-container,#header,header,aside,.hud,.ui-panel,.floating-panel,div[id*="panel"],div[class*="panel"]{display:none!important;}';
+  document.head.appendChild(st);
+}
+</script>
 
   <!-- 3D Viewport -->
   <div id="canvas-container"></div>
