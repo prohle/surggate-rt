@@ -2792,7 +2792,7 @@ if (location.search.indexOf('embed=1') >= 0) {
   let sgGhostTip = null, sgDeflectLine = null, sgZone = null, sgHalo = null;
   let sgStent = null, sgCutRing = null, sgStentDeploy = 0.0;
   let sgCalloutSvg = null, sgCalloutLine = null, sgCalloutDot = null, sgCalloutBox = null, sgLabelsVisible = true;
-  const TROCAR = new THREE.Vector3(2.85, 1.95, 2.95);
+  const TROCAR = new THREE.Vector3(3.1, 2.2, 3.6);
   const UP = new THREE.Vector3(0, 1, 0);
 
   function ensureCallout() {
@@ -2815,58 +2815,58 @@ if (location.search.indexOf('embed=1') >= 0) {
 
     // 1. Coronary No-Cut Virtual-Fixture Volume + Pulsing Safety Halo
     sgZone = new THREE.Mesh(
-      new THREE.SphereGeometry(0.42, 24, 24),
-      new THREE.MeshBasicMaterial({ color: 0xef4444, wireframe: true, transparent: true, opacity: 0.35 })
+      new THREE.SphereGeometry(0.62, 24, 24),
+      new THREE.MeshBasicMaterial({ color: 0xef4444, wireframe: true, transparent: true, opacity: 0.42 })
     );
-    sgZone.position.set(0.65, 0.25, 1.35);
+    sgZone.position.set(0.55, 0.25, 1.65);
     sgGroup.add(sgZone);
 
     sgHalo = new THREE.Mesh(
-      new THREE.TorusGeometry(0.45, 0.018, 12, 36),
-      new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.7 })
+      new THREE.TorusGeometry(0.68, 0.035, 14, 40),
+      new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.85 })
     );
     sgHalo.position.copy(sgZone.position);
     sgGroup.add(sgHalo);
 
-    // 2. Trocar / Robotic Entry Cannula
+    // 2. Trocar / Robotic Entry Cannula (prominent surgical steel)
     const trocar = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.085, 0.085, 0.45, 16),
-      new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.85, roughness: 0.2 })
+      new THREE.CylinderGeometry(0.18, 0.18, 0.75, 20),
+      new THREE.MeshStandardMaterial({ color: 0xcbd5e1, emissive: 0x1e293b, metalness: 0.9, roughness: 0.18 })
     );
     trocar.position.copy(TROCAR);
     sgGroup.add(trocar);
 
-    // 3. Articulated Carbon-Fiber Robotic Shaft
+    // 3. Articulated Carbon-Fiber & Titanium Robotic Shaft
     sgShaft = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.032, 0.038, 1.0, 14),
-      new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7, roughness: 0.3 })
+      new THREE.CylinderGeometry(0.085, 0.095, 1.0, 16),
+      new THREE.MeshStandardMaterial({ color: 0x64748b, emissive: 0x0f172a, metalness: 0.8, roughness: 0.22 })
     );
     sgGroup.add(sgShaft);
 
     // 4. EndoWrist Titanium Micro-Joint + Dual Micro-Scalpel/Forceps Jaws
     sgWrist = new THREE.Group();
     const clevis = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.048, 0.042, 0.14, 12),
-      new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.9, roughness: 0.15 })
+      new THREE.CylinderGeometry(0.13, 0.11, 0.30, 16),
+      new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0x334155, metalness: 0.92, roughness: 0.12 })
     );
     sgWrist.add(clevis);
 
-    const jawMat = new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x064e3b, metalness: 0.8, roughness: 0.2 });
-    sgJawL = new THREE.Mesh(new THREE.ConeGeometry(0.024, 0.24, 8), jawMat);
-    sgJawL.position.set(-0.025, -0.16, 0);
-    sgJawL.rotation.z = Math.PI - 0.12;
+    const jawMat = new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x059669, emissiveIntensity: 0.45, metalness: 0.8, roughness: 0.18 });
+    sgJawL = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.48, 12), jawMat);
+    sgJawL.position.set(-0.06, -0.34, 0);
+    sgJawL.rotation.z = Math.PI - 0.15;
     sgWrist.add(sgJawL);
 
-    sgJawR = new THREE.Mesh(new THREE.ConeGeometry(0.024, 0.24, 8), jawMat);
-    sgJawR.position.set(0.025, -0.16, 0);
-    sgJawR.rotation.z = Math.PI + 0.12;
+    sgJawR = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.48, 12), jawMat);
+    sgJawR.position.set(0.06, -0.34, 0);
+    sgJawR.rotation.z = Math.PI + 0.15;
     sgWrist.add(sgJawR);
     sgGroup.add(sgWrist);
 
-    // 5. Ghost Commanded Tooltip (shows where unguarded scalpel WOULD have cut) + Deflection Vector
+    // 5. Ghost Commanded Tooltip + Deflection Vector
     sgGhostTip = new THREE.Mesh(
-      new THREE.SphereGeometry(0.075, 14, 14),
-      new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.65 })
+      new THREE.SphereGeometry(0.14, 16, 16),
+      new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.78 })
     );
     sgGhostTip.visible = false;
     sgGroup.add(sgGhostTip);
@@ -2879,34 +2879,34 @@ if (location.search.indexOf('embed=1') >= 0) {
     // 6. Realistic Prosthetic Transcatheter Aortic Stent-Valve (nitinol lattice + 3 pericardial leaflets)
     sgStent = new THREE.Group();
     const stentMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.42, 0.42, 0.56, 20, 6, true),
-      new THREE.MeshStandardMaterial({ color: 0xe2e8f0, emissive: 0x0284c7, emissiveIntensity: 0.35, wireframe: true, metalness: 0.95, roughness: 0.12 })
+      new THREE.CylinderGeometry(0.55, 0.55, 0.72, 20, 6, true),
+      new THREE.MeshStandardMaterial({ color: 0xf1f5f9, emissive: 0x38bdf8, emissiveIntensity: 0.55, wireframe: true, metalness: 0.95, roughness: 0.1 })
     );
     const cuffTop = new THREE.Mesh(
-      new THREE.TorusGeometry(0.42, 0.032, 12, 32),
-      new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.85, roughness: 0.2 })
+      new THREE.TorusGeometry(0.55, 0.048, 14, 36),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.4, metalness: 0.85, roughness: 0.18 })
     );
-    cuffTop.rotation.x = Math.PI / 2; cuffTop.position.y = 0.26;
-    const cuffBot = cuffTop.clone(); cuffBot.position.y = -0.26;
-    const leafletMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, side: THREE.DoubleSide, roughness: 0.35 });
+    cuffTop.rotation.x = Math.PI / 2; cuffTop.position.y = 0.34;
+    const cuffBot = cuffTop.clone(); cuffBot.position.y = -0.34;
+    const leafletMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0x713f12, emissiveIntensity: 0.25, side: THREE.DoubleSide, roughness: 0.3 });
     for (let k = 0; k < 3; k++) {
-      const lf = new THREE.Mesh(new THREE.CircleGeometry(0.36, 16, 0, Math.PI * 0.62), leafletMat);
+      const lf = new THREE.Mesh(new THREE.CircleGeometry(0.48, 16, 0, Math.PI * 0.62), leafletMat);
       lf.rotation.x = Math.PI / 2 - 0.25;
       lf.rotation.z = (k * 2 * Math.PI) / 3;
       sgStent.add(lf);
     }
     sgStent.add(stentMesh, cuffTop, cuffBot);
-    sgStent.position.set(0.15, 0.40, 0.65);
+    sgStent.position.set(0.20, 0.42, 1.55);
     sgStent.visible = true;
-    sgStent.scale.set(0.55, 0.75, 0.55);
+    sgStent.scale.set(0.85, 0.85, 0.85);
     sgGroup.add(sgStent);
 
     // 7. Precision Surgical Resection / Annulus Cut Guide Ring
     sgCutRing = new THREE.Mesh(
-      new THREE.TorusGeometry(0.46, 0.02, 12, 36),
-      new THREE.MeshBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.9 })
+      new THREE.TorusGeometry(0.62, 0.032, 14, 40),
+      new THREE.MeshBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.95 })
     );
-    sgCutRing.position.set(0.15, 0.40, 0.65);
+    sgCutRing.position.set(0.20, 0.42, 1.55);
     sgCutRing.rotation.x = Math.PI / 2;
     sgCutRing.visible = true;
     sgGroup.add(sgCutRing);
