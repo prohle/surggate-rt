@@ -1,0 +1,2776 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Human Heart — Layered Anatomical Dissection &amp; Hemorheology</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <!-- Three.js r128 & OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background-color: #060910;
+      font-family: 'Inter', sans-serif;
+      color: #e2e8f0;
+    }
+    #canvas-container {
+      position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1;
+    }
+    canvas { display: block; width: 100%; height: 100%; outline: none; }
+    .glass-panel {
+      background: rgba(10, 15, 25, 0.85);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.62);
+    }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    input[type="range"] {
+      -webkit-appearance: none;
+      background: rgba(51, 65, 85, 0.78);
+      height: 5px;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 14px; height: 14px;
+      border-radius: 50%;
+      background: #e11d48;
+      cursor: pointer;
+      border: 2px solid #fff;
+      box-shadow: 0 0 10px rgba(225, 29, 72, 0.85);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.18); }
+
+    .custom-scroll::-webkit-scrollbar { width: 4px; }
+    .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.3); border-radius: 999px; }
+
+    /* 3D Anatomical Pin Markers */
+    .pin-marker {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      z-index: 10;
+      pointer-events: auto;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: opacity 0.18s ease, transform 0.15s ease;
+    }
+    .pin-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: #dc2626;
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 10px rgba(220, 38, 38, 0.9);
+      flex-shrink: 0;
+      transition: all 0.2s ease;
+    }
+    .pin-marker.venous .pin-dot {
+      background: #7f1d1d;
+      border-color: #fda4af;
+      box-shadow: 0 0 10px rgba(127, 29, 29, 0.95);
+    }
+    .pin-marker.internal .pin-dot {
+      background: #f59e0b;
+      box-shadow: 0 0 10px rgba(245, 158, 11, 0.9);
+    }
+    .pin-marker.conduction .pin-dot {
+      background: #10b981;
+      box-shadow: 0 0 10px rgba(16, 185, 129, 0.9);
+    }
+    .pin-label {
+      background: rgba(8, 12, 20, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #f8fafc;
+      font-size: 11px;
+      font-weight: 500;
+      padding: 2px 7px;
+      border-radius: 6px;
+      white-space: nowrap;
+      letter-spacing: 0.01em;
+      backdrop-filter: blur(6px);
+      transition: all 0.2s ease;
+    }
+    .pin-marker:hover .pin-dot,
+    .pin-marker.active .pin-dot {
+      transform: scale(1.35);
+      background: #fff;
+    }
+    .pin-marker:hover .pin-label,
+    .pin-marker.active .pin-label {
+      background: rgba(190, 18, 60, 0.94);
+      border-color: #fda4af;
+      color: #fff;
+    }
+    .pin-marker.venous:hover .pin-label,
+    .pin-marker.venous.active .pin-label {
+      background: rgba(127, 29, 29, 0.95);
+      border-color: #fca5a5;
+    }
+    .pin-marker.internal:hover .pin-label,
+    .pin-marker.internal.active .pin-label {
+      background: rgba(217, 119, 6, 0.94);
+      border-color: #fcd34d;
+    }
+    .pin-marker.conduction:hover .pin-label,
+    .pin-marker.conduction.active .pin-label {
+      background: rgba(5, 150, 105, 0.94);
+      border-color: #6ee7b7;
+    }
+
+    .layer-toggle.active {
+      background: rgba(30, 41, 59, 0.95);
+      border-color: rgba(225, 29, 72, 0.55);
+      color: #fff;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 3D Viewport -->
+  <div id="canvas-container"></div>
+
+  <!-- 3D Projected Anatomical Pins Layer -->
+  <div id="pins-layer" class="fixed inset-0 pointer-events-none z-10 overflow-hidden"></div>
+
+  <!-- Discreet Runtime Diagnostic Banner (Hidden unless an unexpected runtime error occurs) -->
+  <div id="error-banner" style="display: none;" class="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 max-w-lg w-11/12 bg-rose-950/95 border border-rose-500 text-rose-100 p-4 rounded-2xl shadow-2xl">
+    <div class="flex items-center justify-between mb-1">
+      <span class="text-xs font-bold uppercase tracking-wider text-rose-300">Simulation Diagnostic</span>
+      <button onclick="document.getElementById('error-banner').style.display='none'" class="text-xs text-rose-300 hover:text-white">Dismiss</button>
+    </div>
+    <p id="error-banner-msg" class="text-xs mono break-words leading-relaxed"></p>
+  </div>
+
+  <!-- Top Header & Real-Time ECG Telemetry -->
+  <header class="fixed top-3 left-3 right-3 z-20 flex flex-wrap items-start justify-between gap-3 pointer-events-none">
+    <!-- Title & Dissection Mode Card -->
+    <div class="glass-panel rounded-2xl px-4 py-3 pointer-events-auto max-w-md">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <span class="inline-block w-2.5 h-2.5 rounded-full bg-rose-600 animate-pulse shadow-[0_0_10px_#e11d48]"></span>
+          <h1 class="text-sm sm:text-base font-bold tracking-tight text-white">Human Cardiac Anatomy 3D</h1>
+        </div>
+        <span class="text-[10px] mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+          HEMORHEOLOGY + PBR
+        </span>
+      </div>
+      <p class="text-xs text-slate-400 mt-1 leading-relaxed">
+        Drag to orbit, scroll to zoom, click any structure or toggle layers to inspect valves, septa &amp; non-Newtonian blood flow.
+      </p>
+      <!-- Biological Hemoglobin & Structure Legend -->
+      <div class="flex flex-wrap items-center gap-3 mt-2 pt-2 border-t border-slate-700/60 text-[11px] text-slate-300">
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#cc121c] border border-rose-300/60"></span>OxyHb Arterial</span>
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#4f050c] border border-rose-400/50"></span>DeoxyHb Venous</span>
+        <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-400"></span>Valves / Septa</span>
+        <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-400"></span>Conduction</span>
+      </div>
+    </div>
+
+    <!-- Real-Time ECG & Hemodynamics Monitor -->
+    <div class="glass-panel rounded-2xl p-3 pointer-events-auto w-full sm:w-80">
+      <div class="flex items-center justify-between mb-1.5">
+        <div class="flex items-center gap-2">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">Lead II ECG</span>
+          <span id="cycle-phase-badge" class="text-[10px] mono px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30">
+            VENTRICULAR EJECTION
+          </span>
+        </div>
+        <div class="text-right">
+          <span id="bpm-readout" class="mono text-lg font-bold text-emerald-400 leading-none">72</span>
+          <span class="text-[10px] text-slate-400 ml-0.5">BPM</span>
+        </div>
+      </div>
+      <div class="relative w-full h-16 bg-slate-950/90 rounded-xl border border-slate-800 overflow-hidden">
+        <canvas id="ecg-canvas"></canvas>
+      </div>
+      <div class="flex items-center justify-between mt-2 text-[11px] text-slate-400 mono">
+        <span>AO: <strong class="text-slate-200" id="bp-readout">120/80</strong></span>
+        <span>SV: <strong class="text-slate-200" id="sv-readout">70</strong> mL</span>
+        <span>CO: <strong class="text-slate-200" id="co-readout">5.0</strong> L/m</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Left Anatomical Layers & Dissection Drawer -->
+  <aside class="fixed left-3 top-36 sm:top-32 z-20 w-60 sm:w-64 glass-panel rounded-2xl p-3 pointer-events-auto max-h-[calc(100vh-225px)] overflow-y-auto custom-scroll hidden md:block">
+    <div class="flex items-center justify-between mb-2">
+      <span class="text-[11px] font-bold uppercase tracking-wider text-slate-300">Anatomical Layers</span>
+      <button id="btn-reset-layers" class="text-[10px] text-rose-400 hover:text-rose-300 underline">Reset All</button>
+    </div>
+
+    <!-- Section Cut Plane & Explode Controls -->
+    <div class="mb-2.5 p-2 rounded-xl bg-slate-900/80 border border-slate-800 space-y-2">
+      <div class="flex items-center justify-between">
+        <span class="text-[11px] font-medium text-slate-300">Section Plane</span>
+        <select id="cut-plane-select" class="bg-slate-800 border border-slate-700 text-slate-200 text-[11px] rounded-lg px-2 py-0.5 outline-none">
+          <option value="coronal" selected>4-Chamber Coronal</option>
+          <option value="shortaxis">Short-Axis Transverse</option>
+          <option value="sagittal">Sagittal Septal Cut</option>
+          <option value="none">Intact (No Slicing)</option>
+        </select>
+      </div>
+      <div id="cut-depth-row" class="flex items-center gap-2">
+        <span class="text-[10px] text-slate-400 w-10">Depth</span>
+        <input id="cutaway-slider" type="range" min="0" max="100" value="54" class="w-full" title="Sweep cross-section plane" />
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="text-[10px] text-slate-400 w-10">Explode</span>
+        <input id="explode-slider" type="range" min="0" max="100" value="0" class="w-full" title="Separate anatomical layers" />
+      </div>
+    </div>
+
+    <!-- Individual Separable Component Toggles -->
+    <div class="space-y-1.5 text-xs">
+      <button data-layer="pericardium" class="layer-toggle w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-slate-900/70 border border-slate-800 text-slate-400 hover:text-white transition">
+        <span class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-amber-200"></span>1. Pericardial Sac</span>
+        <span class="layer-state text-[10px] mono">OFF</span>
+      </button>
+
+      <button data-layer="anteriorWall" class="layer-toggle active w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-slate-900/70 border border-slate-800 text-slate-200 hover:text-white transition">
+        <span class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-rose-600"></span>2. Anterior Wall Cap</span>
+        <span class="layer-state text-[10px] mono text-emerald-400">ON</span>
+      </button>
+
+      <button data-layer="posteriorWall" class="layer-toggle active w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-slate-900/70 border border-slate-800 text-slate-200 hover:text-white transition">
+        <span class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-rose-500"></span>3. Posterior Myocardium</span>
+        <span class="layer-state text-[10px] mono text-emerald-400">ON</span>
+      </button>
+
+      <button data-layer="septaInternal" class="layer-toggle active w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-slate-900/70 border border-slate-800 text-slate-200 hover:text-white transition">
+        <span class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-red-400"></span>4. Septa &amp; Trabeculae</span>
+        <span class="layer-state text-[10px] mono text-emerald-400">ON</span>
+      </button>
+
+      <button data-layer="valves" class="layer-toggle active w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-slate-900/70 border border-slate-800 text-slate-200 hover:text-white transition">
+        <span class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-amber-400"></span>5. 4 Valves &amp; Skeleton</span>
+        <span class="layer-state text-[10px] mono text-emerald-400">ON</span>
+      </button>
+
+      <button data-layer="greatVessels" class="layer-toggle active w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-slate-900/70 border border-slate-800 text-slate-200 hover:text-white transition">
+        <span class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-indigo-400"></span>6. Great Vessels</span>
+        <span class="layer-state text-[10px] mono text-emerald-400">ON</span>
+      </button>
+
+      <button data-layer="coronaries" class="layer-toggle active w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-slate-900/70 border border-slate-800 text-slate-200 hover:text-white transition">
+        <span class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-red-500"></span>7. Coronaries &amp; Fat</span>
+        <span class="layer-state text-[10px] mono text-emerald-400">ON</span>
+      </button>
+
+      <button data-layer="conduction" class="layer-toggle w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-slate-900/70 border border-slate-800 text-slate-400 hover:text-white transition">
+        <span class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-emerald-400"></span>8. Conduction System</span>
+        <span class="layer-state text-[10px] mono">OFF</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Right Side Inspector Panel (Shows when an anatomical structure is clicked) -->
+  <aside id="inspector-panel" class="fixed right-3 top-36 sm:top-32 z-20 w-72 sm:w-80 glass-panel rounded-2xl p-4 transition-all duration-300 opacity-0 translate-x-6 pointer-events-none">
+    <div class="flex items-start justify-between gap-2">
+      <div>
+        <span id="inspector-category" class="text-[10px] font-semibold uppercase tracking-widest px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30">
+          Chamber
+        </span>
+        <h2 id="inspector-title" class="text-base font-bold text-white mt-1.5">Left Ventricle</h2>
+      </div>
+      <button id="close-inspector" class="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800/80 transition" title="Close">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <p id="inspector-desc" class="text-xs text-slate-300 leading-relaxed mt-2.5">
+      Thickest muscular chamber forming the cardiac apex. Pumps oxygenated blood through the aortic semilunar valve into the ascending aorta.
+    </p>
+    <div class="mt-3 pt-2.5 border-t border-slate-700/60 space-y-1.5 text-[11px]">
+      <div class="flex justify-between">
+        <span class="text-slate-400">Tissue Layer:</span>
+        <span id="inspector-layer" class="font-medium text-amber-300">Myocardium / Endocardium</span>
+      </div>
+      <div class="flex justify-between">
+        <span class="text-slate-400">Blood Oxygenation:</span>
+        <span id="inspector-o2" class="font-medium text-rose-400">Oxyhemoglobin (SaO₂ ~98%)</span>
+      </div>
+      <div class="flex justify-between">
+        <span class="text-slate-400">Peak Pressure:</span>
+        <span id="inspector-pressure" class="font-medium text-slate-200 mono">120 / 8 mmHg</span>
+      </div>
+      <div class="mt-2 p-2 rounded-xl bg-slate-900/80 border border-slate-800 text-slate-300">
+        <span class="text-amber-400 font-semibold">Clinical Note: </span>
+        <span id="inspector-clinical">Wall thickness (~14 mm) is ~3× that of the right ventricle (~4.5 mm) to overcome systemic vascular resistance.</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Bottom Control Dock -->
+  <footer class="fixed bottom-3 left-3 right-3 z-20 flex flex-col items-center gap-2 pointer-events-none">
+    <!-- Dissection & Camera Presets Pill Bar -->
+    <div class="glass-panel rounded-full px-2 py-1.5 flex flex-wrap items-center justify-center gap-1 pointer-events-auto max-w-full">
+      <span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold px-2 hidden sm:inline">Dissection:</span>
+      <button data-cam="fourChamber" class="cam-btn active px-3 py-1 rounded-full text-xs font-medium bg-rose-600 text-white shadow transition">4-Chamber Cut</button>
+      <button data-cam="intact" class="cam-btn px-3 py-1 rounded-full text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition">Intact Exterior</button>
+      <button data-cam="valves" class="cam-btn px-3 py-1 rounded-full text-xs font-medium text-amber-300 hover:text-white hover:bg-amber-600/40 transition">4 Valves &amp; Septa</button>
+      <button data-cam="shortAxis" class="cam-btn px-3 py-1 rounded-full text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition">Short-Axis LV/RV</button>
+      <button data-cam="exploded" class="cam-btn px-3 py-1 rounded-full text-xs font-medium text-emerald-300 hover:text-white hover:bg-emerald-600/40 transition">Exploded Layers</button>
+      <button data-cam="posterior" class="cam-btn px-3 py-1 rounded-full text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition">Posterior Base</button>
+    </div>
+
+    <!-- Main Simulation Controls -->
+    <div class="glass-panel rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-center gap-3 sm:gap-4 pointer-events-auto max-w-4xl w-full sm:w-auto">
+      <!-- Play / Pause -->
+      <button id="btn-play" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-white transition">
+        <svg id="icon-pause" class="w-3.5 h-3.5 text-rose-400" fill="currentColor" viewBox="0 0 24 24"><path d="M6 4h4v16H6V4zm8 0h4v16h-4V4z"/></svg>
+        <svg id="icon-play" class="w-3.5 h-3.5 text-emerald-400 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+        <span id="play-text">Pause</span>
+      </button>
+
+      <!-- Heart Rate Slider -->
+      <div class="flex items-center gap-2">
+        <label for="bpm-slider" class="text-xs font-medium text-slate-300 whitespace-nowrap">Rate:</label>
+        <input id="bpm-slider" type="range" min="40" max="160" value="72" class="w-20 sm:w-24" />
+        <span id="bpm-slider-val" class="mono text-xs text-slate-200 w-12">72 bpm</span>
+      </div>
+
+      <div class="h-5 w-px bg-slate-700/70 hidden sm:block"></div>
+
+      <!-- Quick Cutaway Toggle -->
+      <button id="btn-cutaway" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/25 border border-amber-400/60 text-xs font-medium text-amber-200 transition">
+        <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+        <span>Internal Cutaway</span>
+      </button>
+
+      <!-- Conduction Overlay Toggle -->
+      <button id="btn-conduction" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800/90 border border-slate-700 text-xs font-medium text-slate-300 hover:text-white transition">
+        <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+        <span>Conduction</span>
+      </button>
+
+      <!-- Blood Flow Erythrocytes Toggle -->
+      <button id="btn-flow" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-600/25 border border-rose-500/50 text-xs font-medium text-rose-200 transition">
+        <span class="w-2 h-2 rounded-full bg-rose-400 animate-ping"></span>
+        <span>Blood Flow</span>
+      </button>
+
+      <!-- Viscous Plasma Cores Toggle -->
+      <button id="btn-streamlines" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-600/25 border border-rose-500/50 text-xs font-medium text-rose-200 transition">
+        <span class="w-2 h-2 rounded-full bg-amber-300"></span>
+        <span>Plasma Cores</span>
+      </button>
+
+      <!-- Anatomical Pins Toggle -->
+      <button id="btn-labels" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-600/25 border border-sky-500/50 text-xs font-medium text-sky-200 transition">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
+        <span>Pins</span>
+      </button>
+
+      <!-- Reset View Button -->
+      <button id="btn-reset-view" class="px-2.5 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-300 hover:text-white transition" title="Reset Camera View">
+        Reset View
+      </button>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 0. GLOBAL ERROR HANDLER & DIAGNOSTIC BANNER
+      // =========================================================================
+      function showErrorBanner(msg) {
+        const banner = document.getElementById('error-banner');
+        const msgEl = document.getElementById('error-banner-msg');
+        if (banner && msgEl) {
+          msgEl.textContent = String(msg);
+          banner.style.display = 'block';
+        }
+      }
+
+      window.addEventListener('error', function (event) {
+        if (!event) return;
+        const details = (event.error && event.error.message)
+          ? event.error.message
+          : `${event.message || 'Runtime Error'} (Line ${event.lineno || '?'})`;
+        showErrorBanner(details);
+      });
+
+      window.addEventListener('unhandledrejection', function (event) {
+        const reason = event && event.reason ? (event.reason.message || String(event.reason)) : 'Unhandled promise rejection';
+        showErrorBanner(reason);
+      });
+
+      if (typeof THREE === 'undefined') {
+        showErrorBanner('Three.js r128 failed to load. Please check network connectivity.');
+        return;
+      }
+
+      // =========================================================================
+      // 1. SCENE, RENDERER & FALLBACK-SAFE ORBIT CONTROLS SETUP (THREE.JS r128)
+      // =========================================================================
+      const container = document.getElementById('canvas-container');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x060910);
+      scene.fog = new THREE.FogExp2(0x060910, 0.025);
+
+      const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 100);
+      camera.position.set(0.35, 0.18, 7.6);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.24;
+      renderer.localClippingEnabled = true;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      container.appendChild(renderer.domElement);
+
+      // OrbitControls with built-in spherical pointer/wheel fallback
+      function createCameraController(cam, domElem) {
+        if (typeof THREE.OrbitControls === 'function') {
+          const ctrl = new THREE.OrbitControls(cam, domElem);
+          ctrl.enableDamping = true;
+          ctrl.dampingFactor = 0.06;
+          ctrl.minDistance = 2.8;
+          ctrl.maxDistance = 16;
+          ctrl.target.set(0.05, 0.05, 0);
+          return ctrl;
+        }
+        const listeners = {};
+        const spherical = new THREE.Spherical();
+        const offset = new THREE.Vector3();
+        const target = new THREE.Vector3(0.05, 0.05, 0);
+        let isDragging = false;
+        let prevX = 0;
+        let prevY = 0;
+
+        offset.copy(cam.position).sub(target);
+        spherical.setFromVector3(offset);
+
+        domElem.addEventListener('pointerdown', (e) => {
+          isDragging = true;
+          prevX = e.clientX;
+          prevY = e.clientY;
+          if (listeners.start) listeners.start.forEach(fn => fn());
+        });
+        window.addEventListener('pointermove', (e) => {
+          if (!isDragging) return;
+          const dx = e.clientX - prevX;
+          const dy = e.clientY - prevY;
+          prevX = e.clientX;
+          prevY = e.clientY;
+          spherical.theta -= dx * 0.007;
+          spherical.phi = THREE.MathUtils.clamp(spherical.phi - dy * 0.007, 0.15, Math.PI - 0.15);
+        });
+        window.addEventListener('pointerup', () => { isDragging = false; });
+        domElem.addEventListener('wheel', (e) => {
+          e.preventDefault();
+          spherical.radius = THREE.MathUtils.clamp(spherical.radius + e.deltaY * 0.005, 2.8, 16);
+          if (listeners.start) listeners.start.forEach(fn => fn());
+        }, { passive: false });
+
+        return {
+          target,
+          addEventListener(type, fn) {
+            if (!listeners[type]) listeners[type] = [];
+            listeners[type].push(fn);
+          },
+          update() {
+            offset.setFromSpherical(spherical);
+            cam.position.copy(target).add(offset);
+            cam.lookAt(target);
+          }
+        };
+      }
+
+      const controls = createCameraController(camera, renderer.domElement);
+
+      // Synchronous PMREM Studio Environment Map with clean disposal
+      function createStudioEnvMap() {
+        const pmremGenerator = new THREE.PMREMGenerator(renderer);
+        pmremGenerator.compileEquirectangularShader();
+
+        const envScene = new THREE.Scene();
+        envScene.background = new THREE.Color(0x0b0f19);
+
+        const panelGeo = new THREE.PlaneGeometry(12, 12);
+        const warmMat = new THREE.MeshBasicMaterial({ color: 0xfff5ed, side: THREE.DoubleSide });
+        const endoMat = new THREE.MeshBasicMaterial({ color: 0xffccd5, side: THREE.DoubleSide });
+        const coolMat = new THREE.MeshBasicMaterial({ color: 0x93c5fd, side: THREE.DoubleSide });
+        const fillMat = new THREE.MeshBasicMaterial({ color: 0x5c1924, side: THREE.DoubleSide });
+
+        const warmLight = new THREE.Mesh(panelGeo, warmMat);
+        warmLight.position.set(6, 7.5, 6.5);
+        warmLight.lookAt(0, 0, 0);
+        envScene.add(warmLight);
+
+        const endoscopicGlow = new THREE.Mesh(panelGeo, endoMat);
+        endoscopicGlow.position.set(0, 1.5, 8.5);
+        endoscopicGlow.lookAt(0, 0, 0);
+        envScene.add(endoscopicGlow);
+
+        const coolRim = new THREE.Mesh(panelGeo, coolMat);
+        coolRim.position.set(-7.5, 4.5, -5.5);
+        coolRim.lookAt(0, 0, 0);
+        envScene.add(coolRim);
+
+        const bottomFill = new THREE.Mesh(panelGeo, fillMat);
+        bottomFill.position.set(0, -8.5, 2.5);
+        bottomFill.lookAt(0, 0, 0);
+        envScene.add(bottomFill);
+
+        const envRT = pmremGenerator.fromScene(envScene, 0.035);
+        const envTex = envRT.texture;
+
+        // Clean up temporary environment geometries, materials & generator
+        panelGeo.dispose();
+        warmMat.dispose();
+        endoMat.dispose();
+        coolMat.dispose();
+        fillMat.dispose();
+        pmremGenerator.dispose();
+
+        return envTex;
+      }
+      scene.environment = createStudioEnvMap();
+
+      // Studio + Endoscopic Chamber Illumination
+      const hemiLight = new THREE.HemisphereLight(0xffe4e6, 0x1e293b, 0.95);
+      scene.add(hemiLight);
+
+      const keyLight = new THREE.DirectionalLight(0xfff5ee, 2.55);
+      keyLight.position.set(4.5, 6.0, 6.5);
+      keyLight.castShadow = true;
+      keyLight.shadow.mapSize.set(1024, 1024);
+      scene.add(keyLight);
+
+      const rimLight = new THREE.DirectionalLight(0x60a5fa, 1.55);
+      rimLight.position.set(-5.5, 3.5, -5.0);
+      scene.add(rimLight);
+
+      const internalChamberLight = new THREE.PointLight(0xffd6de, 3.1, 7.5);
+      internalChamberLight.position.set(0.15, 0.15, 1.45);
+      scene.add(internalChamberLight);
+
+      const valveSpecLight = new THREE.PointLight(0xfff1f2, 1.9, 5.2);
+      valveSpecLight.position.set(-0.15, 0.72, 0.95);
+      scene.add(valveSpecLight);
+
+      // =========================================================================
+      // 2. PROCEDURAL 1024x1024 WET-TISSUE PBR TEXTURES + SOBEL NORMAL MAP
+      // =========================================================================
+      function heightCanvasToNormalTexture(heightCanvas, strength) {
+        const w = heightCanvas.width;
+        const h = heightCanvas.height;
+        const srcCtx = heightCanvas.getContext('2d');
+        const srcData = srcCtx.getImageData(0, 0, w, h).data;
+
+        const normCanvas = document.createElement('canvas');
+        normCanvas.width = w;
+        normCanvas.height = h;
+        const normCtx = normCanvas.getContext('2d');
+        const outImg = normCtx.createImageData(w, h);
+        const outData = outImg.data;
+
+        function sampleHeight(x, y) {
+          const wx = ((x % w) + w) % w;
+          const wy = ((y % h) + h) % h;
+          return srcData[(wy * w + wx) * 4] / 255.0;
+        }
+
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const tl = sampleHeight(x - 1, y - 1);
+            const t  = sampleHeight(x,     y - 1);
+            const tr = sampleHeight(x + 1, y - 1);
+            const l  = sampleHeight(x - 1, y);
+            const r  = sampleHeight(x + 1, y);
+            const bl = sampleHeight(x - 1, y + 1);
+            const b  = sampleHeight(x,     y + 1);
+            const br = sampleHeight(x + 1, y + 1);
+
+            const dX = (tr + 2.0 * r + br) - (tl + 2.0 * l + bl);
+            const dY = (bl + 2.0 * b + br) - (tl + 2.0 * t + tr);
+
+            let nx = -dX * strength;
+            let ny = -dY * strength;
+            let nz = 1.0;
+            const invLen = 1.0 / Math.sqrt(nx * nx + ny * ny + nz * nz);
+            nx *= invLen;
+            ny *= invLen;
+            nz *= invLen;
+
+            const idx = (y * w + x) * 4;
+            outData[idx]     = Math.round((nx * 0.5 + 0.5) * 255);
+            outData[idx + 1] = Math.round((ny * 0.5 + 0.5) * 255);
+            outData[idx + 2] = Math.round((nz * 0.5 + 0.5) * 255);
+            outData[idx + 3] = 255;
+          }
+        }
+        normCtx.putImageData(outImg, 0, 0);
+        const tex = new THREE.CanvasTexture(normCanvas);
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(2, 2);
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      function createProceduralCardioTextures() {
+        const size = 1024;
+
+        // 1) Helical Myocardium Diffuse, Height & Roughness Canvases (1024x1024)
+        const diffCanvas = document.createElement('canvas');
+        diffCanvas.width = diffCanvas.height = size;
+        const dCtx = diffCanvas.getContext('2d');
+
+        const heightCanvas = document.createElement('canvas');
+        heightCanvas.width = heightCanvas.height = size;
+        const hCtx = heightCanvas.getContext('2d');
+
+        const roughCanvas = document.createElement('canvas');
+        roughCanvas.width = roughCanvas.height = size;
+        const rCtx = roughCanvas.getContext('2d');
+
+        dCtx.fillStyle = '#851626';
+        dCtx.fillRect(0, 0, size, size);
+        hCtx.fillStyle = '#808080';
+        hCtx.fillRect(0, 0, size, size);
+        rCtx.fillStyle = '#363636';
+        rCtx.fillRect(0, 0, size, size);
+
+        // Striated helical myocardial fascicle bundles
+        for (let i = 0; i < 3200; i++) {
+          const y = (i / 3200) * size;
+          const waveAmp = 5.5 + Math.sin(i * 0.04) * 3.8;
+          const shade = Math.random();
+          dCtx.strokeStyle = shade > 0.50
+            ? `rgba(202, 48, 68, ${0.20 + Math.random() * 0.24})`
+            : `rgba(50, 6, 15, ${0.24 + Math.random() * 0.26})`;
+          dCtx.lineWidth = 1.1 + Math.random() * 2.4;
+
+          hCtx.strokeStyle = shade > 0.50 ? 'rgba(238,238,238,0.40)' : 'rgba(22,22,22,0.40)';
+          hCtx.lineWidth = dCtx.lineWidth;
+
+          rCtx.strokeStyle = shade > 0.50 ? 'rgba(34,34,34,0.34)' : 'rgba(96,96,96,0.34)';
+          rCtx.lineWidth = dCtx.lineWidth;
+
+          dCtx.beginPath();
+          hCtx.beginPath();
+          rCtx.beginPath();
+          for (let x = 0; x <= size; x += 24) {
+            const dy = Math.sin((x / size) * Math.PI * 4 + i * 0.09) * waveAmp;
+            if (x === 0) {
+              dCtx.moveTo(x, y + dy);
+              hCtx.moveTo(x, y + dy);
+              rCtx.moveTo(x, y + dy);
+            } else {
+              dCtx.lineTo(x, y + dy);
+              hCtx.lineTo(x, y + dy);
+              rCtx.lineTo(x, y + dy);
+            }
+          }
+          dCtx.stroke();
+          hCtx.stroke();
+          rCtx.stroke();
+        }
+
+        // Subepicardial microvascular capillary beds
+        for (let c = 0; c < 190; c++) {
+          let cx = Math.random() * size;
+          let cy = Math.random() * size;
+          dCtx.strokeStyle = Math.random() > 0.36 ? 'rgba(240, 54, 76, 0.30)' : 'rgba(46, 66, 142, 0.25)';
+          dCtx.lineWidth = 1.05;
+          dCtx.beginPath();
+          dCtx.moveTo(cx, cy);
+          for (let step = 0; step < 14; step++) {
+            cx += (Math.random() - 0.5) * 38;
+            cy += (Math.random() - 0.5) * 38;
+            dCtx.lineTo(cx, cy);
+          }
+          dCtx.stroke();
+        }
+
+        const myocardiumDiffuse = new THREE.CanvasTexture(diffCanvas);
+        myocardiumDiffuse.wrapS = myocardiumDiffuse.wrapT = THREE.RepeatWrapping;
+        myocardiumDiffuse.repeat.set(2, 2);
+        myocardiumDiffuse.needsUpdate = true;
+
+        const myocardiumNormal = heightCanvasToNormalTexture(heightCanvas, 2.5);
+
+        const myocardiumRoughness = new THREE.CanvasTexture(roughCanvas);
+        myocardiumRoughness.wrapS = myocardiumRoughness.wrapT = THREE.RepeatWrapping;
+        myocardiumRoughness.repeat.set(2, 2);
+        myocardiumRoughness.needsUpdate = true;
+
+        // 2) Cut-Wall Cross-Section Muscle Bundle Texture (Endocardium & Sectioned Rim)
+        const cutCanvas = document.createElement('canvas');
+        cutCanvas.width = cutCanvas.height = size;
+        const cCtx = cutCanvas.getContext('2d');
+        cCtx.fillStyle = '#7c182a';
+        cCtx.fillRect(0, 0, size, size);
+        for (let i = 0; i < 760; i++) {
+          cCtx.strokeStyle = i % 2 === 0 ? 'rgba(226, 94, 114, 0.44)' : 'rgba(40, 6, 14, 0.52)';
+          cCtx.lineWidth = 2.2 + Math.random() * 4.8;
+          cCtx.beginPath();
+          const sx = Math.random() * size;
+          const sy = Math.random() * size;
+          cCtx.moveTo(sx, sy);
+          cCtx.bezierCurveTo(
+            sx + (Math.random() - 0.5) * 150, sy + (Math.random() - 0.5) * 150,
+            sx + (Math.random() - 0.5) * 150, sy + (Math.random() - 0.5) * 150,
+            sx + (Math.random() - 0.5) * 180, sy + (Math.random() - 0.5) * 180
+          );
+          cCtx.stroke();
+        }
+        const cutWallDiffuse = new THREE.CanvasTexture(cutCanvas);
+        cutWallDiffuse.wrapS = cutWallDiffuse.wrapT = THREE.RepeatWrapping;
+        cutWallDiffuse.repeat.set(3, 3);
+        cutWallDiffuse.needsUpdate = true;
+
+        // 3) Vessel Tunica Adventitia & Vasa Vasorum Texture
+        const vCanvas = document.createElement('canvas');
+        vCanvas.width = vCanvas.height = size;
+        const vCtx = vCanvas.getContext('2d');
+        vCtx.fillStyle = '#e8c4be';
+        vCtx.fillRect(0, 0, size, size);
+        for (let y = 0; y < size; y += 6) {
+          vCtx.fillStyle = y % 12 === 0 ? 'rgba(255,235,230,0.22)' : 'rgba(145,95,95,0.16)';
+          vCtx.fillRect(0, y, size, 3);
+        }
+        for (let v = 0; v < 150; v++) {
+          let vx = Math.random() * size;
+          let vy = Math.random() * size;
+          vCtx.strokeStyle = Math.random() > 0.4 ? 'rgba(205, 42, 62, 0.28)' : 'rgba(65, 82, 155, 0.24)';
+          vCtx.lineWidth = 1.25;
+          vCtx.beginPath();
+          vCtx.moveTo(vx, vy);
+          for (let s = 0; s < 14; s++) {
+            vx += (Math.random() - 0.5) * 42;
+            vy += (Math.random() - 0.5) * 42;
+            vCtx.lineTo(vx, vy);
+          }
+          vCtx.stroke();
+        }
+        const vesselDiffuse = new THREE.CanvasTexture(vCanvas);
+        vesselDiffuse.wrapS = vesselDiffuse.wrapT = THREE.RepeatWrapping;
+        vesselDiffuse.repeat.set(2, 4);
+        vesselDiffuse.needsUpdate = true;
+
+        // 4) Epicardial Adipose Lobules Texture
+        const fCanvas = document.createElement('canvas');
+        fCanvas.width = fCanvas.height = size;
+        const fCtx = fCanvas.getContext('2d');
+        fCtx.fillStyle = '#dfb052';
+        fCtx.fillRect(0, 0, size, size);
+        for (let i = 0; i < 720; i++) {
+          const fx = Math.random() * size;
+          const fy = Math.random() * size;
+          const fr = 7.5 + Math.random() * 20;
+          fCtx.fillStyle = Math.random() > 0.48 ? 'rgba(252, 224, 134, 0.44)' : 'rgba(176, 122, 38, 0.36)';
+          fCtx.beginPath();
+          fCtx.arc(fx, fy, fr, 0, Math.PI * 2);
+          fCtx.fill();
+        }
+        const fatDiffuse = new THREE.CanvasTexture(fCanvas);
+        fatDiffuse.wrapS = fatDiffuse.wrapT = THREE.RepeatWrapping;
+        fatDiffuse.needsUpdate = true;
+
+        // 5) Fibrous Valve Cusp Collagen Texture
+        const vlCanvas = document.createElement('canvas');
+        vlCanvas.width = vlCanvas.height = size;
+        const vlCtx = vlCanvas.getContext('2d');
+        vlCtx.fillStyle = '#faf3eb';
+        vlCtx.fillRect(0, 0, size, size);
+        for (let i = 0; i < 380; i++) {
+          vlCtx.strokeStyle = 'rgba(218, 198, 182, 0.35)';
+          vlCtx.lineWidth = 1.6;
+          vlCtx.beginPath();
+          const y = (i / 380) * size;
+          vlCtx.moveTo(0, y);
+          vlCtx.quadraticCurveTo(size * 0.5, y + Math.sin(i * 0.16) * 22, size, y);
+          vlCtx.stroke();
+        }
+        const valveDiffuse = new THREE.CanvasTexture(vlCanvas);
+        valveDiffuse.wrapS = valveDiffuse.wrapT = THREE.RepeatWrapping;
+        valveDiffuse.needsUpdate = true;
+
+        return {
+          myocardiumDiffuse,
+          myocardiumNormal,
+          myocardiumRoughness,
+          fatDiffuse,
+          vesselDiffuse,
+          valveDiffuse,
+          cutWallDiffuse
+        };
+      }
+
+      const textures = createProceduralCardioTextures();
+
+      // =========================================================================
+      // 3. LAYERED ANATOMICAL CLIPPING PLANES & THREE.JS r128 PBR MATERIALS
+      // =========================================================================
+      const clipPlanes = {
+        coronal: new THREE.Plane(new THREE.Vector3(0.08, -0.06, -0.995).normalize(), 0.08),
+        shortaxis: new THREE.Plane(new THREE.Vector3(0.18, -0.96, -0.20).normalize(), -0.18),
+        sagittal: new THREE.Plane(new THREE.Vector3(-0.92, -0.05, -0.38).normalize(), 0.06)
+      };
+      let currentCutMode = 'coronal';
+      let activeClipPlane = clipPlanes.coronal;
+
+      // Three.js r128 compatible MeshPhysicalMaterial definitions
+      const materials = {
+        pericardium: new THREE.MeshPhysicalMaterial({
+          color: 0xfef3c7,
+          roughness: 0.18,
+          metalness: 0.0,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.10,
+          transparent: true,
+          opacity: 0.22,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+          clippingPlanes: [],
+          clipShadows: true
+        }),
+        myocardiumLV: new THREE.MeshPhysicalMaterial({
+          color: 0xc2273d,
+          map: textures.myocardiumDiffuse,
+          normalMap: textures.myocardiumNormal,
+          normalScale: new THREE.Vector2(0.85, 0.85),
+          roughnessMap: textures.myocardiumRoughness,
+          roughness: 0.28,
+          metalness: 0.02,
+          clearcoat: 0.90,
+          clearcoatRoughness: 0.14,
+          sheen: new THREE.Color(0xff9eb0),
+          side: THREE.DoubleSide,
+          clippingPlanes: [],
+          clipShadows: true
+        }),
+        myocardiumRV: new THREE.MeshPhysicalMaterial({
+          color: 0xa32238,
+          map: textures.myocardiumDiffuse,
+          normalMap: textures.myocardiumNormal,
+          normalScale: new THREE.Vector2(0.75, 0.75),
+          roughnessMap: textures.myocardiumRoughness,
+          roughness: 0.30,
+          metalness: 0.02,
+          clearcoat: 0.88,
+          clearcoatRoughness: 0.15,
+          sheen: new THREE.Color(0xff8fa3),
+          side: THREE.DoubleSide,
+          clippingPlanes: [],
+          clipShadows: true
+        }),
+        atriumRight: new THREE.MeshPhysicalMaterial({
+          color: 0x7d2343,
+          map: textures.myocardiumDiffuse,
+          normalMap: textures.myocardiumNormal,
+          normalScale: new THREE.Vector2(0.55, 0.55),
+          roughness: 0.28,
+          metalness: 0.02,
+          clearcoat: 0.85,
+          clearcoatRoughness: 0.16,
+          sheen: new THREE.Color(0xf472b6),
+          side: THREE.DoubleSide,
+          clippingPlanes: [],
+          clipShadows: true
+        }),
+        atriumLeft: new THREE.MeshPhysicalMaterial({
+          color: 0xab243e,
+          map: textures.myocardiumDiffuse,
+          normalMap: textures.myocardiumNormal,
+          normalScale: new THREE.Vector2(0.55, 0.55),
+          roughness: 0.26,
+          metalness: 0.02,
+          clearcoat: 0.86,
+          clearcoatRoughness: 0.15,
+          sheen: new THREE.Color(0xff9eb0),
+          side: THREE.DoubleSide,
+          clippingPlanes: [],
+          clipShadows: true
+        }),
+        endocardium: new THREE.MeshPhysicalMaterial({
+          color: 0xa8243c,
+          map: textures.cutWallDiffuse,
+          normalMap: textures.myocardiumNormal,
+          normalScale: new THREE.Vector2(0.95, 0.95),
+          roughness: 0.18,
+          metalness: 0.02,
+          clearcoat: 0.96,
+          clearcoatRoughness: 0.10,
+          sheen: new THREE.Color(0xffccd5),
+          side: THREE.DoubleSide,
+          clippingPlanes: [],
+          clipShadows: true
+        }),
+        cutWallRim: new THREE.MeshPhysicalMaterial({
+          color: 0xde455b,
+          map: textures.cutWallDiffuse,
+          normalMap: textures.myocardiumNormal,
+          normalScale: new THREE.Vector2(1.0, 1.0),
+          roughness: 0.28,
+          metalness: 0.02,
+          clearcoat: 0.84,
+          clearcoatRoughness: 0.16,
+          sheen: new THREE.Color(0xffb3c1),
+          side: THREE.DoubleSide,
+          clippingPlanes: [],
+          clipShadows: true
+        }),
+        septum: new THREE.MeshPhysicalMaterial({
+          color: 0xb0233a,
+          map: textures.myocardiumDiffuse,
+          normalMap: textures.myocardiumNormal,
+          normalScale: new THREE.Vector2(0.80, 0.80),
+          roughness: 0.26,
+          metalness: 0.02,
+          clearcoat: 0.88,
+          clearcoatRoughness: 0.14,
+          sheen: new THREE.Color(0xff9eb0),
+          side: THREE.DoubleSide,
+          clippingPlanes: [],
+          clipShadows: true
+        }),
+        fossaOvalis: new THREE.MeshPhysicalMaterial({
+          color: 0xdec0c4,
+          roughness: 0.24,
+          metalness: 0.0,
+          clearcoat: 0.88,
+          clearcoatRoughness: 0.12,
+          side: THREE.DoubleSide,
+          clippingPlanes: [],
+          clipShadows: true
+        }),
+        aorta: new THREE.MeshPhysicalMaterial({
+          color: 0xe34b5b,
+          map: textures.vesselDiffuse,
+          roughness: 0.22,
+          metalness: 0.02,
+          clearcoat: 0.88,
+          clearcoatRoughness: 0.14,
+          sheen: new THREE.Color(0xffccd5),
+          side: THREE.DoubleSide,
+          clippingPlanes: [],
+          clipShadows: true
+        }),
+        pulmonaryArtery: new THREE.MeshPhysicalMaterial({
+          color: 0x52619e,
+          map: textures.vesselDiffuse,
+          roughness: 0.24,
+          metalness: 0.02,
+          clearcoat: 0.85,
+          clearcoatRoughness: 0.15,
+          side: THREE.DoubleSide,
+          clippingPlanes: [],
+          clipShadows: true
+        }),
+        venaCava: new THREE.MeshPhysicalMaterial({
+          color: 0x384d8a,
+          map: textures.vesselDiffuse,
+          roughness: 0.25,
+          metalness: 0.02,
+          clearcoat: 0.84,
+          clearcoatRoughness: 0.16,
+          side: THREE.DoubleSide,
+          clippingPlanes: [],
+          clipShadows: true
+        }),
+        pulmonaryVein: new THREE.MeshPhysicalMaterial({
+          color: 0xd64556,
+          map: textures.vesselDiffuse,
+          roughness: 0.23,
+          metalness: 0.02,
+          clearcoat: 0.86,
+          clearcoatRoughness: 0.14,
+          side: THREE.DoubleSide,
+          clippingPlanes: [],
+          clipShadows: true
+        }),
+        coronaryArtery: new THREE.MeshPhysicalMaterial({
+          color: 0xd91c2b,
+          roughness: 0.16,
+          metalness: 0.02,
+          clearcoat: 0.96,
+          clearcoatRoughness: 0.10,
+          sheen: new THREE.Color(0xff9eb0),
+          clippingPlanes: [],
+          clipShadows: true
+        }),
+        coronaryVein: new THREE.MeshPhysicalMaterial({
+          color: 0x2b4387,
+          roughness: 0.18,
+          metalness: 0.02,
+          clearcoat: 0.92,
+          clearcoatRoughness: 0.12,
+          clippingPlanes: [],
+          clipShadows: true
+        }),
+        epicardialFat: new THREE.MeshPhysicalMaterial({
+          color: 0xebc263,
+          map: textures.fatDiffuse,
+          normalMap: textures.myocardiumNormal,
+          normalScale: new THREE.Vector2(0.45, 0.45),
+          roughness: 0.28,
+          metalness: 0.0,
+          clearcoat: 0.84,
+          clearcoatRoughness: 0.16,
+          transparent: true,
+          opacity: 0.96,
+          clippingPlanes: [],
+          clipShadows: true
+        }),
+        valveCusp: new THREE.MeshPhysicalMaterial({
+          color: 0xfdf8f3,
+          map: textures.valveDiffuse,
+          roughness: 0.15,
+          metalness: 0.0,
+          clearcoat: 0.98,
+          clearcoatRoughness: 0.08,
+          sheen: new THREE.Color(0xfff1f2),
+          transparent: true,
+          opacity: 0.92,
+          side: THREE.DoubleSide,
+          clippingPlanes: [],
+          clipShadows: true
+        }),
+        annulusFibrosus: new THREE.MeshPhysicalMaterial({
+          color: 0xede0d1,
+          roughness: 0.28,
+          metalness: 0.0,
+          clearcoat: 0.78,
+          clippingPlanes: [],
+          clipShadows: true
+        }),
+        chordae: new THREE.LineBasicMaterial({
+          color: 0xfffcf9
+        }),
+        conductionGlow: new THREE.MeshStandardMaterial({
+          color: 0x10b981,
+          emissive: 0x10b981,
+          emissiveIntensity: 1.6,
+          roughness: 0.2
+        }),
+        conductionPulse: new THREE.MeshBasicMaterial({
+          color: 0xa7f3d0
+        })
+      };
+
+      const allCuttableMaterials = [
+        materials.pericardium,
+        materials.myocardiumLV,
+        materials.myocardiumRV,
+        materials.atriumRight,
+        materials.atriumLeft,
+        materials.aorta,
+        materials.pulmonaryArtery,
+        materials.venaCava,
+        materials.pulmonaryVein,
+        materials.coronaryArtery,
+        materials.coronaryVein,
+        materials.epicardialFat
+      ];
+
+      // =========================================================================
+      // 4. DEGENERATE-SAFE CURVE & ANATOMICAL HEART LAYER ASSEMBLY
+      // =========================================================================
+      function createSafeCurve(points, closed) {
+        const isClosed = Boolean(closed);
+        const cleanPts = [];
+        for (let i = 0; i < points.length; i++) {
+          const pt = points[i];
+          if (!pt || Number.isNaN(pt.x) || Number.isNaN(pt.y) || Number.isNaN(pt.z)) continue;
+          if (cleanPts.length === 0 || pt.distanceTo(cleanPts[cleanPts.length - 1]) >= 1e-4) {
+            cleanPts.push(pt.clone());
+          }
+        }
+        if (cleanPts.length === 0) {
+          cleanPts.push(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0.01, 0), new THREE.Vector3(0, 0.02, 0));
+        } else if (cleanPts.length === 1) {
+          const base = cleanPts[0].clone();
+          cleanPts.push(base.clone().add(new THREE.Vector3(0, 0.01, 0)));
+          cleanPts.push(base.clone().add(new THREE.Vector3(0, 0.02, 0)));
+        } else if (cleanPts.length === 2) {
+          // Interpolate midpoint so CatmullRomCurve3 always has >= 3 distinct points
+          const mid = cleanPts[0].clone().lerp(cleanPts[1], 0.5);
+          cleanPts.splice(1, 0, mid);
+        }
+        return new THREE.CatmullRomCurve3(cleanPts, isClosed, 'centripetal');
+      }
+
+      function createSafeTube(points, tubularSegments, radius, radialSegments, closed) {
+        const segsT = tubularSegments || 40;
+        const rad = radius || 0.05;
+        const segsR = radialSegments || 16;
+        const isClosed = Boolean(closed);
+        const curve = createSafeCurve(points, isClosed);
+        return new THREE.TubeGeometry(curve, segsT, rad, segsR, isClosed);
+      }
+
+      function createSculptedChamber(rx, ry, rz, segW, segH, sculptFn) {
+        const geo = new THREE.SphereGeometry(1, segW, segH);
+        const pos = geo.attributes.position;
+        const v = new THREE.Vector3();
+
+        for (let i = 0; i < pos.count; i++) {
+          v.fromBufferAttribute(pos, i);
+          const theta = Math.atan2(v.z, v.x);
+          const phi = Math.acos(THREE.MathUtils.clamp(v.y, -1, 1));
+
+          v.x *= rx;
+          v.y *= ry;
+          v.z *= rz;
+
+          sculptFn(v, theta, phi);
+
+          const ripple = Math.sin(theta * 5 + phi * 4) * 0.018 + Math.cos(theta * 9 - phi * 7) * 0.01;
+          v.addScaledVector(v.clone().normalize(), ripple);
+
+          pos.setXYZ(i, v.x, v.y, v.z);
+        }
+        geo.computeVertexNormals();
+        return geo;
+      }
+
+      const heartRoot = new THREE.Group();
+      // True mediastinal orientation: apex directed inferiorly, anteriorly, and leftward (+X)
+      heartRoot.rotation.set(0.12, -0.18, 0.30);
+      scene.add(heartRoot);
+
+      const layers = {
+        pericardium: new THREE.Group(),
+        anteriorWall: new THREE.Group(),
+        posteriorWall: new THREE.Group(),
+        septaInternal: new THREE.Group(),
+        valves: new THREE.Group(),
+        greatVessels: new THREE.Group(),
+        coronaries: new THREE.Group(),
+        conduction: new THREE.Group()
+      };
+
+      const atrialGroup = new THREE.Group();
+      const ventricularGroup = new THREE.Group();
+      heartRoot.add(atrialGroup, ventricularGroup);
+
+      ventricularGroup.add(
+        layers.pericardium,
+        layers.anteriorWall,
+        layers.posteriorWall,
+        layers.septaInternal,
+        layers.valves,
+        layers.coronaries,
+        layers.conduction
+      );
+      atrialGroup.add(layers.greatVessels);
+
+      // Default visibility: 4-Chamber Coronal Cutaway active so internal structures are visible immediately
+      layers.pericardium.visible = false;
+      layers.anteriorWall.visible = true;
+      layers.posteriorWall.visible = true;
+      layers.septaInternal.visible = true;
+      layers.valves.visible = true;
+      layers.greatVessels.visible = true;
+      layers.coronaries.visible = true;
+      layers.conduction.visible = false;
+
+      const inspectableMeshes = [];
+      function registerInspectable(mesh, anatomyId) {
+        mesh.userData.anatomyId = anatomyId;
+        inspectableMeshes.push(mesh);
+      }
+
+      // --- LAYER 1: FIBROUS & SEROUS PERICARDIAL SAC ---
+      const pericardiumGeo = createSculptedChamber(1.72, 2.35, 1.48, 48, 48, (v, theta, phi) => {
+        const t = phi / Math.PI;
+        const taper = 1.0 - 0.42 * Math.pow(t, 1.5);
+        v.x *= taper;
+        v.z *= taper;
+        v.x += Math.pow(t, 1.5) * 0.45;
+      });
+      const pericardiumMesh = new THREE.Mesh(pericardiumGeo, materials.pericardium);
+      pericardiumMesh.position.set(0.05, 0.05, 0.02);
+      layers.pericardium.add(pericardiumMesh);
+
+      // --- LAYER 2 & 3: VENTRICULAR MYOCARDIUM (3:1 LV/RV WALL THICKNESS) & APICAL WHORL ---
+      // Left Ventricle Outer Myocardium (~14 mm thick wall)
+      const lvOuterGeo = createSculptedChamber(1.06, 1.92, 1.04, 72, 72, (v, theta, phi) => {
+        const t = phi / Math.PI;
+        const taper = 1.0 - 0.62 * Math.pow(t, 1.65);
+        v.x *= taper;
+        v.z *= taper;
+        v.x += Math.pow(t, 1.55) * 0.68;
+        v.z += Math.pow(t, 1.65) * 0.28;
+        // Helical apical vortex whorl near apex
+        if (t > 0.72) {
+          const whorl = (t - 0.72) * 2.2;
+          const swirlAngle = theta + whorl * 1.8;
+          v.x += Math.cos(swirlAngle) * 0.022;
+          v.z += Math.sin(swirlAngle) * 0.022;
+        }
+        if (v.x < -0.1) {
+          v.x = THREE.MathUtils.lerp(v.x, -0.12, 0.42);
+        }
+      });
+      const lvOuterMesh = new THREE.Mesh(lvOuterGeo, materials.myocardiumLV);
+      lvOuterMesh.position.set(0.36, -0.46, -0.14);
+      lvOuterMesh.castShadow = true;
+      lvOuterMesh.receiveShadow = true;
+      layers.posteriorWall.add(lvOuterMesh);
+      registerInspectable(lvOuterMesh, 'lv');
+
+      // Left Ventricle Inner Endocardial Lumen
+      const lvInnerGeo = createSculptedChamber(0.62, 1.44, 0.60, 56, 56, (v, theta, phi) => {
+        const t = phi / Math.PI;
+        const taper = 1.0 - 0.68 * Math.pow(t, 1.6);
+        v.x *= taper;
+        v.z *= taper;
+        v.x += Math.pow(t, 1.55) * 0.56;
+        v.z += Math.pow(t, 1.65) * 0.22;
+        const trabeculae = Math.sin(theta * 18 + phi * 12) * 0.032;
+        v.x += trabeculae;
+        v.z += trabeculae;
+      });
+      const lvInnerMesh = new THREE.Mesh(lvInnerGeo, materials.endocardium);
+      lvInnerMesh.position.set(0.40, -0.44, -0.14);
+      layers.septaInternal.add(lvInnerMesh);
+      registerInspectable(lvInnerMesh, 'lv');
+
+      // Right Ventricle Outer Myocardium (~4.5 mm free wall + conus arteriosus)
+      const rvOuterGeo = createSculptedChamber(1.06, 1.62, 0.94, 72, 72, (v, theta, phi) => {
+        const t = phi / Math.PI;
+        const taper = 1.0 - 0.54 * Math.pow(t, 1.5);
+        v.x *= taper;
+        v.z *= taper;
+        if (t < 0.38) {
+          const up = (0.38 - t) / 0.38;
+          v.y += up * 0.54;
+          v.x += up * 0.08;
+          v.z += up * 0.16;
+        }
+        v.x += Math.pow(t, 1.45) * 0.36;
+      });
+      const rvOuterMesh = new THREE.Mesh(rvOuterGeo, materials.myocardiumRV);
+      rvOuterMesh.position.set(-0.34, -0.34, 0.38);
+      rvOuterMesh.castShadow = true;
+      rvOuterMesh.receiveShadow = true;
+      layers.anteriorWall.add(rvOuterMesh);
+      registerInspectable(rvOuterMesh, 'rv');
+
+      // Right Ventricle Inner Endocardial Lumen
+      const rvInnerGeo = createSculptedChamber(0.90, 1.40, 0.78, 56, 56, (v, theta, phi) => {
+        const t = phi / Math.PI;
+        const taper = 1.0 - 0.56 * Math.pow(t, 1.5);
+        v.x *= taper;
+        v.z *= taper;
+        v.x += Math.pow(t, 1.45) * 0.32;
+        if (v.x > 0.12 && v.z < 0.18) {
+          v.x -= 0.24 * (1 - t * 0.45);
+        }
+        const trabeculae = Math.cos(theta * 14 - phi * 12) * 0.030;
+        v.x += trabeculae;
+      });
+      const rvInnerMesh = new THREE.Mesh(rvInnerGeo, materials.endocardium);
+      rvInnerMesh.position.set(-0.34, -0.34, 0.38);
+      layers.septaInternal.add(rvInnerMesh);
+      registerInspectable(rvInnerMesh, 'rv');
+
+      // Cutaway Cross-Section Wall Rim (Visually highlights 3:1 LV vs RV myocardial wall thickness)
+      function buildCutawayWallRim() {
+        const rimGroup = new THREE.Group();
+        const lvWallPts = [
+          new THREE.Vector3(0.14, 0.36, 0.06),
+          new THREE.Vector3(0.84, 0.22, 0.06),
+          new THREE.Vector3(1.16, -0.45, 0.08),
+          new THREE.Vector3(1.06, -1.35, 0.12),
+          new THREE.Vector3(0.82, -1.96, 0.14),
+          new THREE.Vector3(0.45, -1.62, 0.12),
+          new THREE.Vector3(0.68, -1.10, 0.08),
+          new THREE.Vector3(0.76, -0.42, 0.06),
+          new THREE.Vector3(0.55, 0.22, 0.06)
+        ];
+        rimGroup.add(new THREE.Mesh(createSafeTube(lvWallPts, 48, 0.16, 14, false), materials.cutWallRim));
+
+        const rvWallPts = [
+          new THREE.Vector3(-0.66, 0.34, 0.12),
+          new THREE.Vector3(-1.04, -0.15, 0.16),
+          new THREE.Vector3(-0.92, -0.92, 0.18),
+          new THREE.Vector3(-0.38, -1.48, 0.16),
+          new THREE.Vector3(0.12, -1.68, 0.14)
+        ];
+        rimGroup.add(new THREE.Mesh(createSafeTube(rvWallPts, 36, 0.062, 12, false), materials.cutWallRim));
+        return rimGroup;
+      }
+      const cutawayWallRim = buildCutawayWallRim();
+      layers.posteriorWall.add(cutawayWallRim);
+
+      // --- LAYER 4: INTERVENTRICULAR SEPTUM, INTERATRIAL SEPTUM & FOSSA OVALIS ---
+      const ivSeptumGeo = createSculptedChamber(0.28, 1.38, 0.88, 44, 44, (v, theta, phi) => {
+        const t = phi / Math.PI;
+        v.z *= (1.0 - 0.55 * Math.pow(t, 1.5));
+        v.x += Math.pow(t, 1.5) * 0.48;
+        v.x -= Math.sin(t * Math.PI) * 0.15;
+        v.z += Math.sin(t * Math.PI) * 0.08;
+      });
+      const ivSeptumMesh = new THREE.Mesh(ivSeptumGeo, materials.septum);
+      ivSeptumMesh.position.set(0.05, -0.48, 0.08);
+      ivSeptumMesh.rotation.set(0.06, 0.36, -0.18);
+      layers.septaInternal.add(ivSeptumMesh);
+      registerInspectable(ivSeptumMesh, 'septum');
+
+      const iaSeptumGeo = new THREE.CylinderGeometry(0.56, 0.60, 1.02, 28, 12);
+      iaSeptumGeo.scale(0.14, 1, 0.92);
+      const iaSeptumMesh = new THREE.Mesh(iaSeptumGeo, materials.septum);
+      iaSeptumMesh.position.set(0.0, 0.84, -0.16);
+      iaSeptumMesh.rotation.set(0.05, 0.34, -0.14);
+      layers.septaInternal.add(iaSeptumMesh);
+
+      const fossaOvalisMesh = new THREE.Mesh(new THREE.CircleGeometry(0.18, 24), materials.fossaOvalis);
+      fossaOvalisMesh.position.set(-0.08, 0.82, -0.12);
+      fossaOvalisMesh.rotation.set(0.05, -Math.PI / 2 + 0.34, -0.14);
+      layers.septaInternal.add(fossaOvalisMesh);
+
+      const limbusMesh = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.026, 10, 24, Math.PI * 1.45), materials.septum);
+      limbusMesh.position.copy(fossaOvalisMesh.position);
+      limbusMesh.rotation.copy(fossaOvalisMesh.rotation);
+      layers.septaInternal.add(limbusMesh);
+
+      // Right & Left Atria + Auricles
+      const raGeo = createSculptedChamber(0.76, 0.86, 0.74, 48, 48, (v, theta, phi) => {
+        v.x += Math.sin(phi * 14) * 0.018;
+      });
+      const raMesh = new THREE.Mesh(raGeo, materials.atriumRight);
+      raMesh.position.set(-0.78, 0.76, 0.06);
+      raMesh.castShadow = true;
+      layers.posteriorWall.add(raMesh);
+      registerInspectable(raMesh, 'ra');
+
+      const rAuriclePts = [
+        new THREE.Vector3(-0.82, 0.96, 0.24),
+        new THREE.Vector3(-0.62, 1.12, 0.48),
+        new THREE.Vector3(-0.36, 1.14, 0.54),
+        new THREE.Vector3(-0.18, 1.08, 0.48)
+      ];
+      const rAuricleCurve = createSafeCurve(rAuriclePts, false);
+      const rAuricleGeo = createSafeTube(rAuriclePts, 24, 0.30, 20, false);
+      const rAurPos = rAuricleGeo.attributes.position;
+      for (let i = 0; i < rAurPos.count; i++) {
+        const u = Math.min(Math.floor(i / 21) / 24, 1);
+        const scale = 1.0 - 0.74 * Math.pow(u, 1.25);
+        const center = rAuricleCurve.getPointAt(u);
+        const p = new THREE.Vector3().fromBufferAttribute(rAurPos, i).sub(center);
+        p.y *= 1.25;
+        p.z *= 0.75;
+        p.multiplyScalar(scale).add(center);
+        rAurPos.setXYZ(i, p.x, p.y, p.z);
+      }
+      rAuricleGeo.computeVertexNormals();
+      const rAuricleMesh = new THREE.Mesh(rAuricleGeo, materials.atriumRight);
+      layers.anteriorWall.add(rAuricleMesh);
+      registerInspectable(rAuricleMesh, 'ra');
+
+      const laGeo = createSculptedChamber(0.82, 0.76, 0.72, 48, 48, (v) => {
+        v.z -= 0.06;
+      });
+      const laMesh = new THREE.Mesh(laGeo, materials.atriumLeft);
+      laMesh.position.set(0.42, 0.86, -0.48);
+      laMesh.castShadow = true;
+      layers.posteriorWall.add(laMesh);
+      registerInspectable(laMesh, 'la');
+
+      const lAuriclePts = [
+        new THREE.Vector3(0.66, 0.94, -0.26),
+        new THREE.Vector3(0.76, 1.04, 0.12),
+        new THREE.Vector3(0.54, 1.06, 0.44),
+        new THREE.Vector3(0.32, 1.00, 0.56)
+      ];
+      const lAuricleCurve = createSafeCurve(lAuriclePts, false);
+      const lAuricleGeo = createSafeTube(lAuriclePts, 26, 0.18, 18, false);
+      const lAurPos = lAuricleGeo.attributes.position;
+      for (let i = 0; i < lAurPos.count; i++) {
+        const u = Math.min(Math.floor(i / 19) / 26, 1);
+        const scale = 1.0 - 0.65 * Math.pow(u, 1.3);
+        const center = lAuricleCurve.getPointAt(u);
+        const p = new THREE.Vector3().fromBufferAttribute(lAurPos, i).sub(center).multiplyScalar(scale).add(center);
+        lAurPos.setXYZ(i, p.x, p.y, p.z);
+      }
+      lAuricleGeo.computeVertexNormals();
+      const lAuricleMesh = new THREE.Mesh(lAuricleGeo, materials.atriumLeft);
+      layers.anteriorWall.add(lAuricleMesh);
+      registerInspectable(lAuricleMesh, 'la');
+
+      // =========================================================================
+      // 5. GREAT VESSELS (AORTA + 3 ARCH BRANCHES, PULMONARY TRUNK, SVC/IVC, 4 PV)
+      // =========================================================================
+      const aortaMesh = new THREE.Mesh(createSafeTube([
+        new THREE.Vector3(0.06, 0.68, -0.02),
+        new THREE.Vector3(-0.08, 1.48, 0.04),
+        new THREE.Vector3(0.10, 2.18, -0.10),
+        new THREE.Vector3(0.46, 2.08, -0.52),
+        new THREE.Vector3(0.44, 1.15, -0.86),
+        new THREE.Vector3(0.32, -1.64, -0.90)
+      ], 56, 0.30, 20, false), materials.aorta);
+      layers.greatVessels.add(aortaMesh);
+      registerInspectable(aortaMesh, 'aorta');
+
+      const archBranches = [
+        { pts: [new THREE.Vector3(-0.02, 2.08, -0.02), new THREE.Vector3(-0.18, 2.58, -0.02), new THREE.Vector3(-0.29, 2.98, -0.04)], r: 0.13 },
+        { pts: [new THREE.Vector3(0.16, 2.16, -0.18), new THREE.Vector3(0.14, 2.64, -0.20), new THREE.Vector3(0.12, 3.04, -0.22)], r: 0.095 },
+        { pts: [new THREE.Vector3(0.34, 2.12, -0.38), new THREE.Vector3(0.42, 2.65, -0.43), new THREE.Vector3(0.48, 3.00, -0.46)], r: 0.105 }
+      ];
+      archBranches.forEach(b => {
+        const m = new THREE.Mesh(createSafeTube(b.pts, 20, b.r, 14, false), materials.aorta);
+        layers.greatVessels.add(m);
+        registerInspectable(m, 'aorta');
+      });
+
+      const pulmTrunkMesh = new THREE.Mesh(createSafeTube([
+        new THREE.Vector3(-0.22, 0.80, 0.50),
+        new THREE.Vector3(-0.08, 1.38, 0.42),
+        new THREE.Vector3(0.10, 1.66, 0.12)
+      ], 32, 0.26, 18, false), materials.pulmonaryArtery);
+      layers.greatVessels.add(pulmTrunkMesh);
+      registerInspectable(pulmTrunkMesh, 'pulm');
+
+      const lpaMesh = new THREE.Mesh(createSafeTube([
+        new THREE.Vector3(0.10, 1.66, 0.12),
+        new THREE.Vector3(0.58, 1.68, -0.06),
+        new THREE.Vector3(1.22, 1.60, -0.24)
+      ], 24, 0.18, 16, false), materials.pulmonaryArtery);
+      layers.greatVessels.add(lpaMesh);
+      registerInspectable(lpaMesh, 'pulm');
+
+      const rpaMesh = new THREE.Mesh(createSafeTube([
+        new THREE.Vector3(0.10, 1.66, 0.12),
+        new THREE.Vector3(-0.38, 1.60, -0.22),
+        new THREE.Vector3(-1.30, 1.50, -0.30)
+      ], 24, 0.18, 16, false), materials.pulmonaryArtery);
+      layers.greatVessels.add(rpaMesh);
+      registerInspectable(rpaMesh, 'pulm');
+
+      const svcMesh = new THREE.Mesh(createSafeTube([
+        new THREE.Vector3(-0.74, 2.58, -0.08),
+        new THREE.Vector3(-0.76, 1.65, -0.02),
+        new THREE.Vector3(-0.76, 1.05, 0.02)
+      ], 24, 0.24, 16, false), materials.venaCava);
+      layers.greatVessels.add(svcMesh);
+      registerInspectable(svcMesh, 'svc');
+
+      const ivcMesh = new THREE.Mesh(createSafeTube([
+        new THREE.Vector3(-0.80, -1.28, -0.35),
+        new THREE.Vector3(-0.78, -0.20, -0.22),
+        new THREE.Vector3(-0.76, 0.42, -0.08)
+      ], 24, 0.26, 16, false), materials.venaCava);
+      layers.greatVessels.add(ivcMesh);
+      registerInspectable(ivcMesh, 'svc');
+
+      const pvConfigs = [
+        [new THREE.Vector3(1.54, 1.12, -0.66), new THREE.Vector3(0.85, 1.02, -0.56), new THREE.Vector3(0.55, 0.92, -0.48)],
+        [new THREE.Vector3(1.48, 0.66, -0.70), new THREE.Vector3(0.80, 0.72, -0.58), new THREE.Vector3(0.54, 0.78, -0.48)],
+        [new THREE.Vector3(-1.12, 1.12, -0.78), new THREE.Vector3(-0.35, 1.00, -0.66), new THREE.Vector3(0.15, 0.90, -0.52)],
+        [new THREE.Vector3(-1.08, 0.68, -0.80), new THREE.Vector3(-0.32, 0.74, -0.68), new THREE.Vector3(0.16, 0.78, -0.52)]
+      ];
+      pvConfigs.forEach(pts => {
+        const m = new THREE.Mesh(createSafeTube(pts, 18, 0.13, 12, false), materials.pulmonaryVein);
+        layers.greatVessels.add(m);
+        registerInspectable(m, 'la');
+      });
+
+      // =========================================================================
+      // 6. FOUR CARDIAC VALVES, NODULES OF ARANTIUS, PAPILLARY MUSCLES & CHORDAE
+      // =========================================================================
+      const valveLeaflets = {
+        tricuspid: [],
+        mitral: [],
+        aortic: [],
+        pulmonary: []
+      };
+
+      const noduleGeo = new THREE.SphereGeometry(0.018, 10, 10);
+
+      function createCardiacValve(center, normalDir, radius, cuspCount, isSemilunar, anatomyId, leafletStore) {
+        const group = new THREE.Group();
+        group.position.copy(center);
+        const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), normalDir.clone().normalize());
+        group.quaternion.copy(q);
+
+        const annulus = new THREE.Mesh(
+          new THREE.TorusGeometry(radius, 0.032, 12, 32),
+          materials.annulusFibrosus
+        );
+        annulus.rotation.x = Math.PI / 2;
+        group.add(annulus);
+        registerInspectable(annulus, anatomyId);
+
+        for (let i = 0; i < cuspCount; i++) {
+          const angle = (i / cuspCount) * Math.PI * 2;
+          const pivot = new THREE.Group();
+          pivot.position.set(Math.cos(angle) * radius * 0.92, 0, Math.sin(angle) * radius * 0.92);
+          pivot.rotation.y = -angle;
+
+          const spanAngle = (Math.PI * 2) / cuspCount * 0.92;
+          const cuspGeo = new THREE.CylinderGeometry(radius * 0.88, radius * 0.22, radius * 0.92, 14, 4, true, -spanAngle * 0.5, spanAngle);
+          const cuspMesh = new THREE.Mesh(cuspGeo, materials.valveCusp);
+          cuspMesh.position.set(-radius * 0.44, isSemilunar ? radius * 0.36 : -radius * 0.38, 0);
+          cuspMesh.rotation.z = isSemilunar ? -0.35 : 0.35;
+          pivot.add(cuspMesh);
+          registerInspectable(cuspMesh, anatomyId);
+
+          // Fibrous Nodules of Arantius / Morgagni on semilunar free margins
+          if (isSemilunar) {
+            const nodule = new THREE.Mesh(noduleGeo, materials.annulusFibrosus);
+            nodule.position.set(-radius * 0.82, radius * 0.68, 0);
+            pivot.add(nodule);
+          }
+
+          group.add(pivot);
+          leafletStore.push({ pivot, isSemilunar });
+        }
+
+        layers.valves.add(group);
+        return group;
+      }
+
+      createCardiacValve(new THREE.Vector3(-0.46, 0.30, 0.14), new THREE.Vector3(0.12, 0.96, -0.22), 0.32, 3, false, 'tricuspid', valveLeaflets.tricuspid);
+      createCardiacValve(new THREE.Vector3(0.38, 0.36, -0.18), new THREE.Vector3(-0.14, 0.96, 0.22), 0.29, 2, false, 'mitral', valveLeaflets.mitral);
+      createCardiacValve(new THREE.Vector3(0.06, 0.72, -0.02), new THREE.Vector3(-0.12, 0.98, 0.08), 0.22, 3, true, 'aorticValve', valveLeaflets.aortic);
+      createCardiacValve(new THREE.Vector3(-0.22, 0.84, 0.50), new THREE.Vector3(0.14, 0.96, -0.22), 0.22, 3, true, 'pulmValve', valveLeaflets.pulmonary);
+
+      function addPapillaryAndChordae(basePos, tipPos, valveCenter, radius, strandCount, anatomyId) {
+        const papMesh = new THREE.Mesh(createSafeTube([basePos, tipPos], 10, 0.065, 10, false), materials.endocardium);
+        layers.septaInternal.add(papMesh);
+        registerInspectable(papMesh, anatomyId);
+
+        for (let i = 0; i < strandCount; i++) {
+          const a = (i / strandCount) * Math.PI * 1.4 - 0.7;
+          const target = valveCenter.clone().add(new THREE.Vector3(Math.cos(a) * radius * 0.55, -0.12, Math.sin(a) * radius * 0.55));
+          const lineGeo = new THREE.BufferGeometry().setFromPoints([tipPos, target]);
+          layers.valves.add(new THREE.Line(lineGeo, materials.chordae));
+        }
+      }
+
+      addPapillaryAndChordae(new THREE.Vector3(0.76, -1.05, 0.04), new THREE.Vector3(0.56, -0.36, -0.06), new THREE.Vector3(0.38, 0.36, -0.18), 0.26, 6, 'mitral');
+      addPapillaryAndChordae(new THREE.Vector3(0.46, -1.16, -0.34), new THREE.Vector3(0.36, -0.44, -0.26), new THREE.Vector3(0.38, 0.36, -0.18), 0.26, 6, 'mitral');
+      addPapillaryAndChordae(new THREE.Vector3(-0.56, -0.86, 0.42), new THREE.Vector3(-0.48, -0.28, 0.28), new THREE.Vector3(-0.46, 0.30, 0.14), 0.28, 6, 'tricuspid');
+
+      const modBandMesh = new THREE.Mesh(
+        createSafeTube([new THREE.Vector3(-0.08, -0.78, 0.18), new THREE.Vector3(-0.52, -0.84, 0.40)], 12, 0.036, 8, false),
+        materials.endocardium
+      );
+      layers.septaInternal.add(modBandMesh);
+      registerInspectable(modBandMesh, 'rv');
+
+      // =========================================================================
+      // 7. CORONARY VASCULATURE & SUBEPICARDIAL ADIPOSE TISSUE
+      // =========================================================================
+      const lmcaBifurcation = new THREE.Vector3(0.30, 0.58, 0.64);
+
+      const ladMesh = new THREE.Mesh(createSafeTube([
+        new THREE.Vector3(0.14, 0.80, 0.12),
+        lmcaBifurcation,
+        new THREE.Vector3(0.36, 0.20, 0.94),
+        new THREE.Vector3(0.40, -0.45, 0.98),
+        new THREE.Vector3(0.60, -1.15, 0.80),
+        new THREE.Vector3(0.84, -1.75, 0.38)
+      ], 42, 0.034, 12, false), materials.coronaryArtery);
+      layers.coronaries.add(ladMesh);
+      registerInspectable(ladMesh, 'lad');
+
+      const diagMesh = new THREE.Mesh(createSafeTube([
+        new THREE.Vector3(0.38, -0.15, 0.96),
+        new THREE.Vector3(0.76, -0.58, 0.72),
+        new THREE.Vector3(1.02, -1.12, 0.36)
+      ], 20, 0.022, 10, false), materials.coronaryArtery);
+      layers.coronaries.add(diagMesh);
+      registerInspectable(diagMesh, 'lad');
+
+      const lcxMesh = new THREE.Mesh(createSafeTube([
+        lmcaBifurcation,
+        new THREE.Vector3(0.78, 0.52, 0.36),
+        new THREE.Vector3(1.06, 0.46, -0.22),
+        new THREE.Vector3(0.76, 0.38, -0.78)
+      ], 28, 0.028, 10, false), materials.coronaryArtery);
+      layers.coronaries.add(lcxMesh);
+
+      const rcaMesh = new THREE.Mesh(createSafeTube([
+        new THREE.Vector3(-0.06, 0.78, 0.20),
+        new THREE.Vector3(-0.66, 0.58, 0.68),
+        new THREE.Vector3(-1.14, 0.42, 0.34),
+        new THREE.Vector3(-1.18, 0.34, -0.36),
+        new THREE.Vector3(-0.62, 0.28, -0.90),
+        new THREE.Vector3(-0.18, -0.45, -0.86),
+        new THREE.Vector3(0.24, -1.32, -0.58)
+      ], 44, 0.032, 12, false), materials.coronaryArtery);
+      layers.coronaries.add(rcaMesh);
+      registerInspectable(rcaMesh, 'rca');
+
+      const gcvMesh = new THREE.Mesh(createSafeTube([
+        new THREE.Vector3(0.78, -1.65, 0.36),
+        new THREE.Vector3(0.46, -0.42, 0.96),
+        new THREE.Vector3(0.42, 0.32, 0.86),
+        new THREE.Vector3(0.84, 0.48, 0.26),
+        new THREE.Vector3(0.82, 0.42, -0.74),
+        new THREE.Vector3(-0.16, 0.44, -0.84)
+      ], 42, 0.032, 12, false), materials.coronaryVein);
+      layers.coronaries.add(gcvMesh);
+
+      const fatPads = [
+        { pos: new THREE.Vector3(0.36, 0.15, 0.90), scale: new THREE.Vector3(0.18, 0.55, 0.12) },
+        { pos: new THREE.Vector3(-0.78, 0.50, 0.58), scale: new THREE.Vector3(0.28, 0.14, 0.18) },
+        { pos: new THREE.Vector3(0.88, 0.46, 0.12), scale: new THREE.Vector3(0.16, 0.14, 0.34) }
+      ];
+      fatPads.forEach(fp => {
+        const m = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 16), materials.epicardialFat);
+        m.position.copy(fp.pos);
+        m.scale.copy(fp.scale);
+        layers.coronaries.add(m);
+      });
+
+      // =========================================================================
+      // 8. CARDIAC CONDUCTION SYSTEM
+      // =========================================================================
+      const saNodeMesh = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 16), materials.conductionGlow);
+      saNodeMesh.position.set(-0.72, 1.18, 0.14);
+      layers.conduction.add(saNodeMesh);
+      registerInspectable(saNodeMesh, 'conduction');
+
+      const avNodeMesh = new THREE.Mesh(new THREE.SphereGeometry(0.075, 16, 16), materials.conductionGlow);
+      avNodeMesh.position.set(-0.12, 0.48, 0.02);
+      layers.conduction.add(avNodeMesh);
+      registerInspectable(avNodeMesh, 'conduction');
+
+      const conductionTracts = [
+        [new THREE.Vector3(-0.72, 1.18, 0.14), new THREE.Vector3(-0.46, 0.88, 0.12), new THREE.Vector3(-0.12, 0.48, 0.02)],
+        [new THREE.Vector3(-0.12, 0.48, 0.02), new THREE.Vector3(-0.02, 0.24, 0.08), new THREE.Vector3(0.14, -0.45, 0.12), new THREE.Vector3(0.54, -1.42, 0.14)],
+        [new THREE.Vector3(-0.02, 0.24, 0.08), new THREE.Vector3(-0.12, -0.52, 0.18), new THREE.Vector3(-0.48, -0.86, 0.38)]
+      ];
+      const conductionCurves = conductionTracts.map(pts => {
+        const m = new THREE.Mesh(createSafeTube(pts, 24, 0.022, 8, false), materials.conductionGlow);
+        layers.conduction.add(m);
+        registerInspectable(m, 'conduction');
+        return createSafeCurve(pts, false);
+      });
+
+      const conductionPulseOrbs = conductionCurves.map(() => {
+        const orb = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 12), materials.conductionPulse);
+        layers.conduction.add(orb);
+        return orb;
+      });
+
+      // =========================================================================
+      // 9. NON-NEWTONIAN HEMORHEOLOGICAL BLOOD FLOW (5,000 RBCs + PLASMA CORES)
+      // =========================================================================
+      const bloodFlowGroup = new THREE.Group();
+      heartRoot.add(bloodFlowGroup);
+
+      // Circuit 1: Systemic Venous Return (SVC & IVC -> RA -> Tricuspid -> RV Vortex Loop)
+      const venousInflowPaths = [
+        createSafeCurve([
+          new THREE.Vector3(-0.74, 2.52, -0.08),
+          new THREE.Vector3(-0.76, 1.55, -0.02),
+          new THREE.Vector3(-0.72, 0.82, 0.08),
+          new THREE.Vector3(-0.56, 0.56, 0.14),
+          new THREE.Vector3(-0.46, 0.30, 0.14),
+          new THREE.Vector3(-0.48, -0.28, 0.26),
+          new THREE.Vector3(-0.42, -0.78, 0.36),
+          new THREE.Vector3(-0.28, -0.52, 0.42)
+        ], false),
+        createSafeCurve([
+          new THREE.Vector3(-0.80, -1.24, -0.35),
+          new THREE.Vector3(-0.77, -0.20, -0.22),
+          new THREE.Vector3(-0.72, 0.62, 0.02),
+          new THREE.Vector3(-0.58, 0.54, 0.12),
+          new THREE.Vector3(-0.46, 0.30, 0.14),
+          new THREE.Vector3(-0.36, -0.25, 0.28),
+          new THREE.Vector3(-0.28, -0.78, 0.34)
+        ], false)
+      ];
+
+      // Circuit 2: Right Ventricular Outflow (RV -> Conus -> Pulmonary Valve -> L/R PA)
+      const pulmonaryOutflowPaths = [
+        createSafeCurve([
+          new THREE.Vector3(-0.42, -0.72, 0.36),
+          new THREE.Vector3(-0.34, -0.12, 0.44),
+          new THREE.Vector3(-0.26, 0.42, 0.50),
+          new THREE.Vector3(-0.22, 0.84, 0.52),
+          new THREE.Vector3(-0.08, 1.38, 0.42),
+          new THREE.Vector3(0.10, 1.66, 0.12),
+          new THREE.Vector3(0.58, 1.68, -0.06),
+          new THREE.Vector3(1.16, 1.62, -0.24)
+        ], false),
+        createSafeCurve([
+          new THREE.Vector3(-0.30, -0.78, 0.34),
+          new THREE.Vector3(-0.28, -0.08, 0.46),
+          new THREE.Vector3(-0.24, 0.45, 0.50),
+          new THREE.Vector3(-0.22, 0.84, 0.52),
+          new THREE.Vector3(-0.06, 1.38, 0.40),
+          new THREE.Vector3(0.10, 1.66, 0.12),
+          new THREE.Vector3(-0.38, 1.60, -0.22),
+          new THREE.Vector3(-1.26, 1.52, -0.30)
+        ], false)
+      ];
+
+      // Circuit 3: Pulmonary Venous Return (4 PV -> LA -> Mitral -> LV Diastolic Vortex Loop)
+      const pulmonaryVenousPaths = [
+        createSafeCurve([
+          new THREE.Vector3(1.50, 1.12, -0.66),
+          new THREE.Vector3(0.85, 1.02, -0.56),
+          new THREE.Vector3(0.46, 0.84, -0.44),
+          new THREE.Vector3(0.40, 0.58, -0.28),
+          new THREE.Vector3(0.38, 0.36, -0.18),
+          new THREE.Vector3(0.56, -0.32, -0.10),
+          new THREE.Vector3(0.62, -1.04, -0.04),
+          new THREE.Vector3(0.36, -0.68, -0.06)
+        ], false),
+        createSafeCurve([
+          new THREE.Vector3(-1.08, 1.12, -0.78),
+          new THREE.Vector3(-0.22, 1.00, -0.66),
+          new THREE.Vector3(0.36, 0.82, -0.46),
+          new THREE.Vector3(0.38, 0.56, -0.26),
+          new THREE.Vector3(0.38, 0.36, -0.18),
+          new THREE.Vector3(0.50, -0.35, -0.10),
+          new THREE.Vector3(0.58, -1.04, -0.04)
+        ], false),
+        createSafeCurve([
+          new THREE.Vector3(1.46, 0.66, -0.70),
+          new THREE.Vector3(0.80, 0.72, -0.58),
+          new THREE.Vector3(0.42, 0.76, -0.42),
+          new THREE.Vector3(0.38, 0.36, -0.18),
+          new THREE.Vector3(0.46, -0.32, -0.12),
+          new THREE.Vector3(0.55, -0.98, -0.06)
+        ], false)
+      ];
+
+      // Circuit 4: Systemic Arterial Ejection (LVOT -> Aortic Valve -> Arch & Supra-Aortic Branches)
+      const systemicOutflowPaths = [
+        createSafeCurve([
+          new THREE.Vector3(0.56, -1.05, -0.06),
+          new THREE.Vector3(0.34, -0.35, -0.04),
+          new THREE.Vector3(0.16, 0.25, -0.03),
+          new THREE.Vector3(0.06, 0.72, -0.02),
+          new THREE.Vector3(-0.08, 1.48, 0.04),
+          new THREE.Vector3(0.10, 2.18, -0.10),
+          new THREE.Vector3(0.46, 2.08, -0.52),
+          new THREE.Vector3(0.44, 1.15, -0.86),
+          new THREE.Vector3(0.32, -1.64, -0.90)
+        ], false),
+        createSafeCurve([
+          new THREE.Vector3(0.52, -0.95, -0.08),
+          new THREE.Vector3(0.28, -0.25, -0.04),
+          new THREE.Vector3(0.06, 0.72, -0.02),
+          new THREE.Vector3(-0.06, 1.52, 0.03),
+          new THREE.Vector3(-0.02, 2.08, -0.02),
+          new THREE.Vector3(-0.18, 2.58, -0.02),
+          new THREE.Vector3(-0.29, 2.95, -0.04)
+        ], false),
+        createSafeCurve([
+          new THREE.Vector3(0.50, -0.92, -0.06),
+          new THREE.Vector3(0.24, -0.20, -0.03),
+          new THREE.Vector3(0.06, 0.72, -0.02),
+          new THREE.Vector3(-0.04, 1.56, 0.02),
+          new THREE.Vector3(0.16, 2.16, -0.18),
+          new THREE.Vector3(0.14, 2.64, -0.20),
+          new THREE.Vector3(0.12, 3.00, -0.22)
+        ], false),
+        createSafeCurve([
+          new THREE.Vector3(0.54, -1.00, -0.06),
+          new THREE.Vector3(0.26, -0.22, -0.03),
+          new THREE.Vector3(0.06, 0.72, -0.02),
+          new THREE.Vector3(-0.02, 1.60, 0.00),
+          new THREE.Vector3(0.34, 2.12, -0.38),
+          new THREE.Vector3(0.42, 2.65, -0.43),
+          new THREE.Vector3(0.48, 2.96, -0.46)
+        ], false)
+      ];
+
+      // Circuit 5: Diastolic Coronary Perfusion (Sinuses of Valsalva -> LAD & RCA)
+      const coronaryPerfusionPaths = [
+        createSafeCurve([
+          new THREE.Vector3(0.14, 0.80, 0.12),
+          lmcaBifurcation,
+          new THREE.Vector3(0.36, 0.20, 0.94),
+          new THREE.Vector3(0.40, -0.45, 0.98),
+          new THREE.Vector3(0.60, -1.15, 0.80),
+          new THREE.Vector3(0.84, -1.75, 0.38)
+        ], false),
+        createSafeCurve([
+          new THREE.Vector3(-0.06, 0.78, 0.20),
+          new THREE.Vector3(-0.66, 0.58, 0.68),
+          new THREE.Vector3(-1.14, 0.42, 0.34),
+          new THREE.Vector3(-1.18, 0.34, -0.36),
+          new THREE.Vector3(-0.62, 0.28, -0.90)
+        ], false)
+      ];
+
+      // Biconcave Erythrocyte Disc Geometry (7.5 µm diameter : 2.0 µm rim : 0.8 µm center)
+      function createErythrocyteGeometry() {
+        const geo = new THREE.SphereGeometry(0.026, 12, 10);
+        const pos = geo.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i);
+          const y = pos.getY(i);
+          const z = pos.getZ(i);
+          const rNorm = Math.sqrt(x * x + z * z) / 0.026;
+          const biconcave = (0.30 + 0.70 * Math.sin(Math.min(1, rNorm) * Math.PI * 0.80)) * 0.44;
+          pos.setXYZ(i, x * 1.18, y * biconcave, z * 1.18);
+        }
+        geo.computeVertexNormals();
+        return geo;
+      }
+
+      const rbcGeo = createErythrocyteGeometry();
+      // vertexColors: false so Three.js r128 uses rbcInstancedMesh.instanceColor without requiring a geometry 'color' attribute
+      const rbcMat = new THREE.MeshPhysicalMaterial({
+        color: 0xffffff,
+        vertexColors: false,
+        roughness: 0.14,
+        metalness: 0.02,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.08
+      });
+
+      const ERYTHROCYTE_COUNT = 5000;
+      const rbcInstancedMesh = new THREE.InstancedMesh(rbcGeo, rbcMat, ERYTHROCYTE_COUNT);
+      rbcInstancedMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      bloodFlowGroup.add(rbcInstancedMesh);
+
+      // Authentic Biological Hemoglobin Palette (Deoxyhemoglobin Burgundy-Garnet vs Oxyhemoglobin Crimson-Scarlet)
+      const colDeoxyDark   = new THREE.Color(0x2e0206);
+      const colDeoxyBright = new THREE.Color(0x4f050c);
+      const colOxyDeep     = new THREE.Color(0x8c060d);
+      const colOxyBright   = new THREE.Color(0xcc121c);
+
+      const rbcAgents = [];
+      const tmpColor = new THREE.Color();
+      const dummyObj = new THREE.Object3D();
+      const tempTangent = new THREE.Vector3();
+      const tempNormal = new THREE.Vector3();
+      const tempBinormal = new THREE.Vector3();
+      const upVec = new THREE.Vector3(0, 1, 0);
+
+      for (let i = 0; i < ERYTHROCYTE_COUNT; i++) {
+        let circuitType = 0;
+        let curve;
+        let valveGateU = -1;
+        let isOxygenated = false;
+
+        const r = i / ERYTHROCYTE_COUNT;
+        if (r < 0.24) {
+          circuitType = 0;
+          curve = venousInflowPaths[i % venousInflowPaths.length];
+          valveGateU = 0.56;
+          isOxygenated = false;
+        } else if (r < 0.48) {
+          circuitType = 1;
+          curve = pulmonaryOutflowPaths[i % pulmonaryOutflowPaths.length];
+          valveGateU = 0.44;
+          isOxygenated = false;
+        } else if (r < 0.72) {
+          circuitType = 2;
+          curve = pulmonaryVenousPaths[i % pulmonaryVenousPaths.length];
+          valveGateU = 0.55;
+          isOxygenated = true;
+        } else if (r < 0.95) {
+          circuitType = 3;
+          curve = systemicOutflowPaths[i % systemicOutflowPaths.length];
+          valveGateU = 0.35;
+          isOxygenated = true;
+        } else {
+          circuitType = 4;
+          curve = coronaryPerfusionPaths[i % coronaryPerfusionPaths.length];
+          valveGateU = -1;
+          isOxygenated = true;
+        }
+
+        // Fahraeus-Lindqvist Non-Newtonian Radial Profile:
+        // Core plug (rNorm < 0.42) moves rapidly; outer plasma shear layer experiences wall drag
+        const radialNorm = Math.pow(Math.random(), 0.72);
+        const maxSpread = circuitType === 4 ? 0.012 : 0.148;
+        const radialDist = radialNorm * maxSpread;
+        const theta = Math.random() * Math.PI * 2;
+        const isCorePlug = radialNorm < 0.42;
+        const fahraeusVelFactor = isCorePlug ? 1.24 : (1.16 - 0.62 * Math.pow(radialNorm, 2.2));
+
+        rbcAgents.push({
+          circuitType,
+          curve,
+          valveGateU,
+          isOxygenated,
+          isCorePlug,
+          radialNorm,
+          u: Math.random(),
+          baseSpeed: (circuitType === 4 ? 0.24 : 0.21) * fahraeusVelFactor * (0.90 + Math.random() * 0.20),
+          radialDist,
+          theta,
+          swirlRate: (Math.random() - 0.5) * 4.2,
+          tumblePhase: Math.random() * Math.PI * 2,
+          rouleauxBias: (i % 7) * 0.0028,
+          scaleBase: circuitType === 4 ? 0.55 : (0.76 + Math.random() * 0.32)
+        });
+
+        if (isOxygenated) {
+          tmpColor.copy(colOxyDeep).lerp(colOxyBright, 0.25 + Math.random() * 0.75);
+        } else {
+          tmpColor.copy(colDeoxyDark).lerp(colDeoxyBright, 0.20 + Math.random() * 0.80);
+        }
+        rbcInstancedMesh.setColorAt(i, tmpColor);
+      }
+      if (rbcInstancedMesh.instanceColor) {
+        rbcInstancedMesh.instanceColor.needsUpdate = true;
+      }
+
+      // Translucent Viscous Whole-Blood Plasma Core Ribbons (Three.js r128 Clipping-Plane Safe ShaderMaterial)
+      const streamlinesGroup = new THREE.Group();
+      bloodFlowGroup.add(streamlinesGroup);
+
+      const plasmaMaterials = [];
+      const streamlineUniforms = {
+        uTime: { value: 0 },
+        uSysPulse: { value: 0 },
+        uDiaPulse: { value: 0 }
+      };
+
+      function createViscousBloodStreamTube(curve, radius, coreHex, rimHex, phaseBias) {
+        const geo = new THREE.TubeGeometry(curve, 64, radius, 12, false);
+        const uniforms = THREE.UniformsUtils.merge([
+          THREE.UniformsLib.common,
+          THREE.UniformsLib.clipping_planes,
+          {
+            uTime: streamlineUniforms.uTime,
+            uPulse: phaseBias === 'systole' ? streamlineUniforms.uSysPulse : streamlineUniforms.uDiaPulse,
+            uColorCore: { value: new THREE.Color(coreHex) },
+            uColorRim: { value: new THREE.Color(rimHex) },
+            uOpacity: { value: 0.34 }
+          }
+        ]);
+
+        const mat = new THREE.ShaderMaterial({
+          uniforms: uniforms,
+          vertexShader: `
+            #include <common>
+            #include <clipping_planes_pars_vertex>
+            uniform float uTime;
+            uniform float uPulse;
+            varying vec2 vUv;
+            varying vec3 vNormalView;
+            varying vec3 vViewDir;
+            void main() {
+              vUv = uv;
+              float peristalsis = 1.0 + 0.14 * uPulse * sin(uv.x * 18.0 - uTime * 4.2);
+              vec3 transformed = position + normal * (0.012 * (peristalsis - 1.0));
+              vec4 mvPosition = vec4(transformed, 1.0);
+              #ifdef USE_INSTANCING
+                mvPosition = instanceMatrix * mvPosition;
+              #endif
+              mvPosition = modelViewMatrix * mvPosition;
+              vNormalView = normalize(normalMatrix * normal);
+              vViewDir = normalize(-mvPosition.xyz);
+              gl_Position = projectionMatrix * mvPosition;
+              #include <clipping_planes_vertex>
+            }
+          `,
+          fragmentShader: `
+            #include <common>
+            #include <clipping_planes_pars_fragment>
+            uniform float uTime;
+            uniform float uPulse;
+            uniform vec3 uColorCore;
+            uniform vec3 uColorRim;
+            uniform float uOpacity;
+            varying vec2 vUv;
+            varying vec3 vNormalView;
+            varying vec3 vViewDir;
+            void main() {
+              #include <clipping_planes_fragment>
+              float pulseWave = sin(vUv.x * 16.0 - uTime * 3.8) * 0.5 + 0.5;
+              float shearStreak = sin(vUv.x * 34.0 - uTime * 6.2) * 0.5 + 0.5;
+              float fresnel = pow(1.0 - abs(dot(vNormalView, vViewDir)), 2.2);
+              float endFade = sin(vUv.x * 3.14159265);
+              float alpha = endFade * uOpacity * (0.42 + pulseWave * 0.38 * uPulse + fresnel * 0.65);
+              vec3 baseCol = mix(uColorCore, uColorRim, fresnel * 0.72);
+              vec3 plasmaSpec = vec3(1.0, 0.85, 0.87) * fresnel * 0.30;
+              vec3 finalCol = baseCol * (0.95 + shearStreak * 0.32 * uPulse) + plasmaSpec;
+              gl_FragColor = vec4(finalCol, clamp(alpha, 0.0, 0.85));
+            }
+          `,
+          transparent: true,
+          depthWrite: false,
+          clipping: true,
+          clippingPlanes: [],
+          blending: THREE.NormalBlending
+        });
+
+        plasmaMaterials.push(mat);
+        return new THREE.Mesh(geo, mat);
+      }
+
+      venousInflowPaths.forEach(curve => {
+        streamlinesGroup.add(createViscousBloodStreamTube(curve, 0.055, 0x3b040a, 0x6b0b15, 'diastole'));
+      });
+      pulmonaryVenousPaths.forEach(curve => {
+        streamlinesGroup.add(createViscousBloodStreamTube(curve, 0.052, 0x990a13, 0xd91c28, 'diastole'));
+      });
+      pulmonaryOutflowPaths.forEach(curve => {
+        streamlinesGroup.add(createViscousBloodStreamTube(curve, 0.058, 0x4a060d, 0x7a0d19, 'systole'));
+      });
+      systemicOutflowPaths.forEach(curve => {
+        streamlinesGroup.add(createViscousBloodStreamTube(curve, 0.062, 0xb00d17, 0xe62935, 'systole'));
+      });
+
+      function updateAllClipping() {
+        const planes = currentCutMode === 'none' ? [] : [activeClipPlane];
+        allCuttableMaterials.forEach(mat => {
+          if (mat) {
+            mat.clippingPlanes = planes;
+            mat.needsUpdate = true;
+          }
+        });
+        plasmaMaterials.forEach(mat => {
+          if (mat) {
+            mat.clippingPlanes = planes;
+          }
+        });
+        cutawayWallRim.visible = currentCutMode === 'coronal';
+      }
+      updateAllClipping();
+
+      // =========================================================================
+      // 10. REAL-TIME LEAD II ECG SYNTHESIS & CANVAS RENDERER
+      // =========================================================================
+      const ecgCanvas = document.getElementById('ecg-canvas');
+      const ecgCtx = ecgCanvas.getContext('2d');
+      let ecgHistory = [];
+
+      function resizeEcgCanvas() {
+        if (!ecgCanvas || !ecgCanvas.parentElement) return;
+        const rect = ecgCanvas.parentElement.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        ecgCanvas.width = Math.max(100, Math.floor(rect.width * dpr));
+        ecgCanvas.height = Math.max(40, Math.floor(rect.height * dpr));
+        ecgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ecgHistory = new Array(Math.max(60, Math.floor(rect.width / 2))).fill(0);
+      }
+      resizeEcgCanvas();
+
+      function evaluateECG(phi) {
+        const pWave = 0.16 * Math.exp(-Math.pow((phi - 0.12) / 0.025, 2));
+        const qWave = -0.14 * Math.exp(-Math.pow((phi - 0.235) / 0.008, 2));
+        const rWave = 1.05 * Math.exp(-Math.pow((phi - 0.255) / 0.010, 2));
+        const sWave = -0.26 * Math.exp(-Math.pow((phi - 0.278) / 0.010, 2));
+        const tWave = 0.30 * Math.exp(-Math.pow((phi - 0.49) / 0.042, 2));
+        return pWave + qWave + rWave + sWave + tWave;
+      }
+
+      function renderECG(val) {
+        if (!ecgCanvas || !ecgCanvas.parentElement) return;
+        const w = ecgCanvas.parentElement.clientWidth || 280;
+        const h = ecgCanvas.parentElement.clientHeight || 64;
+        ecgHistory.push(val);
+        if (ecgHistory.length > Math.floor(w / 2)) {
+          ecgHistory.shift();
+        }
+
+        ecgCtx.clearRect(0, 0, w, h);
+
+        ecgCtx.strokeStyle = 'rgba(16, 185, 129, 0.10)';
+        ecgCtx.lineWidth = 1;
+        for (let gx = 0; gx < w; gx += 16) {
+          ecgCtx.beginPath();
+          ecgCtx.moveTo(gx, 0);
+          ecgCtx.lineTo(gx, h);
+          ecgCtx.stroke();
+        }
+        for (let gy = 0; gy < h; gy += 16) {
+          ecgCtx.beginPath();
+          ecgCtx.moveTo(0, gy);
+          ecgCtx.lineTo(w, gy);
+          ecgCtx.stroke();
+        }
+
+        const baselineY = h * 0.70;
+        const scaleY = h * 0.56;
+        ecgCtx.strokeStyle = '#34d399';
+        ecgCtx.lineWidth = 2;
+        ecgCtx.shadowColor = '#10b981';
+        ecgCtx.shadowBlur = 6;
+        ecgCtx.beginPath();
+        for (let i = 0; i < ecgHistory.length; i++) {
+          const x = (i / Math.max(1, ecgHistory.length - 1)) * (w - 8);
+          const y = baselineY - ecgHistory[i] * scaleY;
+          if (i === 0) ecgCtx.moveTo(x, y);
+          else ecgCtx.lineTo(x, y);
+        }
+        ecgCtx.stroke();
+        ecgCtx.shadowBlur = 0;
+
+        const lastX = w - 8;
+        const lastY = baselineY - val * scaleY;
+        ecgCtx.fillStyle = '#a7f3d0';
+        ecgCtx.beginPath();
+        ecgCtx.arc(lastX, lastY, 2.8, 0, Math.PI * 2);
+        ecgCtx.fill();
+      }
+
+      // =========================================================================
+      // 11. INTERACTIVE 3D ANATOMICAL PINS, RAYCAST CLICK & MEDICAL INSPECTOR
+      // =========================================================================
+      const anatomyCatalog = [
+        {
+          id: 'lv', name: 'Left Ventricle', category: 'Chamber', type: 'arterial', layerName: 'Myocardium & Endocardium',
+          pos: new THREE.Vector3(0.78, -0.82, 0.14),
+          o2: 'Oxyhemoglobin (SaO₂ ~98%)', pressure: '120 / 8 mmHg',
+          desc: 'Thickest muscular chamber forming the cardiac apex. Features fine trabeculae carneae and two papillary muscles anchoring the mitral valve.',
+          clinical: 'Wall thickness (~14 mm) is ~3× thicker than the right ventricle (~4.5 mm) to overcome systemic vascular resistance.'
+        },
+        {
+          id: 'rv', name: 'Right Ventricle', category: 'Chamber', type: 'venous', layerName: 'Myocardium & Trabeculae',
+          pos: new THREE.Vector3(-0.56, -0.45, 0.34),
+          o2: 'Deoxyhemoglobin (SvO₂ ~75%)', pressure: '25 / 4 mmHg',
+          desc: 'Crescent-shaped anterior chamber featuring coarse trabeculae carneae, the moderator band, and the smooth conus arteriosus outflow tract.',
+          clinical: 'Contracts via bellows-like inward free-wall motion and longitudinal base-to-apex shortening.'
+        },
+        {
+          id: 'ra', name: 'Right Atrium & Fossa Ovalis', category: 'Chamber', type: 'venous', layerName: 'Atrial Myocardium / Septum',
+          pos: new THREE.Vector3(-0.78, 0.78, 0.10),
+          o2: 'Deoxyhemoglobin (SvO₂ ~75%)', pressure: '2–6 mmHg',
+          desc: 'Receives systemic venous return from SVC, IVC, and Coronary Sinus; displays pectinate muscles and the interatrial Fossa Ovalis.',
+          clinical: 'Fossa ovalis is the remnant of the fetal foramen ovale; incomplete fusion leads to a patent foramen ovale (PFO).'
+        },
+        {
+          id: 'la', name: 'Left Atrium & Pulmonary Veins', category: 'Chamber', type: 'arterial', layerName: 'Atrial Myocardium',
+          pos: new THREE.Vector3(0.46, 0.86, -0.35),
+          o2: 'Oxyhemoglobin (SaO₂ ~98%)', pressure: '6–12 mmHg',
+          desc: 'Smooth-walled posterior chamber receiving oxygenated blood from four pulmonary veins, with a narrow tubular left auricle.',
+          clinical: 'Dilates in mitral stenosis or regurgitation, which can compress the adjacent esophagus.'
+        },
+        {
+          id: 'septum', name: 'Interventricular Septum', category: 'Internal Structure', type: 'internal', layerName: 'Muscular & Membranous Septum',
+          pos: new THREE.Vector3(0.06, -0.58, 0.16),
+          o2: 'Biventricular Partition', pressure: '95 mmHg ΔP',
+          desc: 'Thick muscular partition bowing convexly into the right ventricle, topped by a thin membranous part below the aortic valve.',
+          clinical: 'Ventricular septal defects (VSDs) most commonly occur in the membranous interventricular septum.'
+        },
+        {
+          id: 'mitral', name: 'Mitral (Bicuspid) Valve', category: 'Internal Valve', type: 'internal', layerName: 'Fibrous Skeleton & Endocardium',
+          pos: new THREE.Vector3(0.38, 0.38, -0.14),
+          o2: 'Oxyhemoglobin (SaO₂ ~98%)', pressure: '120 mmHg gradient',
+          desc: 'Two-cusp left AV valve tethered via chordae tendineae to anterolateral and posteromedial papillary muscles.',
+          clinical: 'Closure at the onset of ventricular systole produces the mitral component (M1) of the S1 heart sound.'
+        },
+        {
+          id: 'tricuspid', name: 'Tricuspid Valve', category: 'Internal Valve', type: 'internal', layerName: 'Fibrous Skeleton & Endocardium',
+          pos: new THREE.Vector3(-0.46, 0.32, 0.16),
+          o2: 'Deoxyhemoglobin (SvO₂ ~75%)', pressure: '25 mmHg gradient',
+          desc: 'Three-cusp right AV valve anchored via chordae tendineae to RV papillary muscles and the moderator band.',
+          clinical: 'Prevents systolic regurgitation into the right atrium during right ventricular contraction.'
+        },
+        {
+          id: 'aorticValve', name: 'Aortic Semilunar Valve', category: 'Internal Valve', type: 'internal', layerName: 'Fibrous Skeleton / Sinuses of Valsalva',
+          pos: new THREE.Vector3(0.06, 0.72, 0.02),
+          o2: 'Oxyhemoglobin (SaO₂ ~98%)', pressure: '120 / 80 mmHg',
+          desc: 'Three pocket-like semilunar cusps with fibrous Nodules of Arantius positioned at the root of the ascending aorta.',
+          clinical: 'Diastolic elastic recoil of the aorta fills the Sinuses of Valsalva, snapping the cusps shut (A2) and perfusing the coronary ostia.'
+        },
+        {
+          id: 'pulmValve', name: 'Pulmonary Semilunar Valve', category: 'Internal Valve', type: 'internal', layerName: 'Fibrous Skeleton / Conus Arteriosus',
+          pos: new THREE.Vector3(-0.22, 0.84, 0.48),
+          o2: 'Deoxyhemoglobin (SvO₂ ~75%)', pressure: '25 / 10 mmHg',
+          desc: 'Three semilunar cusps at the summit of the right ventricular conus arteriosus guarding the pulmonary trunk.',
+          clinical: 'Closes slightly after the aortic valve during inspiration (physiological splitting of S2).'
+        },
+        {
+          id: 'aorta', name: 'Aortic Arch & Branches', category: 'Great Vessel', type: 'arterial', layerName: 'Elastic Tunica Media',
+          pos: new THREE.Vector3(0.12, 2.24, -0.08),
+          o2: 'Oxyhemoglobin (SaO₂ ~98%)', pressure: '120 / 80 mmHg',
+          desc: 'Arises posterior to the pulmonary valve, ascends rightward, and arches posteriorly giving off Brachiocephalic, Left Common Carotid, and Left Subclavian arteries.',
+          clinical: 'High elastin content enables Windkessel cushioning of pulsatile left ventricular ejection.'
+        },
+        {
+          id: 'pulm', name: 'Pulmonary Trunk', category: 'Great Vessel', type: 'venous', layerName: 'Pulmonary Arterial Wall',
+          pos: new THREE.Vector3(-0.08, 1.44, 0.42),
+          o2: 'Deoxyhemoglobin (SvO₂ ~75%)', pressure: '25 / 10 mmHg',
+          desc: 'Courses superiorly, posteriorly, and leftward across the anterior root of the ascending aorta before bifurcating beneath the aortic arch.',
+          clinical: 'Right pulmonary artery passes posterior to both the ascending aorta and superior vena cava.'
+        },
+        {
+          id: 'svc', name: 'Superior Vena Cava', category: 'Great Vessel', type: 'venous', layerName: 'Venous Tunica Adventitia',
+          pos: new THREE.Vector3(-0.76, 1.98, -0.06),
+          o2: 'Deoxyhemoglobin (SvO₂ ~75%)', pressure: '2–6 mmHg',
+          desc: 'Descends immediately to the right of the ascending aorta, emptying venous blood from the upper body into the superior right atrium.',
+          clinical: 'Houses the sinoatrial (SA) pacemaker node at its junction with the right atrium.'
+        },
+        {
+          id: 'lad', name: 'LAD Coronary Artery', category: 'Coronary Vessel', type: 'arterial', layerName: 'Subepicardial Vasculature',
+          pos: new THREE.Vector3(0.40, -0.32, 0.96),
+          o2: 'Oxyhemoglobin (SaO₂ ~98%)', pressure: '115 / 75 mmHg',
+          desc: 'Arises from the Left Main Coronary Artery and descends in the anterior interventricular sulcus alongside the Great Cardiac Vein.',
+          clinical: 'Perfuses the anterior LV wall, apex, and anterior 2/3 of the interventricular septum primarily during diastole.'
+        },
+        {
+          id: 'rca', name: 'Right Coronary Artery', category: 'Coronary Vessel', type: 'arterial', layerName: 'Subepicardial Vasculature',
+          pos: new THREE.Vector3(-0.90, 0.48, 0.56),
+          o2: 'Oxyhemoglobin (SaO₂ ~98%)', pressure: '115 / 75 mmHg',
+          desc: 'Courses in the right atrioventricular sulcus beneath the right auricle, giving off the acute marginal branch and Posterior Descending Artery (PDA).',
+          clinical: 'Supplies the SA node (~60%) and AV node (~85% in right-dominant coronary circulation).'
+        },
+        {
+          id: 'conduction', name: 'SA/AV Nodes & Bundle Branches', category: 'Conduction System', type: 'conduction', layerName: 'Specialized Nodal & Purkinje Myocytes',
+          pos: new THREE.Vector3(-0.12, 0.46, 0.06),
+          o2: 'Bioelectrical Pacemaker', pressure: '60–100 bpm intrinsic',
+          desc: 'Impulse originates in the SA node, delays ~100 ms at the AV node (PR interval), and propagates rapidly down the Bundle of His and Left/Right Bundle Branches.',
+          clinical: 'The right bundle branch traverses the moderator band directly to the anterior papillary muscle.'
+        }
+      ];
+
+      const pinsLayer = document.getElementById('pins-layer');
+      let labelsVisible = true;
+
+      anatomyCatalog.forEach(item => {
+        const el = document.createElement('div');
+        el.className = `pin-marker ${item.type}`;
+        el.dataset.id = item.id;
+        el.innerHTML = `<span class="pin-dot"></span><span class="pin-label">${item.name}</span>`;
+        el.addEventListener('click', (e) => {
+          e.stopPropagation();
+          selectAnatomyItem(item);
+        });
+        pinsLayer.appendChild(el);
+        item.el = el;
+      });
+
+      const inspectorPanel = document.getElementById('inspector-panel');
+      function selectAnatomyItem(item) {
+        anatomyCatalog.forEach(a => a.el.classList.toggle('active', a.id === item.id));
+
+        if (item.type === 'internal' && currentCutMode === 'none') {
+          setSectionMode('coronal');
+        }
+        if (item.type === 'conduction' && !layers.conduction.visible) {
+          setLayerVisibility('conduction', true);
+        }
+
+        document.getElementById('inspector-category').textContent = item.category;
+        document.getElementById('inspector-title').textContent = item.name;
+        document.getElementById('inspector-desc').textContent = item.desc;
+        document.getElementById('inspector-layer').textContent = item.layerName;
+        document.getElementById('inspector-o2').textContent = item.o2;
+        document.getElementById('inspector-pressure').textContent = item.pressure;
+        document.getElementById('inspector-clinical').textContent = item.clinical;
+
+        inspectorPanel.classList.remove('opacity-0', 'translate-x-6', 'pointer-events-none');
+        inspectorPanel.classList.add('opacity-100', 'translate-x-0', 'pointer-events-auto');
+      }
+
+      document.getElementById('close-inspector').addEventListener('click', () => {
+        anatomyCatalog.forEach(a => a.el.classList.remove('active'));
+        inspectorPanel.classList.add('opacity-0', 'translate-x-6', 'pointer-events-none');
+        inspectorPanel.classList.remove('opacity-100', 'translate-x-0', 'pointer-events-auto');
+      });
+
+      const raycaster = new THREE.Raycaster();
+      const pointerDownPos = new THREE.Vector2();
+      renderer.domElement.addEventListener('pointerdown', (e) => {
+        pointerDownPos.set(e.clientX, e.clientY);
+      });
+      renderer.domElement.addEventListener('pointerup', (e) => {
+        if (pointerDownPos.distanceTo(new THREE.Vector2(e.clientX, e.clientY)) > 5) return;
+        const mouse = new THREE.Vector2(
+          (e.clientX / window.innerWidth) * 2 - 1,
+          -(e.clientY / window.innerHeight) * 2 + 1
+        );
+        raycaster.setFromCamera(mouse, camera);
+        const visibleTargets = inspectableMeshes.filter(m => {
+          let obj = m;
+          while (obj) {
+            if (!obj.visible) return false;
+            obj = obj.parent;
+          }
+          return true;
+        });
+        const hits = raycaster.intersectObjects(visibleTargets, false);
+        if (hits.length > 0) {
+          const hitId = hits[0].object.userData.anatomyId;
+          const found = anatomyCatalog.find(a => a.id === hitId);
+          if (found) selectAnatomyItem(found);
+        }
+      });
+
+      function updateProjectedPins() {
+        if (!labelsVisible) {
+          pinsLayer.style.display = 'none';
+          return;
+        }
+        pinsLayer.style.display = 'block';
+
+        const tempV = new THREE.Vector3();
+        const camDir = new THREE.Vector3();
+        camera.getWorldPosition(camDir);
+        const isCutOpen = currentCutMode !== 'none' || !layers.anteriorWall.visible;
+
+        anatomyCatalog.forEach(item => {
+          if (item.type === 'internal' && !isCutOpen) {
+            item.el.style.opacity = '0';
+            item.el.style.pointerEvents = 'none';
+            return;
+          }
+          if (item.type === 'conduction' && !layers.conduction.visible) {
+            item.el.style.opacity = '0';
+            item.el.style.pointerEvents = 'none';
+            return;
+          }
+
+          tempV.copy(item.pos);
+          heartRoot.localToWorld(tempV);
+
+          const toCam = camDir.clone().sub(tempV).normalize();
+          const outward = tempV.clone().normalize();
+          const facingDot = toCam.dot(outward);
+
+          tempV.project(camera);
+
+          if (tempV.z > 1 || (facingDot < -0.25 && item.type !== 'internal' && item.type !== 'conduction')) {
+            item.el.style.opacity = '0';
+            item.el.style.pointerEvents = 'none';
+          } else {
+            const x = (tempV.x * 0.5 + 0.5) * window.innerWidth;
+            const y = (-tempV.y * 0.5 + 0.5) * window.innerHeight;
+            item.el.style.left = `${x}px`;
+            item.el.style.top = `${y}px`;
+            item.el.style.opacity = facingDot < 0.05 && item.type !== 'internal' ? '0.45' : '1';
+            item.el.style.pointerEvents = 'auto';
+          }
+        });
+      }
+
+      // =========================================================================
+      // 12. LAYER DISSECTION, SECTION PLANES & PHYSIOLOGICAL CONTROLS
+      // =========================================================================
+      let bpm = 72;
+      let isPlaying = true;
+      let cyclePhase = 0;
+      let showBloodFlow = true;
+      let showStreamlines = true;
+      let explodeFactor = 0.0;
+      let targetCamPos = null;
+      let targetLookAt = null;
+
+      const phaseBadge = document.getElementById('cycle-phase-badge');
+      const bpmReadout = document.getElementById('bpm-readout');
+      const bpReadout = document.getElementById('bp-readout');
+      const svReadout = document.getElementById('sv-readout');
+      const coReadout = document.getElementById('co-readout');
+
+      const bpmSlider = document.getElementById('bpm-slider');
+      const bpmSliderVal = document.getElementById('bpm-slider-val');
+      bpmSlider.addEventListener('input', (e) => {
+        bpm = parseInt(e.target.value, 10);
+        bpmSliderVal.textContent = `${bpm} bpm`;
+        bpmReadout.textContent = bpm;
+        const sys = Math.round(112 + (bpm - 60) * 0.18);
+        const dia = Math.round(74 + (bpm - 60) * 0.10);
+        const sv = Math.round(70 * (1 - Math.max(0, bpm - 125) * 0.0045));
+        const co = ((bpm * sv) / 1000).toFixed(1);
+        bpReadout.textContent = `${sys}/${dia}`;
+        svReadout.textContent = sv;
+        coReadout.textContent = co;
+      });
+
+      const btnPlay = document.getElementById('btn-play');
+      btnPlay.addEventListener('click', () => {
+        isPlaying = !isPlaying;
+        document.getElementById('icon-pause').classList.toggle('hidden', !isPlaying);
+        document.getElementById('icon-play').classList.toggle('hidden', isPlaying);
+        document.getElementById('play-text').textContent = isPlaying ? 'Pause' : 'Play';
+      });
+
+      const cutPlaneSelect = document.getElementById('cut-plane-select');
+      const cutawaySlider = document.getElementById('cutaway-slider');
+      const explodeSlider = document.getElementById('explode-slider');
+      const cutDepthRow = document.getElementById('cut-depth-row');
+      const btnCutaway = document.getElementById('btn-cutaway');
+
+      function setSectionMode(mode) {
+        currentCutMode = mode;
+        cutPlaneSelect.value = mode;
+        if (mode !== 'none') {
+          activeClipPlane = clipPlanes[mode];
+          cutDepthRow.classList.remove('opacity-40', 'pointer-events-none');
+          btnCutaway.classList.add('bg-amber-500/25', 'border-amber-400/60', 'text-amber-200');
+          btnCutaway.classList.remove('bg-slate-800/90', 'border-slate-700', 'text-slate-300');
+        } else {
+          cutDepthRow.classList.add('opacity-40', 'pointer-events-none');
+          btnCutaway.classList.remove('bg-amber-500/25', 'border-amber-400/60', 'text-amber-200');
+          btnCutaway.classList.add('bg-slate-800/90', 'border-slate-700', 'text-slate-300');
+        }
+        updateAllClipping();
+      }
+
+      cutPlaneSelect.addEventListener('change', (e) => setSectionMode(e.target.value));
+      cutawaySlider.addEventListener('input', (e) => {
+        const val = parseInt(e.target.value, 10) / 100;
+        activeClipPlane.constant = THREE.MathUtils.lerp(-0.65, 0.75, val);
+      });
+
+      explodeSlider.addEventListener('input', (e) => {
+        explodeFactor = parseInt(e.target.value, 10) / 100;
+      });
+
+      btnCutaway.addEventListener('click', () => {
+        setSectionMode(currentCutMode === 'none' ? 'coronal' : 'none');
+      });
+
+      function setLayerVisibility(layerKey, visible) {
+        if (!layers[layerKey]) return;
+        layers[layerKey].visible = visible;
+        const btn = document.querySelector(`.layer-toggle[data-layer="${layerKey}"]`);
+        if (btn) {
+          btn.classList.toggle('active', visible);
+          btn.classList.toggle('text-slate-200', visible);
+          btn.classList.toggle('text-slate-400', !visible);
+          const stateSpan = btn.querySelector('.layer-state');
+          if (stateSpan) {
+            stateSpan.textContent = visible ? 'ON' : 'OFF';
+            stateSpan.classList.toggle('text-emerald-400', visible);
+          }
+        }
+        if (layerKey === 'conduction') {
+          const btnCond = document.getElementById('btn-conduction');
+          btnCond.classList.toggle('bg-emerald-600/25', visible);
+          btnCond.classList.toggle('border-emerald-500/50', visible);
+          btnCond.classList.toggle('text-emerald-200', visible);
+        }
+      }
+
+      document.querySelectorAll('.layer-toggle').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const key = btn.dataset.layer;
+          setLayerVisibility(key, !layers[key].visible);
+        });
+      });
+
+      document.getElementById('btn-conduction').addEventListener('click', () => {
+        setLayerVisibility('conduction', !layers.conduction.visible);
+      });
+
+      document.getElementById('btn-reset-layers').addEventListener('click', () => {
+        explodeFactor = 0.0;
+        explodeSlider.value = 0;
+        setLayerVisibility('pericardium', false);
+        setLayerVisibility('anteriorWall', true);
+        setLayerVisibility('posteriorWall', true);
+        setLayerVisibility('septaInternal', true);
+        setLayerVisibility('valves', true);
+        setLayerVisibility('greatVessels', true);
+        setLayerVisibility('coronaries', true);
+        setLayerVisibility('conduction', false);
+        setSectionMode('coronal');
+        activeClipPlane.constant = 0.08;
+        cutawaySlider.value = 54;
+      });
+
+      const btnFlow = document.getElementById('btn-flow');
+      btnFlow.addEventListener('click', () => {
+        showBloodFlow = !showBloodFlow;
+        rbcInstancedMesh.visible = showBloodFlow;
+        btnFlow.classList.toggle('opacity-50', !showBloodFlow);
+      });
+
+      const btnStreamlines = document.getElementById('btn-streamlines');
+      btnStreamlines.addEventListener('click', () => {
+        showStreamlines = !showStreamlines;
+        streamlinesGroup.visible = showStreamlines;
+        btnStreamlines.classList.toggle('opacity-50', !showStreamlines);
+      });
+
+      const btnLabels = document.getElementById('btn-labels');
+      btnLabels.addEventListener('click', () => {
+        labelsVisible = !labelsVisible;
+        btnLabels.classList.toggle('opacity-50', !labelsVisible);
+      });
+
+      const cameraPresets = {
+        fourChamber: { pos: new THREE.Vector3(0.35, 0.18, 7.6), target: new THREE.Vector3(0.05, 0.05, 0), mode: 'coronal', explode: 0.0 },
+        intact: { pos: new THREE.Vector3(0.2, 0.3, 8.6), target: new THREE.Vector3(0, 0.15, 0), mode: 'none', explode: 0.0 },
+        valves: { pos: new THREE.Vector3(0.25, 2.2, 6.2), target: new THREE.Vector3(0.0, 0.35, 0.05), mode: 'coronal', explode: 0.0 },
+        shortAxis: { pos: new THREE.Vector3(0.4, 5.2, 5.4), target: new THREE.Vector3(0.05, -0.35, 0.05), mode: 'shortaxis', explode: 0.0 },
+        exploded: { pos: new THREE.Vector3(1.8, 0.5, 9.4), target: new THREE.Vector3(0.0, 0.1, 0.0), mode: 'coronal', explode: 1.0 },
+        posterior: { pos: new THREE.Vector3(-0.3, 0.4, -8.6), target: new THREE.Vector3(0, 0.2, 0), mode: 'none', explode: 0.0 }
+      };
+
+      function activatePreset(key) {
+        const preset = cameraPresets[key];
+        if (!preset) return;
+        document.querySelectorAll('.cam-btn').forEach(b => {
+          const match = b.dataset.cam === key;
+          b.classList.toggle('active', match);
+          b.classList.toggle('bg-rose-600', match);
+          b.classList.toggle('text-white', match);
+          b.classList.toggle('shadow', match);
+          if (!match) b.classList.add('text-slate-300');
+        });
+        targetCamPos = preset.pos.clone();
+        targetLookAt = preset.target.clone();
+        explodeFactor = preset.explode;
+        explodeSlider.value = Math.round(preset.explode * 100);
+        setSectionMode(preset.mode);
+        if (preset.mode === 'shortaxis') {
+          activeClipPlane.constant = -0.18;
+        } else if (preset.mode === 'coronal') {
+          activeClipPlane.constant = 0.08;
+        }
+      }
+
+      document.querySelectorAll('.cam-btn').forEach(btn => {
+        btn.addEventListener('click', () => activatePreset(btn.dataset.cam));
+      });
+
+      document.getElementById('btn-reset-view').addEventListener('click', () => {
+        activatePreset('fourChamber');
+      });
+
+      controls.addEventListener('start', () => {
+        targetCamPos = null;
+        targetLookAt = null;
+      });
+
+      // =========================================================================
+      // 13. MAIN ANIMATION LOOP (WIGGERS CYCLE + NON-NEWTONIAN HEMORHEOLOGY)
+      // =========================================================================
+      const clock = new THREE.Clock();
+      let loopStarted = false;
+
+      function animate() {
+        requestAnimationFrame(animate);
+
+        const dt = Math.min(clock.getDelta(), 0.05);
+
+        // Smooth Exploded Anatomical Layer Separation
+        const targetAntZ = explodeFactor * 1.15;
+        const targetPostZ = explodeFactor * -0.95;
+        const targetPericardiumZ = explodeFactor * 1.65;
+        const targetValvesY = explodeFactor * 0.35;
+
+        layers.anteriorWall.position.z = THREE.MathUtils.lerp(layers.anteriorWall.position.z, targetAntZ, 0.08);
+        layers.posteriorWall.position.z = THREE.MathUtils.lerp(layers.posteriorWall.position.z, targetPostZ, 0.08);
+        layers.pericardium.position.z = THREE.MathUtils.lerp(layers.pericardium.position.z, targetPericardiumZ, 0.08);
+        layers.valves.position.y = THREE.MathUtils.lerp(layers.valves.position.y, targetValvesY, 0.08);
+
+        if (isPlaying) {
+          cyclePhase = (cyclePhase + dt * (bpm / 60)) % 1.0;
+
+          // 5-Phase Wiggers Cardiac Cycle Mechanics
+          const atrialPulse = cyclePhase >= 0.10 && cyclePhase <= 0.22
+            ? Math.sin(((cyclePhase - 0.10) / 0.12) * Math.PI)
+            : 0.0;
+
+          const isIsoContraction = cyclePhase > 0.22 && cyclePhase < 0.29;
+          const isEjecting = cyclePhase >= 0.29 && cyclePhase <= 0.54;
+          const isIsoRelax = cyclePhase > 0.54 && cyclePhase < 0.61;
+          const isVentricularSystoleOrIsoRelax = cyclePhase > 0.22 && cyclePhase < 0.61;
+
+          let ventPulse = 0.0;
+          if (isIsoContraction) {
+            ventPulse = ((cyclePhase - 0.22) / 0.07) * 0.28;
+          } else if (isEjecting) {
+            ventPulse = 0.28 + Math.sin(((cyclePhase - 0.29) / 0.25) * Math.PI * 0.85) * 0.72;
+          } else if (isIsoRelax) {
+            ventPulse = (1.0 - (cyclePhase - 0.54) / 0.07) * 0.28;
+          }
+
+          if (cyclePhase >= 0.10 && cyclePhase <= 0.22) {
+            phaseBadge.textContent = 'ATRIAL SYSTOLE';
+          } else if (isIsoContraction) {
+            phaseBadge.textContent = 'ISOVOLUMETRIC CONTRACTION';
+          } else if (isEjecting) {
+            phaseBadge.textContent = 'VENTRICULAR EJECTION';
+          } else if (isIsoRelax) {
+            phaseBadge.textContent = 'ISOVOLUMETRIC RELAXATION';
+          } else {
+            phaseBadge.textContent = 'VENTRICULAR FILLING';
+          }
+
+          // Biomechanical Atrial & Ventricular Contraction + Apical Wringing Twist
+          atrialGroup.scale.set(
+            1.0 - atrialPulse * 0.055,
+            1.0 - atrialPulse * 0.045,
+            1.0 - atrialPulse * 0.055
+          );
+          ventricularGroup.scale.set(
+            1.0 - ventPulse * 0.068,
+            1.0 - ventPulse * 0.052,
+            1.0 - ventPulse * 0.068
+          );
+          ventricularGroup.rotation.y = ventPulse * 0.065;
+
+          // Valve Leaflet Kinematics
+          const avOpenAngle = isVentricularSystoleOrIsoRelax ? 0.02 : (0.52 + atrialPulse * 0.28);
+          const slOpenAngle = isEjecting ? (0.48 + ventPulse * 0.25) : 0.02;
+
+          valveLeaflets.tricuspid.forEach(l => { l.pivot.rotation.z = THREE.MathUtils.lerp(l.pivot.rotation.z, avOpenAngle, 0.28); });
+          valveLeaflets.mitral.forEach(l => { l.pivot.rotation.z = THREE.MathUtils.lerp(l.pivot.rotation.z, avOpenAngle, 0.28); });
+          valveLeaflets.aortic.forEach(l => { l.pivot.rotation.z = THREE.MathUtils.lerp(l.pivot.rotation.z, -slOpenAngle, 0.32); });
+          valveLeaflets.pulmonary.forEach(l => { l.pivot.rotation.z = THREE.MathUtils.lerp(l.pivot.rotation.z, -slOpenAngle, 0.32); });
+
+          // Conduction System Depolarization Pulses
+          if (layers.conduction.visible) {
+            const atrialU = THREE.MathUtils.clamp((cyclePhase - 0.06) / 0.16, 0, 1);
+            const ventU = THREE.MathUtils.clamp((cyclePhase - 0.22) / 0.14, 0, 1);
+            conductionPulseOrbs[0].position.copy(conductionCurves[0].getPointAt(atrialU));
+            conductionPulseOrbs[1].position.copy(conductionCurves[1].getPointAt(ventU));
+            conductionPulseOrbs[2].position.copy(conductionCurves[2].getPointAt(ventU));
+            materials.conductionGlow.emissiveIntensity = 1.2 + Math.max(atrialPulse, ventPulse) * 1.6;
+          }
+
+          // Non-Newtonian Hemorheological Erythrocyte & Plasma Core Dynamics
+          const avOpen = !isVentricularSystoleOrIsoRelax;
+          const slOpen = isEjecting;
+          const isDiastole = cyclePhase >= 0.61 || cyclePhase < 0.24;
+
+          streamlineUniforms.uTime.value += dt * (bpm / 72) * (1.0 + ventPulse * 1.15);
+          streamlineUniforms.uSysPulse.value = slOpen ? (0.4 + ventPulse * 0.9) : 0.08;
+          streamlineUniforms.uDiaPulse.value = avOpen ? (0.35 + atrialPulse * 0.85) : 0.08;
+
+          if (showBloodFlow) {
+            const rateScale = bpm / 72;
+            for (let i = 0; i < ERYTHROCYTE_COUNT; i++) {
+              const p = rbcAgents[i];
+              let velMult = 0.35;
+              let vortexBoost = 0.35;
+
+              if (p.circuitType === 0 || p.circuitType === 2) {
+                if (avOpen) {
+                  velMult = 0.85 + atrialPulse * 1.45;
+                  vortexBoost = p.u > p.valveGateU ? 1.45 : 0.65;
+                } else {
+                  if (p.u > p.valveGateU - 0.07 && p.u < p.valveGateU + 0.02) {
+                    velMult = 0.025;
+                    vortexBoost = 2.1;
+                  } else {
+                    velMult = 0.30;
+                    vortexBoost = 1.3;
+                  }
+                }
+              } else if (p.circuitType === 1 || p.circuitType === 3) {
+                if (slOpen) {
+                  velMult = 1.15 + ventPulse * 2.15;
+                  vortexBoost = 0.42;
+                } else {
+                  if (p.u > p.valveGateU - 0.07 && p.u < p.valveGateU + 0.02) {
+                    velMult = 0.02;
+                    vortexBoost = 2.3;
+                  } else if (p.u >= p.valveGateU + 0.02) {
+                    velMult = 0.40;
+                    vortexBoost = 0.32;
+                  } else {
+                    velMult = 0.26;
+                    vortexBoost = 1.75;
+                  }
+                }
+              } else {
+                // Diastolic Coronary Perfusion (peaks when aortic valve closes)
+                velMult = isDiastole ? (1.1 + (1.0 - ventPulse) * 0.8) : 0.14;
+                vortexBoost = 0.15;
+              }
+
+              p.u = (p.u + dt * p.baseSpeed * rateScale * velMult) % 1.0;
+              p.theta += dt * p.swirlRate * vortexBoost;
+              p.tumblePhase += dt * (1.8 + velMult * 3.6);
+
+              // Low-shear rouleaux clustering vs high-shear radial dispersion
+              const shearRate = velMult * (0.4 + p.radialNorm * 0.9);
+              const isLowShear = shearRate < 0.45 && p.circuitType < 4;
+              const effectiveU = isLowShear ? ((p.u + p.rouleauxBias) % 1.0) : p.u;
+
+              const centerPt = p.curve.getPointAt(effectiveU);
+              p.curve.getTangentAt(effectiveU, tempTangent);
+
+              tempNormal.crossVectors(tempTangent, upVec);
+              if (tempNormal.lengthSq() < 0.0001) tempNormal.set(1, 0, 0);
+              tempNormal.normalize();
+              tempBinormal.crossVectors(tempTangent, tempNormal).normalize();
+
+              let chamberExpansion = 1.0;
+              if (p.circuitType < 4) {
+                if (p.valveGateU > 0 && Math.abs(effectiveU - p.valveGateU) < 0.08) {
+                  chamberExpansion = 0.56;
+                } else if (effectiveU > 0.65 || effectiveU < 0.25) {
+                  chamberExpansion = isLowShear ? 1.18 : 1.48;
+                }
+              }
+
+              const rOffset = p.radialDist * chamberExpansion;
+              const cosT = Math.cos(p.theta);
+              const sinT = Math.sin(p.theta);
+
+              dummyObj.position.copy(centerPt)
+                .addScaledVector(tempNormal, cosT * rOffset)
+                .addScaledVector(tempBinormal, sinT * rOffset);
+
+              // Viscoelastic alignment along flow axis during high shear vs tank-treading tumble at wall/low shear
+              dummyObj.quaternion.setFromUnitVectors(upVec, tempTangent);
+              const tumbleAmp = isLowShear ? 0.52 : (0.14 + p.radialNorm * 0.26);
+              dummyObj.rotateX(Math.sin(p.tumblePhase) * tumbleAmp);
+
+              const viscoelasticElongation = 1.0 + Math.min(shearRate * 0.36, 0.88);
+              dummyObj.scale.set(
+                p.scaleBase,
+                p.scaleBase * viscoelasticElongation,
+                p.scaleBase
+              );
+
+              dummyObj.updateMatrix();
+              rbcInstancedMesh.setMatrixAt(i, dummyObj.matrix);
+            }
+            rbcInstancedMesh.instanceMatrix.needsUpdate = true;
+          }
+
+          // Real-Time Lead II ECG Trace
+          const ecgVal = evaluateECG(cyclePhase);
+          renderECG(ecgVal);
+        }
+
+        if (targetCamPos && targetLookAt) {
+          camera.position.lerp(targetCamPos, 0.07);
+          controls.target.lerp(targetLookAt, 0.07);
+          if (camera.position.distanceTo(targetCamPos) < 0.04) {
+            targetCamPos = null;
+            targetLookAt = null;
+          }
+        }
+
+        controls.update();
+        updateProjectedPins();
+        renderer.render(scene, camera);
+      }
+
+      // =========================================================================
+      // 14. RESPONSIVE WINDOW RESIZE & RELIABLE BOOTSTRAP
+      // =========================================================================
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        resizeEcgCanvas();
+      });
+
+      function startSimulation() {
+        if (loopStarted) return;
+        loopStarted = true;
+        animate();
+      }
+
+      if (document.readyState === 'complete') {
+        startSimulation();
+      } else {
+        window.addEventListener('load', startSimulation);
+      }
+    })();
+  </script>
+</body>
+</html>
