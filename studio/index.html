@@ -121,7 +121,7 @@
       <div class="header-actions">
         <span id="fixturePill" class="status-pill">VIRTUAL FIXTURE ARMED</span>
         <button id="btnCompare" class="danger" onclick="toggleBypass()">BEFORE: Without QNX</button>
-        <button id="btnLabels" onclick="toggleLabels()">Labels: ON</button>
+        <button id="btnLabels" onclick="toggleLabels()">Labels: OFF</button>
         <button id="btnVoice" class="primary" onclick="toggleVoice()">Voice: ON</button>
         <button id="btnArr" class="danger" onclick="toggleArr()">Inject Arrhythmia</button>
       </div>
@@ -213,13 +213,13 @@
       <!-- CENTER STAGE: Unobstructed 3D Anatomical Heart & Surgical Intervention -->
       <main>
         <iframe id="heartFrame" src="/heart.html?embed=1"></iframe>
-        <div id="viewportBadge" class="viewport-badge">
+        <div id="viewportBadge" class="viewport-badge" style="display:none;">
           <div class="vb-item"><span>Clearance</span><b id="vbClear" class="ok">-- mm</b></div>
           <div class="vb-item"><span>QNX Virtual Fixture</span><b id="vbState" class="ok">CLEAR</b></div>
           <div class="vb-item"><span>Heart Rate</span><b id="vbHr">72.0 BPM</b></div>
           <div class="vb-item"><span>QNX p99</span><b id="vbLat">-- us</b></div>
         </div>
-        <div id="narratorBar" class="narrator">
+        <div id="narratorBar" class="narrator" style="display:none;">
           <div class="nar-box nar-fail"><div class="n-tag">1. Hazard / Failure</div><div id="narFail" class="n-txt">No active hazard — safe corridor.</div></div>
           <div class="nar-box nar-act"><div class="n-tag">2. QNX 8.0 Action</div><div id="narAct" class="n-txt">Monitoring OpenIGTLink v2 @ SCHED_FIFO p62.</div></div>
           <div class="nar-box nar-save"><div class="n-tag">3. Saved / Corrected</div><div id="narSave" class="n-txt">Coronary artery intact (0 breaches).</div></div>
@@ -276,7 +276,7 @@
       ctx.stroke();
     }
 
-    let labelsOn = true, voiceOn = true, bypassQnx = false, wasDeflected = false, lastSpokenAt = 0;
+    let labelsOn = false, voiceOn = true, bypassQnx = false, wasDeflected = false, lastSpokenAt = 0;
 
     function toggleBypass() {
       bypassQnx = !bypassQnx;
