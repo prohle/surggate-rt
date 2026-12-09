@@ -137,6 +137,20 @@
         </div>
 
         <div class="card">
+          <div class="section-title"><span>Anatomical Dissection &amp; Cutaway</span></div>
+          <div class="slider-group">
+            <div class="slider-head"><span>Cutaway Depth (Inside Heart)</span><b id="cutv">0%</b></div>
+            <input type="range" id="cutSlider" min="0" max="100" value="0" oninput="setCutDepth(this.value)" />
+          </div>
+          <div class="btn-grid">
+            <button class="primary" onclick="sendHeartCmd('toggle_cutaway')">Toggle Cutaway</button>
+            <button onclick="sendHeartCmd('toggle_flow')">Toggle Blood Flow</button>
+            <button onclick="setCutDepth(55)">Half Dissection</button>
+            <button onclick="sendHeartCmd('reset_layers')">Reset Layers</button>
+          </div>
+        </div>
+
+        <div class="card">
           <div class="section-title"><span>Safety Envelope (QNX 8.0)</span></div>
           <div class="mono">
             Vessel Radius : 4.00 mm<br/>
@@ -214,10 +228,28 @@
       window.speechSynthesis.speak(u);
     }
 
+    function sendHeartCmd(cmd, value) {
+      document.getElementById('heartFrame')?.contentWindow?.postMessage({ type: 'heart_cmd', cmd, value }, '*');
+      if (cmd === 'toggle_cutaway') { lastSpokenAt = 0; speak('Toggling anatomical cutaway view.'); }
+      if (cmd === 'toggle_flow') { lastSpokenAt = 0; speak('Toggling hemorheology blood flow.'); }
+      if (cmd === 'reset_layers') {
+        document.getElementById('cutSlider').value = 0;
+        document.getElementById('cutv').textContent = '0%';
+        lastSpokenAt = 0; speak('Anatomical layers reset.');
+      }
+    }
+
+    function setCutDepth(val) {
+      document.getElementById('cutSlider').value = val;
+      document.getElementById('cutv').textContent = `${val}%`;
+      document.getElementById('heartFrame')?.contentWindow?.postMessage({ type: 'heart_cmd', cmd: 'cut_depth', value: +val }, '*');
+    }
+
     function toggleLabels() {
       labelsOn = !labelsOn;
       document.getElementById('viewportBadge').style.display = labelsOn ? 'flex' : 'none';
       document.getElementById('btnLabels').textContent = labelsOn ? 'Labels: ON' : 'Labels: OFF';
+      document.getElementById('heartFrame')?.contentWindow?.postMessage({ type: 'heart_cmd', cmd: 'labels', value: labelsOn }, '*');
       speak(labelsOn ? 'Viewport labels enabled.' : 'Viewport labels hidden.');
     }
 

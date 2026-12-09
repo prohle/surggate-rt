@@ -2866,7 +2866,26 @@ if (location.search.indexOf('embed=1') >= 0) {
 
   window.addEventListener('message', (ev) => {
     const d = ev.data;
-    if (!d || d.type !== 'surggate_tick') return;
+    if (!d) return;
+    if (d.type === 'heart_cmd') {
+      if (d.cmd === 'toggle_cutaway') document.getElementById('btn-cutaway')?.click();
+      if (d.cmd === 'toggle_flow') document.getElementById('btn-flow')?.click();
+      if (d.cmd === 'reset_layers') document.getElementById('btn-reset-layers')?.click();
+      if (d.cmd === 'labels') {
+        const pins = document.getElementById('pins-layer');
+        if (pins) pins.style.display = d.value ? '' : 'none';
+      }
+      if (d.cmd === 'cut_depth') {
+        const sl = document.getElementById('cutaway-slider');
+        if (sl) {
+          sl.value = String(d.value);
+          sl.dispatchEvent(new Event('input', { bubbles: true }));
+          sl.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      }
+      return;
+    }
+    if (d.type !== 'surggate_tick') return;
     if (typeof d.bpm === 'number' && isFinite(d.bpm)) {
       bpm = Math.max(40, Math.min(180, Math.round(d.bpm)));
     }
