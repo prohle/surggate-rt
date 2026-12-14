@@ -2,6 +2,8 @@
 
 Goal: distinguish a missing simulator stream from a stopped process by reading two QNX resource managers. Use a fresh disposable x86_64 QNX 8.0 guest only. The edge suite deliberately suspends the demo controller.
 
+For a single verification run from the repository root in PowerShell, use `wsl.exe -d Ubuntu-24.04 -u leyen -- bash qnx/scripts/run-target.sh`. This mode requires free local ports, an SSH-enabled image and an activated SDK. Confirm the SSH fingerprint against your own guest if prompted. The runner uses a disposable disk overlay, saves host-side evidence under evidence/target-* and closes its guest at exit. To keep the guest running for Studio instead, follow the manual steps below.
+
 1. In Ubuntu-24.04, verify that `source ~/qnx800/qnxsdp-env.sh` and `make -C qnx qnx` produce the controller, supervisor and jitter benchmark. Override QNX_SDP_ENV for a different environment file. Build or supply a raw QEMU disk with SSH and scp. The default path is ~/qnx800-vm/output/disk-qemu. Supply another disk as the first argument of qemu_run.sh.
 2. Run `bash qnx/scripts/qemu_run.sh`. In another terminal verify the SSH host key against your guest, then run `ssh -p 2222 root@127.0.0.1 uname -a`. The result must identify QNX 8.0. The launcher forwards ports 2222, 18944 and 18950 on loopback.
 3. Run `bash qnx/scripts/verify.sh` from the host repository. It builds with qcc, records source and binary hashes, copies the two processes into a fresh guest directory and starts the supervisor. Inspect evidence/target-*/guest.txt. Confirm the device files exist and inspect the effective scheduling priorities. A missing resource manager or rejected scheduling request is a failed run.

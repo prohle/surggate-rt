@@ -7,7 +7,7 @@ set -u
 out=$(mktemp -d evidence/target-XXXXXXXX)
 echo "Evidence directory $out"
 git rev-parse HEAD > "$out/revision.txt" 2>/dev/null || echo "source archive" > "$out/revision.txt"
-git status --porcelain >> "$out/revision.txt" 2>/dev/null || true
+git status --porcelain --untracked-files=no >> "$out/revision.txt" 2>/dev/null || true
 make -C qnx qnx 2>&1 | tee "$out/build.txt"
 bin=qnx/build/qnx_x86_64
 sha256sum "$bin"/surggate_{rt,supervisor} qnx/src/*.c cardiac/naghavi.csv > "$out/sha256.txt"
@@ -28,5 +28,17 @@ python3 tests/test_edge_cases.py 18944 18950 | tee "$out/edges.txt"
 python3 evaluation/verify_replay.py 18944 "QNX 8.0" > "$out/replay.json"
 sleep 1
 remote "cat /dev/surggate/arm; cat /dev/surggate/actuator; cat $dir/session.log" > "$out/after.txt"
-grep -q 'INPUT_TIMEOUT' "$out/after.txt"
-echo "Completed. Guest supervisor remains running for Studio."
+python3 - "$out" <<'PY'
+import json, sys
+from pathlib import Path
+out = Path(sys.argv[1])
+arm, actuator = map(json.loads, (out / "after.txt").read_text().splitlines()[:2])
+report = json.loads((out / "replay.json").read_text())
+if not (arm.get("predictor") == "cycle_template_v2" and arm["frames"] >= 6000
+        and arm["actuator"] == actuator["state"] == "ESTOP"
+        and actuator["reason"] == "INPUT_TIMEOUT" and actuator["watchdog_trips"] > 0
+        and actuator["hb_pulses"] > 0 and report["endpoint_os"] == "QNX 8.0"):
+    sys.exit("Target identity, replay, watchdog or timeout check failed")
+print("Verified QNX 8.0, watchdog recovery and input timeout")
+PY
+echo "Completed. Evidence saved in $out"
