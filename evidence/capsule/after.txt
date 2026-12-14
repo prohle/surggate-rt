@@ -1,0 +1,15 @@
+{"os":"QNX 8.0","device":"/dev/surggate/arm","prio":"62f","kinematics":"continuum_steerable_catheter","predictor":"cycle_template_v2","actuator":"ESTOP","pulses_sent":1721,"frames":12000,"deflections":6000,"balloon_blocks":6012,"breaches":0,"clearance_mm":7.167657091,"cbf_radius_mm":6.92,"balloon_safe_atm":0.00,"latency_us":46.14}
+{"os":"QNX 8.0","device":"/dev/surggate/actuator","prio":"63f","state":"ESTOP","reason":"INPUT_TIMEOUT","controller_pid":737300,"hb_pulses":1809,"watchdog_trips":0,"watchdog_timeout_ms":30.0}
+EVT SUPERVISOR_START mono_ms=13107.878 actuator=ESTOP spawn=posix_spawn
+EVT ACTUATOR_RESMGR_READY device=/dev/surggate/actuator prio=63f mono_ms=13112.895
+EVT PULSE_WATCHDOG_READY chid=2 prio=63f timeout_ms=30.0 mono_ms=13114.330
+EVT CONTROL_PORT_READY port=18950 mono_ms=13116.479
+EVT SPAWNED pid=737300 via=posix_spawn mono_ms=13117.610
+[ctrl] [SurgGate-RT] QNX 8.0 Resource Manager attached at /dev/surggate/arm
+[ctrl] [SurgGate-RT QNX 8.0] Private SG frame Steerable-TAVR Gate listening on :18944
+[ctrl] EVT CONTROLLER_START mono_ms=13133.372
+[ctrl] EVT FIRST_VALID_FRAME mono_ms=16390.668
+[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=16397.871
+[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=20234.952
+[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=24819.527
+[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=28426.281

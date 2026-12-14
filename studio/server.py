@@ -258,6 +258,7 @@ def stream():
                     if len(recovery) < 3 and state:
                         recovery.append(state)
                 payload.update(paused=paused, recovery=recovery, target=EXPECTED,
+                               capsule=os.getenv("QNX_CAPSULE")=="1",
                                allowance_mm=5.70 if os.getenv("QNX_CYCLE")=="1" else 3.63)
                 payload.update(skipped=skipped, release_late_ms=round(late*1000,3))
                 latest = time.monotonic(), json.dumps(payload, allow_nan=False).encode()

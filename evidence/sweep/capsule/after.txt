@@ -1,0 +1,2 @@
+{"os":"QNX 8.0","device":"/dev/surggate/arm","prio":"62f","kinematics":"continuum_steerable_catheter","predictor":"cycle_template_v2","actuator":"ESTOP","pulses_sent":397,"frames":1155,"deflections":545,"balloon_blocks":796,"breaches":7,"clearance_mm":5.908135885,"cbf_radius_mm":6.67,"balloon_safe_atm":0.00,"latency_us":34.93}
+{"os":"QNX 8.0","device":"/dev/surggate/actuator","prio":"63f","state":"ESTOP","reason":"INPUT_TIMEOUT","controller_pid":741396,"hb_pulses":535,"watchdog_trips":0,"watchdog_timeout_ms":30.0}

@@ -69,3 +69,14 @@ See [review findings and evidence](docs/competition-audit.md) for scope and acce
 - [x] Create a local timed exercise for independent reviewers. No independent completion-time result is claimed.
 - [x] Prepare the revised Mira-narrated 2:59 video under `local/final4k` and update the submission and chapters. The earlier `local/review4k` version is superseded.
 - [x] Isolate Studio stall requests in a dedicated signal waiter and retest. The exact cause of the earlier exit code 2 remains unresolved.
+
+## Grand Prize review of 27b7663
+
+The [official rules](https://qnx.devpost.com/rules) give four criteria equal weight. The earlier release had a convincing freeze trace but relied on two repeated poses for its main correction comparison. This review adds a directly testable engineering choice and retains the original recordings.
+
+- [x] Implementation. Build the optional capsule policy with qcc, require the post-IK path check, reject off-path replay input and test recovery. Preserve baseline hashes.
+- [x] Innovation. Compare the two whole-cycle policies with identical 1,152-pose input streams. Separate shared decisions from extra acceptances and account for all holds.
+- [x] Design. Add an offline pose explorer, test all cells at 390 and 1440 px, and display the capsule in Studio.
+- [x] Impact. Provide a repeatable engineering exercise with measured correction and full-cycle clearance. Independent usability, physical testing and clinical validation remain outside these results.
+- [x] Update the 2:59 narration, captions, video, tutorial and submission story. The current local review master is `local/judges4k/SurgGate-4K-master.mp4`. It supersedes both earlier review cuts.
+- [ ] Complete the publication and entrant-controlled release gates above. No competitor scores or reliable win probability are available.

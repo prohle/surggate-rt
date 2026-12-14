@@ -7,9 +7,24 @@ header,.row,nav{display:flex;align-items:center;justify-content:space-between;ga
 b,a,output,.pass{color:#72edd1}small,p,footer{color:#b7cddf}h1{font-size:clamp(32px,4.3vw,55px);line-height:1.08;letter-spacing:-.04em;margin:30px 0 12px}h2{font-size:24px;margin:8px 0}p{margin:8px 0 18px}section{background:#102333;border:1px solid #284456;border-radius:18px;padding:clamp(16px,2.2vw,30px);margin:18px 0}
 nav{justify-content:flex-start;margin-top:18px}button,select{border:1px solid #436275;background:#153249;color:inherit;border-radius:10px;font:inherit;padding:9px 15px;cursor:pointer}button:hover,button[aria-pressed=true]{background:#72edd1;color:#082333}input{width:100%;accent-color:#72edd1;cursor:pointer}output{font-size:38px;font-weight:700}.track{height:15px;background:#25445a;border-radius:6px;position:relative;margin:12px 0 6px}.fill{height:100%;background:#63debf;border-radius:6px}.fail{color:#ffb07b}.marker{position:absolute;top:-5px;height:25px;width:3px;background:white}
 .panel{padding:18px 0;border-top:1px solid #2a495e}summary{cursor:pointer;color:#bfdbef}details{margin-top:10px;font-size:15px}code{overflow-wrap:anywhere}footer{font-size:14px;margin:24px 0}strong{font-size:20px}.big{font-weight:700;font-size:clamp(28px,4vw,40px);line-height:1.25}button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #ffd081}#result{border-left:4px solid #6ee5da;padding-left:16px}
+
+#p3 h1{font-size:clamp(31px,4vw,47px)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+#sweepGrid{display:grid;grid-template-columns:repeat(16,1fr);gap:4px;margin:16px 0}
+#sweepGrid button{padding:0;min-width:0;border:1px solid transparent;border-radius:4px;aspect-ratio:1.48;font:700 16px monospace;color:#0c1923}
+#sweepGrid .selected{outline:2px solid white;outline-offset:1px}
+#sweepGrid button:hover{filter:brightness(1.3)}
+.two{display:grid;grid-template-columns:1.45fr 1fr;gap:32px}
+.legend{font-size:14px;color:#c3d7e5;display:flex;gap:12px;flex-wrap:wrap}
+.side{border-left:1px solid #385469;padding-left:28px}
+.side .big{font-size:32px}
+#poseTitle{font:600 18px system-ui}
+#posePath{width:100%;display:block;margin:10px auto}
+#poseDepth{font-size:16px}
+@media(max-width:770px){.two{grid-template-columns:1fr;gap:18px}.side{border:0;padding:0}.stats{gap:9px}.stats small{font-size:13px}.stats .big{font-size:21px}#sweepGrid{gap:2px}#sweepGrid button{font-size:11px;aspect-ratio:.75}#p3 section{padding:12px}nav button{font-size:14px;padding:8px}}
 </style>
 <header><b>SurgGate-RT &nbsp; / &nbsp; Decision lab</b><small>Recorded QNX 8.0 · QEMU · Simulation</small></header>
-<nav><button id="tab0" aria-pressed="true">01 &nbsp; Hold challenge</button><button id="tab1" aria-pressed="false">02 &nbsp; Fault timeline</button><button id="tab2" aria-pressed="false">03 &nbsp; Diagnosis test</button></nav>
+<nav><button id="tab0" aria-pressed="true">01 &nbsp; Hold challenge</button><button id="tab1" aria-pressed="false">02 &nbsp; Fault timeline</button><button id="tab2" aria-pressed="false">03 &nbsp; Diagnosis test</button><button id="tab3" aria-pressed="false">04 &nbsp; Pose explorer</button></nav>
 <main id="p0">
 <h1>How long can the last command hold?</h1>
 <p>Freeze each accepted tip in place. The simulated target keeps moving. Which setting keeps every tip at least 2 mm from the target surface for the entire delay?</p>
@@ -20,7 +35,7 @@ nav{justify-content:flex-start;margin-top:18px}button,select{border:1px solid #4
 <div id="guess"><h2>Make a prediction</h2><nav><button>Both pass</button><button>Only prediction on</button><button>Neither passes</button></nav></div>
 <div hidden id="answer"><p id="feedback"></p><div aria-live="polite" id="bars"></div><p id="explain"></p><button id="reset">Reset challenge</button></div>
 </section>
-<section><b>ALTERNATIVE BUILD</b><h2>What if the delay is unknown?</h2><div id="cycle"></div><p>Whole-cycle mode reserves 5.70 mm for motion. Its bound covers every phase of one repeated beat for a stationary point. Larger corrections move farther from the requested tip.</p></section>
+<section><b>ALTERNATIVE BUILD</b><h2>What if the delay is unknown?</h2><div id="cycle"></div><p>Whole-cycle mode reserves 5.70 mm for motion. Its bound covers every phase of one repeated beat for a stationary point. A second build checks the whole path directly. Compare both geometries across 1,152 different requests.</p><button id="jump">Explore the pose grid →</button></section>
 <small>Each speed and setting has 2,998 accepted commands. Bars end at the last certified duration. A witness misses by the next microsecond. These are arithmetic bounds on the recorded replay. They do not measure hardware timing.</small>
 </main>
 <main id="p1" hidden><h1>When did the clock start?</h1><p>Compare age since command acceptance with time since fault injection. Both use the guest monotonic clock. These short trials have different command histories from the 6,000-frame replay.</p>
@@ -28,10 +43,33 @@ nav{justify-content:flex-start;margin-top:18px}button,select{border:1px solid #4
 <p>Orange shows time before injection. Green shows time until simulated ESTOP. The model advances at 2× from the logged phase. A separate observer thread emits trace markers but cannot keep the watchdog alive. Probe counts alone cannot diagnose every failure.</p></main>
 <main id="p2" hidden><h1>Can you diagnose the stop?</h1><p>Three recorded cases in random order. Choose the best diagnosis using only the clues shown. Timing starts when you press Start. Results stay in this page.</p>
 <section><button id="start">Start exercise</button><div id="quiz" hidden><b id="count"></b><h2 id="case"></h2><nav id="choices"><button>Input silence</button><button>Loop stall</button><button>Process freeze</button></nav></div><div id="score" aria-live="polite"></div></section></main>
+<main hidden id="p3">
+<h1>Same 1,152 requests. Two shapes.</h1>
+<p>One build reserves a sphere around the current target. The other wraps a capsule around the line the target follows. Both check the reconstructed tip before allowing RUN.</p>
+<div class="stats" id="metrics"></div>
+<section class="two">
+<div><div class="row"><strong>Explore the requests</strong><label>Insertion <select id="poseDepth"></select></label></div>
+<p style="font-size:15px">Pitch increases left to right from −60° to 0°. Yaw runs from +20° at the top to −20° at the bottom.</p>
+<div id="sweepGrid" role="group" aria-label="Select a pose"></div>
+<div class="legend"><span>● Both accepted</span><span style="color:#72edd1">+ Capsule only</span><span style="color:#ffb07b">× Both held</span></div>
+<p><small>Select any cell. Each pose appears once in a fixed shuffled stream. Earlier holds can affect later decisions.</small></p>
+</div>
+<div class="side"><b id="poseTitle"></b><div id="poseInfo" aria-live="polite"></div>
+<svg id="posePath" viewBox="0 0 340 130" role="img" aria-label="Schematic of two exclusion shapes">
+<circle cx="78" cy="65" r="56" fill="#443327" stroke="#ffb07b" stroke-width="2"/>
+<path d="M216 65H282" stroke="#75f3cc" stroke-width="66" stroke-linecap="round"/>
+<path d="M216 65H282" stroke="#15383d" stroke-width="62" stroke-linecap="round"/>
+<path d="M60 65H110M216 65H282" stroke="#e8f6ff" stroke-width="2" stroke-dasharray="5 4"/>
+<circle cx="78" cy="65" r="5" fill="#ffb07b"/><circle cx="239" cy="65" r="5" fill="#72edd1"/></svg>
+<small>Sphere (left) and capsule (right). Dashed line shows target travel. Schematic only.</small>
+</div></section>
+<section><b>WHAT COUNTS AS A HOLD?</b><p id="holds"></p><div id="limits"></div></section>
+<p>Pitch, yaw and insertion vary independently. The phase increments alternate between 1× and 2× on one synthetic curve. These are discrete requests, with no claim about the trajectory between poses. The capsule requires the target to stay on the specified segment.</p>
+</main>
 <footer>Open-source ModularCirc volume curve · Synthetic motion · No patient data or physical safety claim. Reproduce with <code>python3 evaluation/build_hold_lab.py --check</code>. See <a href="https://github.com/prohle/surggate-rt/blob/main/docs/proof.md">methods and limitations</a>.</footer>
 <script>
 const data=__DATA__, $=id=>document.getElementById(id), ms=u=>(u/1000).toFixed(3);
-for(let i=0;i<3;i++)$('tab'+i).onclick=()=>{for(let j=0;j<3;j++){$('p'+j).hidden=i!==j;$('tab'+j).setAttribute('aria-pressed',i===j)}};
+for(let i=0;i<4;i++)$('tab'+i).onclick=()=>{for(let j=0;j<4;j++){$('p'+j).hidden=i!==j;$('tab'+j).setAttribute('aria-pressed',i===j)}};
 function render(guess){
  const r=+$('rate').value,t=+$('duration').value, pair=[data.h.control[r],data.h.prediction[r]],c=data.cycle[r];
  $('delay').textContent=t+' ms';
@@ -63,4 +101,29 @@ const clues=['The input times out. The same controller PID continues sending pul
 function ask(){begin=performance.now();$('case').textContent=clues[cases[results.length]];$('count').textContent='Case '+(results.length+1)+' of 3'}
 $('start').onclick=()=>{cases=[0,1,2];for(let i=2;i>0;i--){let j=Math.floor(Math.random()*(i+1));[cases[i],cases[j]]=[cases[j],cases[i]]}results=[];$('score').textContent='';$('quiz').hidden=false;$('start').hidden=true;ask()};
 [...$('choices').children].forEach((b,i)=>b.onclick=()=>{results.push({correct:i===cases[results.length],s:((performance.now()-begin)/1000).toFixed(1)});if(results.length<3)return ask();$('quiz').hidden=true;$('start').hidden=false;$('start').textContent='Try again';$('score').innerHTML='<h2>'+results.filter(x=>x.correct).length+'/3 correct</h2>'+results.map((x,k)=>'Case '+(k+1)+' · '+$('choices').children[cases[k]].textContent+' · '+x.s+' s · '+(x.correct?'correct':'missed')).join('<br>')});
+const sw=data.sweep, stats=sw.summary, depth=$('poseDepth');
+$('jump').onclick=()=>{$('tab3').click();window.scrollTo(0,0)};
+$('metrics').innerHTML=[[stats.sphere.holds,'Sphere holds'],[stats.capsule.holds,'Capsule holds'],['≥ '+stats.paired_reduction_lower_percent+'%','Less mean correction on '+stats.paired+' shared RUN poses']].map(([v,l])=>`<div><div class="big pass">${v}</div><small>${l}</small></div>`).join('');
+$('holds').textContent=['sphere','capsule'].map((name,i)=>`${i?'Capsule':'Sphere'} held ${stats[name].holds} commands. ${sw.failures[i]} failed the final check and ${stats[name].holds-sw.failures[i]} waited for three consecutive verified frames.`).join(' ');
+$('limits').textContent=`Full-cycle clearance was at least ${stats.sphere.clearance_lower_mm} mm for the sphere and ${stats.capsule.clearance_lower_mm} mm for the capsule across their respective RUN outputs. The requirement is 2 mm.`;
+for(let d=-8;d<=6;d+=2)depth.add(new Option(d+' mm',d));depth.value=0;
+function grid(){
+ const cells=sw.rows.filter(row=>row[3]===+depth.value).sort((a,b)=>b[2]-a[2]||a[1]-b[1]);
+ const panel=$('sweepGrid');panel.replaceChildren();
+ for(const [id,x,y,z,a,b] of cells){
+  const btn=document.createElement('button'),both=typeof a==='number',held=typeof b!=='number';
+  btn.textContent=held?'×':both?'·':'+';
+  btn.style.background=held?'#ffb07b':both?'#56798e':'#72edd1';
+  btn.title='Frame '+id+' · pitch '+x+'° · yaw '+y+'° · '+(held?'both held':both?'both accepted':'capsule only');
+  btn.setAttribute('aria-label',btn.title);
+  btn.onclick=()=>{
+   panel.querySelector('.selected')?.classList.remove('selected');btn.classList.add('selected');
+   $('poseTitle').textContent='QNX frame '+id;
+   $('poseInfo').innerHTML=`<p>Pitch ${x}° · yaw ${y}° · insertion ${z} mm</p>`+[a,b].map((v,i)=>`<div class="panel"><small>${i?'Capsule':'Sphere'} · ${typeof v==='number'?'RUN correction':'HOLD'}</small><div class="big ${typeof v==='number'?'pass':'fail'}">${typeof v==='number'?v.toFixed(3)+' mm':v}</div></div>`).join('');
+  };
+  panel.append(btn)
+ }
+ ([...panel.children].find(b=>b.textContent==='+')||panel.children[0]).click()
+}
+depth.onchange=grid;grid();
 </script></html>

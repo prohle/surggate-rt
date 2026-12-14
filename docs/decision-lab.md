@@ -41,6 +41,8 @@ For the [whole-cycle capture](../evidence/cycle/cycle.json), the [checker](../ev
 
 The [separate whole-cycle timing trials](../evidence/timeline/cycle/timeline.json) use different fault times. Compare clearance across the matched command streams. Do not infer a timing advantage from two unrelated injections.
 
+The [pose study](pose-study.md) tests a second full-cycle design against this spherical allowance. It uses 1,152 different joint requests in a separate paired experiment.
+
 ## 4. Reproduce and challenge
 
 From the repository root on Ubuntu with Python 3.11+ and GNU patch, run the offline checks.

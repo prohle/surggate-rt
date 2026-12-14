@@ -1,12 +1,25 @@
 # SurgGate-RT
 
-**When a robot stops receiving commands, did the input disappear or did the controller freeze?**
+**A simulated actuator stopped 27.881 ms after a freeze. Why did a 30 ms clearance calculation fall short?**
 
-SurgGate lets robotics engineers reproduce both failures on **QNX 8.0** before connecting hardware. A scripted planner steers a simulated catheter toward a moving exclusion zone. A controller checks the proposed command. An independent supervisor owns the simulated actuator state and can stop it even when the controller cannot respond.
+The last verified command was already 10.628 ms old. In this [QNX 8.0 trace](evidence/timeline/FREEZE.txt), the total hold was 38.509 ms. Replaying the moving target against that fixed point showed a margin miss. SurgGate lets robotics engineers catch this kind of timing error before connecting hardware.
 
-**Try the [35 ms challenge](docs/hold-lab.html)** with GitHub’s **Download raw file** button. Open the file in a browser, predict which command clears the margin, then inspect the limiting frames. The lab works offline. [See the method and limits](docs/decision-lab.md).
+**[Download the offline decision lab](docs/hold-lab.html)** with GitHub’s **Download raw file** button and open it in a browser. Try the 35 ms challenge, inspect the fault timeline or choose **04 Pose explorer**. No SDK or web server is required.
 
-One QNX freeze took **27.881 ms** from injection to simulated stop. The last command was already 10.628 ms old. At the resulting **38.509 ms** hold, the short trial missed the modeled margin. We built an optional whole-cycle mode and checked every accepted point against every phase of the simulated beat. The minimum clearance bound was **2.094718 mm** across 11,992 accepted commands. Mean correction increased from 2.382 to 3.375 mm at double speed with prediction enabled.
+[![Explore the 1,152 QNX requests and compare sphere and capsule decisions](docs/media/pose-explorer.png)](docs/hold-lab.html)
+
+### Which command would you release?
+
+Two optional QNX builds protect a fixed point across the whole simulated beat. A sphere leaves room for motion in every direction. A capsule uses the known line of travel. We sent the same 1,152 different requests to each guest, including an inflation request on every frame.
+
+| QNX replay result | Sphere | Capsule |
+|---|---:|---:|
+| Commands held | 208 | 21 |
+| Accepted points | 944 | 1,131 |
+| Minimum full-cycle clearance bound | 2.134466 mm | 2.100958 mm |
+| Mean correction on the 944 shared RUN requests | ≥ 3.437799 mm | ≤ 1.037462 mm |
+
+The capsule reduced mean correction by **at least 69.82%** on that paired subset. It relies on a known target path. Both policies exceeded the simulated 2 mm requirement on their respective accepted points. [Inspect the method, held commands and limits](docs/pose-study.md). The points are individual commands, with no claim about travel between them.
 
 [Watch the captioned QNX demo](docs/media/surggate-qnx.mp4) · [Run the codelab](docs/codelab.md) · [Inspect the kernel trace](evidence/qnx/trace.txt) · [Read the assumptions](docs/proof.md)
 

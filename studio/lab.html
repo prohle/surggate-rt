@@ -28,7 +28,7 @@ button{font-size:15px;padding:10px 14px}button:hover{border-color:#63e1c2}button
 <article><div class="row"><b>Catheter tip</b><small>X–Z projection · mm</small></div>
 <canvas id="field" width="640" height="430"></canvas>
 <div class="row"><span class="orange">● Requested</span><span class="green">● Corrected command</span><span>◯ 6 mm exclusion</span></div>
-<small>Distances use all three axes. Dashed ring includes <span id="allowance">—</span> mm motion allowance.</small>
+<small>Distances use all three axes. <span id="geometry">Dashed line shows the replay buffer.</span></small>
 <div class="row"><small id="timing"></small><small id="rtt"></small></div></article>
 <aside><article><b>Current surface clearance</b>
 <div class="row"><strong class="orange" id="raw">—</strong><span>→</span><strong class="green" id="out">—</strong></div>
@@ -105,7 +105,13 @@ function draw(q,c){
     g.beginPath();g.arc(X(p),Y(p),r,0,Math.PI*2);g.strokeStyle=g.fillStyle=color;g.lineWidth=2;fill?g.fill():g.stroke()
   }
   const m=q.meas_vessel;
-  ring(m,64,'#7d3349',true);ring(m,96,'#fd829e');g.setLineDash([6,6]);ring(m,(6+last.allowance_mm)*16,'#d292a6');g.setLineDash([]);
+  ring(m,64,'#7d3349',true);ring(m,96,'#fd829e');g.setLineDash([6,6]);
+  if(last.capsule){
+    g.save();g.translate(X([-11,0,10]),Y([-11,0,10]));g.rotate(Math.atan2(-.6,-.8));
+    g.beginPath();g.roundRect(-16*(2.976+6.1),-16*6.1,16*(2.976+2.717+12.2),16*12.2,16*6.1);
+    g.strokeStyle='#72edd1';g.stroke();g.restore();
+  }else ring(m,(6+last.allowance_mm)*16,'#d292a6');
+  g.setLineDash([]);
   g.fillStyle='#fff';g.font='16px system-ui';g.fillText('Target',X(m)-25,Y(m)+6);
   for(const [tip,color] of [[q.tip,orange],[q.safe_tip,green]]){
     g.beginPath();g.moveTo(436,0);g.lineTo(X(tip),Y(tip));g.strokeStyle=color;g.lineWidth=2;g.stroke();
@@ -141,7 +147,8 @@ async function poll(){
     el('result').textContent='Correction '+q.corr_mm.toFixed(2)+' mm   /   Inflation '+q.balloon_safe_atm.toFixed(1)+' atm';
     el('rtt').textContent=d.round_trip_ms+' ms round trip';
     el('timing').textContent='Compute '+q.latency_us+' µs   /   Host releases skipped '+d.skipped;
-    el('allowance').textContent=d.allowance_mm.toFixed(2);
+    el('geometry').textContent=d.capsule?'Dashed capsule · 6.10 mm radius along the full path.':
+      'Dashed ring includes '+d.allowance_mm.toFixed(2)+' mm motion allowance.';
     draw(q,c)
   }catch{last=null;reconcile();hold('OFFLINE')}finally{setTimeout(poll,32)}
 }

@@ -1,0 +1,21 @@
+{
+  "poses": 1152,
+  "sphere": {
+    "accepted": 944,
+    "holds": 208,
+    "clearance_lower_mm": 2.134466
+  },
+  "capsule": {
+    "accepted": 1131,
+    "holds": 21,
+    "clearance_lower_mm": 2.100958
+  },
+  "paired": 944,
+  "sphere_only": 0,
+  "capsule_only": 187,
+  "paired_sphere_mean_lower_mm": 3.437799,
+  "paired_capsule_mean_upper_mm": 1.037462,
+  "paired_reduction_lower_percent": 69.82,
+  "capsule_smaller": 786,
+  "sphere_smaller": 0
+}

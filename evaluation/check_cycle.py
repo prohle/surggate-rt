@@ -13,7 +13,8 @@ from certify_commands import ROOT, S, certify, radius, require, squared_distance
 
 def check(folder):
     manifest = (folder/'sha256.txt').read_text()
-    require('qnx/cycle.patch' in manifest, 'missing cycle build')
+    capsule = 'qnx/capsule.patch' in manifest
+    require(capsule != ('qnx/cycle.patch' in manifest), 'expected exactly one whole-cycle policy')
     for line in manifest.splitlines():
         digest, name = line.split()
         require(hashlib.sha256((ROOT/name).read_bytes()).hexdigest()==digest, name)
@@ -27,6 +28,8 @@ def check(folder):
     lo = (radius(min(volumes))-radius(75)).lo
     hi = (radius(max(volumes))-radius(75)).hi
     require(hi-lo < S*56999//10000, 'cycle too wide')
+    if capsule:
+        require(-2976*S//1000 <= lo <= hi <= 2717*S//1000, 'capsule excludes part of motion')
     result = dict(excursion_upper_mm=(hi-lo)/S)
     for name in ('control','prediction'):
         data = certify(folder, name, volumes)
@@ -51,6 +54,6 @@ if __name__=='__main__':
     parser.add_argument('folder', type=Path, nargs='?', default=ROOT/'evidence/cycle')
     args = parser.parse_args()
     result = check(args.folder)
-    if args.folder==ROOT/'evidence/cycle':
+    if args.folder in (ROOT/'evidence/cycle', ROOT/'evidence/capsule'):
         require(result==json.loads((args.folder/'cycle.json').read_text()), 'result drift')
     print(json.dumps(result, indent=2))

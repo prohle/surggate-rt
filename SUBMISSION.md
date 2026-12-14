@@ -12,9 +12,11 @@ SurgGate-RT gives robotics developers a repeatable way to tell those failures ap
 
 A [QNX trace](https://github.com/prohle/surggate-rt/blob/main/evidence/timeline/FREEZE.txt) showed a 27.881 ms response to a process freeze. That looked quick enough for our 30 ms geometric calculation until we measured from the last accepted command. It was already 10.628 ms old at injection. At 38.509 ms, holding that point while the simulated target kept moving missed our 2 mm margin.
 
-We added a [whole-cycle option](https://github.com/prohle/surggate-rt/blob/main/docs/decision-lab.md). With the watchdog unchanged, it reserves enough space for the entire motion of the bundled beat. We replayed the same request streams and independently checked 11,992 accepted points against every phase. The minimum was at least 2.094718 mm. At double speed with prediction on, the average correction grew from 2.382 to 3.375 mm.
+We asked how to keep the margin for an entire beat without steering unnecessarily far from the operator’s request. Our first design reserves a sphere for motion in every direction. The second builds a capsule around the known path of the simulated target.
 
-A robotics team can use this lab before hardware integration to decide how much deviation from a requested path is acceptable when commands stop arriving. [Download the offline decision lab](https://github.com/prohle/surggate-rt/blob/main/docs/hold-lab.html) and try the 35 ms challenge. The longer replay and short fault trial have different input histories. A pass on one sequence cannot predict the next.
+We sent [1,152 different poses](https://github.com/prohle/surggate-rt/blob/main/docs/pose-study.md) to each QNX build in identical order. The sphere held 208 requests. The capsule held 21. On the 944 requests both accepted, the capsule reduced mean tip correction by at least **69.82%**. An independent checker reconstructed the tips from the returned joints and bounded clearance across the whole simulated beat. Both designs exceeded the 2 mm requirement on every accepted point. The capsule depends on the target staying on the modeled path.
+
+For engineers testing a new controller, this is a concrete choice between a more general motion allowance and a tighter path assumption. [Download the offline decision lab](https://github.com/prohle/surggate-rt/blob/main/docs/hold-lab.html), select Pose explorer and inspect frame 9. You can see which commands failed the geometry check and which were held while the controller rearmed.
 
 ## What it does
 

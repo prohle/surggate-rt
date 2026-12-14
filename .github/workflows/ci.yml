@@ -35,4 +35,5 @@ jobs:
       - name: Reconstruct probe builds and check the offline decision lab
         run: |
           python evaluation/test_timeline.py
+          python evaluation/test_capsule.py
           python evaluation/build_hold_lab.py --check

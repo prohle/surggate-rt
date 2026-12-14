@@ -4,6 +4,19 @@ set -eo pipefail
 cd "$(dirname "$0")/../.."
 source "${QNX_SDP_ENV:-$HOME/qnx800/qnxsdp-env.sh}"
 set -u
+if [[ ${QNX_SWEEP:-0} == 1 ]]; then
+    if [[ ${QNX_CAPTURE:-0} == 1 || ${QNX_TIMELINE:-0} == 1 || ${QNX_CAPSULE:-0} == "${QNX_CYCLE:-0}" ]]; then
+        echo "Select only QNX_CYCLE=1 or QNX_CAPSULE=1 with QNX_SWEEP=1" >&2
+        exit 2
+    fi
+    export QNX_CAPTURE=1
+fi
+if [[ ${QNX_CAPSULE:-0} == 1 ]]; then
+    if [[ ${QNX_CAPTURE:-0} != 1 || ${QNX_CYCLE:-0} == 1 || ${QNX_TIMELINE:-0} == 1 ]]; then
+        echo "Use QNX_CAPSULE=1 with QNX_CAPTURE=1 or QNX_SWEEP=1" >&2
+        exit 2
+    fi
+fi
 if [[ ${QNX_CYCLE:-0} == 1 && ${QNX_TIMELINE:-0} != 1 && ${QNX_CAPTURE:-0} != 1 ]]; then
     echo "Use QNX_CYCLE=1 with QNX_CAPTURE=1 or QNX_TIMELINE=1" >&2
     exit 2
@@ -12,11 +25,12 @@ out=$(mktemp -d evidence/target-XXXXXXXX)
 echo "Evidence directory $out"
 git rev-parse HEAD > "$out/revision.txt" 2>/dev/null || echo "source archive" > "$out/revision.txt"
 git status --porcelain --untracked-files=no >> "$out/revision.txt" 2>/dev/null || true
-if [[ ${QNX_TIMELINE:-0} == 1 || ${QNX_CYCLE:-0} == 1 || ${QNX_STUDIO:-0} == 1 ]]; then
+if [[ ${QNX_CAPSULE:-0} == 1 || ${QNX_TIMELINE:-0} == 1 || ${QNX_CYCLE:-0} == 1 || ${QNX_STUDIO:-0} == 1 ]]; then
     # Instrument copies only. Never mix probe and baseline binaries.
     mkdir "$out/src"
     cp qnx/src/*.c "$out/src/"
     patches=()
+    if [[ ${QNX_CAPSULE:-0} == 1 ]]; then patches+=(qnx/capsule.patch); fi
     if [[ ${QNX_CYCLE:-0} == 1 ]]; then patches+=(qnx/cycle.patch); fi
     if [[ ${QNX_TIMELINE:-0} == 1 ]]; then patches+=(qnx/timeline.patch); fi
     if [[ ${QNX_STUDIO:-0} == 1 ]]; then patches+=(qnx/studio.patch); fi
@@ -79,6 +93,17 @@ if [[ ${QNX_TIMELINE:-0} == 1 ]]; then
     python3 evaluation/check_timeline.py "$out" | tee "$out/timeline.json"
     exit 0
 fi
+if [[ ${QNX_SWEEP:-0} == 1 ]]; then
+    sha256sum evaluation/pose_sweep.py cardiac/replay.py cardiac/mcsharry_igtl.py >> "$out/sha256.txt"
+    if ! python3 evaluation/pose_sweep.py --record "$out"; then
+        remote "cat /dev/surggate/arm; cat /dev/surggate/actuator; cat $dir/session.log" > "$out/interrupted.txt" || true
+        echo "Sweep failed. Partial data retained in $out." >&2
+        exit 1
+    fi
+    sleep 1
+    remote "cat /dev/surggate/arm; cat /dev/surggate/actuator" > "$out/after.txt"
+    exit 0
+fi
 if [[ ${QNX_CAPTURE:-0} == 1 ]]; then
     if ! python3 evaluation/capture_commands.py "$out" | tee "$out/requests.txt"; then
         remote "cat /dev/surggate/arm; cat /dev/surggate/actuator; cat $dir/session.log" > "$out/interrupted.txt" || true
@@ -87,7 +112,7 @@ if [[ ${QNX_CAPTURE:-0} == 1 ]]; then
     fi
     sleep 1
     remote "cat /dev/surggate/arm; cat /dev/surggate/actuator; cat $dir/session.log" > "$out/after.txt"
-    if [[ ${QNX_CYCLE:-0} == 1 ]]; then
+    if [[ ${QNX_CAPSULE:-0} == 1 || ${QNX_CYCLE:-0} == 1 ]]; then
         python3 evaluation/check_cycle.py "$out" | tee "$out/cycle.json"
     else
         python3 evaluation/certify_commands.py "$out" | tee "$out/certificate.json"

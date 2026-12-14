@@ -12,11 +12,11 @@ from check_timeline import ROOT, check
 
 class TimelineTests(unittest.TestCase):
     def test_build_inputs(self):
-        for name in ['timeline','timeline/cycle','cycle','timeline/studio']:
+        for name in ['timeline','timeline/cycle','cycle','timeline/studio','capsule','sweep/sphere','sweep/capsule','sweep/studio','sweep/interrupted']:
             with self.subTest(name=name), tempfile.TemporaryDirectory() as tmp:
                 folder = ROOT/'evidence'/name
                 shutil.copytree(ROOT/'qnx/src', Path(tmp)/'src')
-                for part in ('cycle','timeline','studio'):
+                for part in ('cycle','capsule','timeline','studio'):
                     if f'qnx/{part}.patch' in (folder/'sha256.txt').read_text():
                         subprocess.run(['patch','--batch','--fuzz=0','-p0'],
                                        cwd=Path(tmp)/'src',check=True,stdout=subprocess.PIPE,

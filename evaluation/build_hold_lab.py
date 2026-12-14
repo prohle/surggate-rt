@@ -4,6 +4,7 @@ import gzip
 import json
 from statistics import mean
 from audit_horizon import audit, ROOT, require
+from check_sweep import explorer
 from check_cycle import check as cycle_check
 from check_timeline import check as timeline_check
 
@@ -32,7 +33,9 @@ def lab_data():
                 group['joints'] = row['safe_joints']
                 group['guest'] = row['frames']
                 group['mean'] = round(mean(r['corr_mm'] for r in rows if r['actuator']=='RUN'),3)
-    return dict(h=horizon, traces=traces, cycle=cycle['prediction']['results'])
+    capsule = cycle_check(ROOT/'evidence/capsule')
+    require(load('evidence/capsule/cycle.json')==capsule,'capsule drift')
+    return dict(sweep=explorer(),capsule=capsule['prediction']['results'],h=horizon, traces=traces, cycle=cycle['prediction']['results'])
 
 
 if __name__=='__main__':

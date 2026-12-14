@@ -1,0 +1,38 @@
+--- surggate_rt.c
++++ surggate_rt.c
+@@ -464,0 +465,13 @@
++/* Replay-only capsule. The scalar limits enclose all CSV radii relative
++ * to r(75 mL). Projection onto the segment uses the unit axis (-.8,0,.6).
++ * A 0.10 mm reserve is added to the nominal surface margin. */
++#define SG_PATH_RADIUS (MIN_CLEARANCE_MM + 0.10)
++static double nearest_center(const double p[3], double c[3]) {
++    double t = -0.8*(p[0]+11.0) + 0.6*(p[2]-10.0);
++    t = fmax(-2.976, fmin(2.717, t));
++    c[0] = -11.0 - 0.8*t;
++    c[1] = 0.0;
++    c[2] = 10.0 + 0.6*t;
++    return dist3(p,c);
++}
++
+@@ -670 +683,3 @@
+-            if (replay) r_m = fmax(r_m, MIN_CLEARANCE_MM + 3.63);
++            double nearest[3];
++            /* Reject centers outside the pinned motion model. */
++            int off_path = replay && nearest_center(meas, nearest) > 0.00001;
+@@ -674,2 +689,10 @@
+-                if (a || b) deflected = 1;
+-                if (!a && !b) break;
++                int path = 0;
++                if (replay && nearest_center(safe, nearest) < SG_PATH_RADIUS + 0.001) {
++                    if (dist3(safe,nearest) < 1e-9)
++                        safe[1] = SG_PATH_RADIUS + 0.001;
++                    else
++                        push_out(safe, nearest, SG_PATH_RADIUS + 0.001);
++                    path = 1;
++                }
++                if (!a && !b && !path) break;
++                deflected = 1;
+@@ -688,0 +712,3 @@
++            /* Recompute the closest point after inverse kinematics and clamping. */
++            if (replay && (off_path || !(nearest_center(safe, nearest) >= SG_PATH_RADIUS)))
++                breach = 1;

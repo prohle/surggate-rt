@@ -10,6 +10,10 @@ Download [hold-lab.html](hold-lab.html) with **Download raw file** and open it l
 
 The [worked solution and native build steps](decision-lab.md) show how to reproduce each observation. Install GNU patch for Studio and the additional experiments with `sudo apt-get install patch`. Studio also serves the lab at [/challenge](http://127.0.0.1:8790/challenge). The host reuses a single stream connection, displays the age of the cached reply and flags disagreement with the separately polled supervisor. Age is measured since host cache insertion. The supervisor owns the simulated actuator.
 
+## Can you release more commands while keeping the margin?
+
+Open **04 Pose explorer** at 0 mm insertion. Find frame 9. Change insertion and choose a cell marked ×. Compare a post-check failure with a rearming hold. Why are there more holds than failed checks? Look at the two frames following a rejection. Use the [worked comparison](pose-study.md) to reproduce both QNX builds, check the returned joints and explore assumptions. For this exercise, the guest command after setup is `QNX_CAPSULE=1 QNX_SWEEP=1 bash qnx/scripts/run-target.sh --studio`.
+
 ## Start with a recorded freeze
 
 Download [trace-lab.html](trace-lab.html) using **Download raw file** and open it locally. No SDK is needed for this exercise. Choose **Original image** and step from **Freeze** to **Trip** to **ESTOP**. Why is the time at ESTOP below 30 ms when the heartbeat gap exceeds 30 ms? Find the first frame from a different PID. Switch to **Fresh image** and check whether the same sequence holds. The ten bars under each trace are separate trials. Section 5 explains the timing difference.
