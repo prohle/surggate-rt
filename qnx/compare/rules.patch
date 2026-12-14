@@ -1,0 +1,44 @@
+--- controller.c
++++ controller.c
+@@ -4 +4 @@
+-#include "../src/surggate_rt.c"
++#include "surggate_rt.c"
+@@ -52,0 +53,3 @@
++        if(!recovery && !strcmp(fault,"gap")) {
++            m.joints[0]=30; m.joints[1]=m.joints[2]=0;
++        }
+@@ -67,0 +71,9 @@
++    if(!strcmp(fault,"gap")){
++        until(m.accepted+24000);
++        m.seq++; m.phase=10;
++        center_xyz(center_at(cfg,m.phase),m.center);
++        m.accepted=clock_us();
++        m.valid_until=m.accepted+horizon(cfg,&m,.01);
++        send_offer(coid,&m,sizeof m);
++        for(;;)pause();
++    }
+@@ -76 +88,4 @@
+-        for(;;){usleep(5000);send_offer(coid,&ping,sizeof ping);}
++        for(int t=10000;t<=45000;t+=5000){
++            until(m.accepted+t);
++            send_offer(coid,&ping,sizeof ping);
++        }
+--- supervisor.c
++++ supervisor.c
+@@ -21,0 +22 @@
++static int window(Config cfg){return cfg.fixed==2?20000:WD;}
+@@ -23 +24 @@
+-    int64_t wd=s.heartbeat+WD;
++    int64_t wd=s.heartbeat+window(cfg);
+@@ -65 +66 @@
+-            reason=limit(cfg,s)==s.heartbeat+WD?"heartbeat":"lease";
++            reason=limit(cfg,s)==s.heartbeat+window(cfg)?"heartbeat":"lease";
+@@ -110,0 +112,5 @@
++        /* End observation only after the final fresh heartbeat or renewal. */
++        if(!recovery && ((!strcmp(av[5],"gap") && s.seq==5) ||
++           (!strcmp(av[5],"silence") && now-s.accepted>=45000))){
++            reason="test_end";ok=1;break;
++        }
+@@ -131 +137 @@
+-                .provider=!strcmp(av[3],"linear")?LINEAR:HEART,.rate=atoi(av[4]),.fixed=!strcmp(av[1],"fixed")};
++                .provider=!strcmp(av[3],"linear")?LINEAR:HEART,.rate=atoi(av[4]),.fixed=!strcmp(av[1],"short")?2:!strcmp(av[1],"fixed")};

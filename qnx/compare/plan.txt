@@ -1,0 +1,9 @@
+fixed replay heart 2 freeze 11000 0
+short replay heart 2 freeze 11000 0
+lease replay heart 2 freeze 11000 0
+short replay heart 2 silence 5000 0
+lease replay heart 2 silence 5000 0
+fixed replay heart 2 silence 5000 0
+lease replay heart 2 gap 0 0
+fixed replay heart 2 gap 0 0
+short replay heart 2 gap 0 0
