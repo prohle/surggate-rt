@@ -1,0 +1,168 @@
+{
+  "revision": "20dd130c2a924846a2b4fe394c00507d173e9f3c",
+  "cases": [
+    {
+      "policy": "fixed",
+      "scenario": "freeze",
+      "pid": 774167,
+      "age_us": 42853,
+      "horizon_us": 34000,
+      "outcome": "heartbeat",
+      "injected_us": 11865,
+      "beats_us": [
+        5904,
+        10854,
+        11865
+      ],
+      "witness_us": 40000,
+      "upper_mm": 1.651154,
+      "replacement": 778263
+    },
+    {
+      "policy": "short",
+      "scenario": "freeze",
+      "pid": 806935,
+      "age_us": 31932,
+      "horizon_us": 34000,
+      "outcome": "heartbeat",
+      "injected_us": 11042,
+      "beats_us": [
+        5955,
+        10914,
+        11042
+      ],
+      "witness_us": 31931,
+      "upper_mm": 2.217284,
+      "replacement": 811031
+    },
+    {
+      "policy": "lease",
+      "scenario": "freeze",
+      "pid": 823319,
+      "age_us": 26996,
+      "horizon_us": 34000,
+      "outcome": "lease",
+      "injected_us": 11450,
+      "beats_us": [
+        6073,
+        11267,
+        11450
+      ],
+      "witness_us": 26995,
+      "upper_mm": 2.649421,
+      "replacement": 827415
+    },
+    {
+      "policy": "short",
+      "scenario": "silence",
+      "pid": 839703,
+      "age_us": 46135,
+      "horizon_us": 34000,
+      "outcome": "still_authorized",
+      "injected_us": 6018,
+      "beats_us": [
+        6018,
+        11024,
+        15997,
+        21030,
+        25940,
+        31051,
+        35948,
+        40966,
+        45968
+      ],
+      "witness_us": 40000,
+      "upper_mm": 1.651154,
+      "replacement": 843799
+    },
+    {
+      "policy": "lease",
+      "scenario": "silence",
+      "pid": 856087,
+      "age_us": 26960,
+      "horizon_us": 34000,
+      "outcome": "lease",
+      "injected_us": 6068,
+      "beats_us": [
+        6068,
+        10944,
+        15964,
+        20934,
+        25910
+      ],
+      "witness_us": 26959,
+      "upper_mm": 2.652751,
+      "replacement": 860183
+    },
+    {
+      "policy": "fixed",
+      "scenario": "silence",
+      "pid": 880663,
+      "age_us": 46135,
+      "horizon_us": 34000,
+      "outcome": "still_authorized",
+      "injected_us": 6062,
+      "beats_us": [
+        6062,
+        11020,
+        15993,
+        20996,
+        26000,
+        30973,
+        36013,
+        41021,
+        46014
+      ],
+      "witness_us": 40000,
+      "upper_mm": 1.651154,
+      "replacement": 892951
+    },
+    {
+      "policy": "lease",
+      "scenario": "gap",
+      "pid": 905239,
+      "age_us": 25322,
+      "horizon_us": 60000,
+      "outcome": "renewed",
+      "injected_us": 487,
+      "beats_us": [
+        487
+      ],
+      "replacement": 909335
+    },
+    {
+      "policy": "fixed",
+      "scenario": "gap",
+      "pid": 921623,
+      "age_us": 25180,
+      "horizon_us": 60000,
+      "outcome": "renewed",
+      "injected_us": 480,
+      "beats_us": [
+        480
+      ],
+      "replacement": 925719
+    },
+    {
+      "policy": "short",
+      "scenario": "gap",
+      "pid": 938007,
+      "age_us": 21022,
+      "horizon_us": 60000,
+      "outcome": "heartbeat",
+      "injected_us": 421,
+      "beats_us": [
+        421
+      ],
+      "replacement": 942103
+    }
+  ],
+  "hashes": {
+    "events.txt": "a37bec02ec3d2fe05e06c791158f46f87ab8e6e4d69b0655b574b9deabfa38a0",
+    "sources.txt": "1710758c546cebf98c7ba97d45a409010ad18a8ab3a475eaafedf68f4c13ef05",
+    "inputs.txt": "67a1a46b25126325ef62fa2d40ccc1301bfa19a46fddcc3dae3b9e42ec93d981",
+    "cases.txt": "f6217d7bd8cb5e7c84199d350dbd8c05123d06e1fc0015ca6ed03b991a1b0675",
+    "uname.txt": "3e8bc0fa599b8429d85767f7c3be306f0dde68b8b9538b35fa168dae5ff0232e"
+  },
+  "scope": "Simulated QNX authority only. 5 ms reaction and 3 ms stopping assumed."
+}

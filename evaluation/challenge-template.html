@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Run or hold? · SurgGate-RT</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:3vh 5%;max-width:1120px;background:#080e17;color:#ecf5fe;font:18px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+header,footer{padding:18px 0;border-bottom:1px solid #2b4054}header b,a,strong{color:#6eedd1}
+h1{font-size:clamp(36px,5vw,62px);letter-spacing:-.045em;line-height:1.09;margin:32px 0 16px}
+h2{font-size:30px;line-height:1.18;margin:18px 0}p,small,footer{color:#b2c5d9}p{max-width:800px}
+small,footer{font-size:15px}article{background:#101e2e;border:1px solid #284055;border-radius:16px;padding:clamp(16px,3vw,30px);margin:23px 0}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}em{display:block;font:700 clamp(22px,3vw,34px)/1.45 system-ui;color:white}
+.stats div:first-child em{color:#6eedd1}.stats div:nth-child(2) em{color:#ffbd86}
+.track{height:13px;border-radius:4px;background:#31465a;position:relative;margin:54px 0 32px}
+.track i{display:block;height:100%;background:#ffb178;border-radius:4px}
+.track span{position:absolute;top:-32px;right:0;font:14px monospace;white-space:nowrap}
+.track b{position:absolute;top:-7px;width:3px;height:27px;background:#fff}
+button,select{font:700 17px system-ui;background:#1a3045;border:1px solid #54738c;border-radius:9px;padding:13px 20px;cursor:pointer;color:#edf8ff}
+button:hover,button:focus-visible,select:focus-visible{outline:3px solid #6eedd1;outline-offset:3px}
+#choices{display:flex;gap:14px}#choices button{flex:1;font-size:21px;letter-spacing:.05em;padding:18px}
+button[aria-pressed=true]{color:#071621;background:#72ebcf}#answer{border-left:4px solid #71ecd0;padding-left:20px;margin:30px 0}
+table{border-collapse:collapse;width:100%;text-align:left}th,td{padding:14px 6px;border-bottom:1px solid #34485b}td:last-child{color:#73edcf}th{font-size:15px}
+footer{border-top:1px solid #2b4054;border-bottom:0;margin-top:30px} [hidden]{display:none!important}
+@media(max-width:700px){body{font-size:16px}.stats{grid-template-columns:1fr 1fr}th,td{font-size:13px;padding:10px 3px}button,select{font-size:15px;padding:12px}.track span{font-size:12px}header{gap:5px}}
+</style>
+<header><b>SurgGate-RT　 /　 30-second challenge</b><small>QNX 8.0　·　QEMU replay</small></header>
+<main>
+<h1>Would you let this command run?</h1>
+<p>The controller is still sending heartbeats. The simulated tip is stationary, but the target keeps moving. No new command has arrived.</p>
+<article>
+<div class="row"><b>Command 04　 /　 20 ms watchdog trace</b><small>Guest clock · first run</small></div>
+<div class="track"><i id="age"></i><b id="marker"></b><span>End of verified horizon</span></div>
+<div class="stats">
+<div><small>Heartbeat age</small><em id="beat"></em></div>
+<div><small>Command age</small><em>30 ms</em></div>
+<div><small>Verified horizon</small><em id="horizon"></em></div>
+<div><small>Required reserve</small><em>8 ms</em></div>
+</div></article>
+<p>Keep 5 ms for supervisor reaction and 3 ms for simulated stopping. What should the lease policy require at this instant?</p>
+<div id="choices"><button id="run">RUN</button><button id="hold">HOLD</button></div>
+<section id="answer" hidden aria-live="polite"><h2 id="verdict"></h2><p id="why"></p></section>
+<section id="results" hidden>
+<div class="row"><h2>Why shortening the timer falls short</h2>
+<select id="trial" aria-label="Guest recording"><option value="0">First run</option><option value="1">Repeat</option></select></div>
+<p>Each row compares three separate guest trials. Times are command ages at withdrawal unless marked as a renewal or an observation.</p>
+<table><thead><tr><th>Test</th><th>30 ms</th><th>20 ms</th><th>Lease</th></tr></thead><tbody id="rows"></tbody></table>
+<p id="witness"></p>
+<p>At the farther pose a new command was scheduled at 24 ms. Only the 20 ms timer interrupted the stream before renewal. This benchmark isolates the three rules from Studio’s additional input timeout.</p>
+<div class="row"><button id="save">Save both summaries as JSON ↓</button><a href="lease-lab.html">Inspect the paired freeze →</a></div>
+<p><small>These are two completed runs. An earlier pilot had late withdrawals and interrupted recoveries. <a href="https://github.com/prohle/surggate-rt/tree/main/evidence/compare/pilot">Inspect that attempt</a>.</small></p>
+</section></main>
+<footer><span>Synthetic motion · simulated actuator · no physical stopping claim</span><a href="https://github.com/prohle/surggate-rt/tree/main/qnx/compare">Methods and raw evidence</a></footer>
+<script>
+const captures=__DATA__;
+const el=id=>document.getElementById(id),ms=x=>(x/1000).toFixed(3);
+const find=(i,f,r)=>captures[i].cases.find(x=>x.scenario===f&&x.policy===r);
+const q=find(0,'silence','short'), t=30000,limit=q.horizon_us-8000;
+el('beat').textContent=ms(t-Math.max(...q.beats_us.filter(x=>x<=t)))+' ms';
+el('horizon').textContent=q.horizon_us/1000+' ms';
+el('age').style.width=el('marker').style.left=100*t/q.horizon_us+'%';
+function table(){
+ const i=Number(el('trial').value);el('rows').replaceChildren();
+ for(const [fault,name] of [['silence','Fresh pulses'],['gap','Renewal gap'],['freeze','Freeze']]){
+  const tr=el('rows').insertRow();tr.insertCell().textContent=name;
+  for(const policy of ['fixed','short','lease']){
+   const x=find(i,fault,policy),td=tr.insertCell();
+   td.textContent=ms(x.age_us)+' ms';
+   td.append(document.createElement('br'),({renewed:'renewed',still_authorized:'still RUN',heartbeat:'watchdog',lease:'expired'})[x.outcome]);
+  }
+ }
+ const x=find(i,'silence','short');
+ el('witness').textContent='With fresh pulses, both fixed policies still authorized the point at '+x.witness_us/1000+' ms. Reconstructed clearance was at most '+(Math.ceil(x.upper_mm*1000)/1000).toFixed(3)+' mm, below the 2 mm requirement. The test harness ended observation after 45 ms.';
+}
+for(const id of ['run','hold']) el(id).onclick=()=>{
+ for(const k of ['run','hold'])el(k).setAttribute('aria-pressed',k===id);
+ el('answer').hidden=el('results').hidden=false;
+ el('verdict').textContent=id==='hold'?'Correct. Hold at 26 ms.':'RUN would spend the stopping reserve.';
+ el('why').textContent='34 − 8 = '+limit/1000+' ms of authority. At 30 ms only 4 ms remain. The heartbeat refreshes process health alone. In the separate lease trial, QNX withdrew authority at '+ms(find(0,'silence','lease').age_us)+' ms.';
+ table();el('answer').scrollIntoView({block:'nearest'});
+};
+el('trial').onchange=table;
+el('save').onclick=()=>{
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(captures,null,2)],{type:'application/json'}));
+ a.download='surggate-comparison.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+};
+</script></html>

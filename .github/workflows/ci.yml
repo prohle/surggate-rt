@@ -43,3 +43,7 @@ jobs:
           python3 evaluation/test_lease.py
           python3 evaluation/test_live.py
           bash qnx/lease/check-host.sh
+      - name: Reconstruct all nine watchdog cases on both guests
+        run: |
+          python3 evaluation/test_compare.py
+          python3 evaluation/build_challenge.py --check

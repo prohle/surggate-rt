@@ -2,7 +2,7 @@
 
 **Robotics & Medical · QNX 8.0 x86-64 on QEMU · QNX SDP 8.0 · qcc**
 
-[Try the command lab](https://prohle.github.io/surggate-rt/lease-lab.html) · [Reproduce it on QNX](https://github.com/prohle/surggate-rt/blob/main/docs/codelab.md)
+[Make a 30-second RUN or HOLD decision](https://prohle.github.io/surggate-rt/challenge.html) · [Try the command lab](https://prohle.github.io/surggate-rt/lease-lab.html) · [Reproduce it on QNX](https://github.com/prohle/surggate-rt/blob/main/docs/codelab.md)
 
 ## The stop looked fast enough
 
@@ -24,6 +24,12 @@ We replayed the same four joint vectors in two fresh controllers. Both requested
 - **Heartbeat plus lease** stopped at **27.062 ms**. The independently checked lower bound stayed above 2.353 mm through the assumed stopping interval.
 
 The simulated point had a 34 ms verified horizon. We reserved 5 ms for reaction and 3 ms for braking. The supervisor acted 1.062 ms after the 26 ms deadline. We include that delay in the check. These observations do not guarantee future timing.
+
+## Could we just shorten the watchdog?
+
+We tried. In [two QNX runs](https://github.com/prohle/surggate-rt/tree/main/qnx/compare), both 30 ms and 20 ms watchdogs kept resetting when heartbeats arrived without new commands. At 40 ms the tip had at most 1.652 mm of modeled clearance. The lease withdrew permission at 26.960 and 26.973 ms.
+
+At a farther pose, we scheduled a renewal after a 24 ms gap without pulses. The 20 ms timer interrupted both trials. The lease accepted both renewals. This isolated benchmark compares expiry rules. Live Studio also enforces a 25 ms input timeout. The [failed pilot](https://github.com/prohle/surggate-rt/tree/main/evidence/compare/pilot) is included.
 
 ## Give another engineer the evidence
 

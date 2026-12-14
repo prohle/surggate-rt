@@ -44,7 +44,7 @@ The new codelab replaces the host-specific WSL invocation. The tested QEMU CPU c
 
 - [x] Check tracked evidence for personal paths and credentials, confirm local source hashes, review the captioned video and retain the original license notice.
 - [x] Private main release b09c7ee passed [CI](https://github.com/prohle/surggate-rt/actions/runs/49363797633). An authenticated clean GitHub clone passed the evidence checker and full video decode. GitHub detected MIT.
-- [ ] At the entrant's chosen time, switch the repository to public, confirm MIT detection and test an anonymous clone.
+- [x] Public repository, detected MIT license and anonymous clone verified.
 - [x] Confirm hackathon registration through the authenticated My projects page and create the SurgGate-RT draft. Devpost saved the project name and elevator pitch.
 - [ ] Entrant confirms legal eligibility, original work, contributor permissions, team details and personal survey responses.
 - [ ] Upload the approved 4K master as Public on YouTube. Verify playback while logged out.
@@ -128,3 +128,10 @@ The [predeclared experiment](docs/lease-protocol.md) compares fixed and leased a
 - [ ] Collect common-clock independent physical motion records. Retain the assumed 5 ms plus 3 ms reserve until a separate physical analysis is justified.
 - [ ] Collect consented independent crossover results. The historical failure investigations above remain open where the original records lack discriminating events.
 - [x] Isolate dashboard pause and stall from TCP shutdown. Repeat the full preflight and HTTP controls twice, retaining the original disconnect observation.
+
+## Three-policy demonstration and judge challenge
+
+- [x] Predeclare the nine-case comparison, retain the interrupted pilot, then run two clean QNX 8.0 guests at `20dd130`. Verify the identical binary, all 18 recoveries, pulse deadlines, clearance witnesses and renewal timing. [Protocol and measurements](qnx/compare/README.md)
+- [x] Build [RUN or HOLD](docs/challenge.html) from checked logs. Test both choices at 1440, 390 and 320 pixels, switch recordings, export JSON and verify it offline. Link the challenge from the project page, submission and codelab.
+- [x] Produce the revised local 2:59 Mira candidate `local/win4k/SurgGate-4K-master.mp4` with a review preview and English captions. It replaces the lease4k candidate. Keep the original QNX freeze, two-policy benchmark, three-policy study and live Studio results separate on screen.
+- [ ] Entrant reviews this exact candidate before video publication. Complete the YouTube and Devpost gates above. No physical performance, third-party controller or user-study claim has been added.

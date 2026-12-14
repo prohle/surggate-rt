@@ -4,9 +4,13 @@
 
 The last verified command was already 10.628 ms old. In this [QNX 8.0 trace](evidence/timeline/FREEZE.txt), the total hold was 38.509 ms. Replaying the moving target against that fixed point showed a margin miss. SurgGate lets robotics engineers catch this kind of timing error before connecting hardware.
 
+**[Take the 30-second RUN or HOLD challenge](https://prohle.github.io/surggate-rt/challenge.html)** · [Compare all nine trials](qnx/compare/README.md)
+
 **[Try command leases and export a report](https://prohle.github.io/surggate-rt/lease-lab.html)** · [Math, failure records and reproduction](docs/leases.md)
 
 The QNX supervisor enforces command leases in Studio and in a paired benchmark. It revokes simulated authority at the earlier of the heartbeat and geometric deadlines. Two fresh controllers replayed the same four commands. The fixed control stopped at a command age of **42.847 ms** and missed the margin. The lease run stopped at **27.062 ms** and retained at least **2.353510 mm** through the assumed braking interval. This is a measured pair in QEMU. Two [live TCP runs](docs/live.md) also checked 636 commands each, including recovery after eight faults. The freeze withdrawals came at 26.286 and 26.360 ms of command age.
+
+**Why not shorten the watchdog?** In two isolated QNX runs, a 20 ms timer kept resetting when pulses continued without new commands. At 40 ms the modeled clearance was at most 1.652 mm, below the required 2 mm. The lease withdrew at 26.960 and 26.973 ms. At a farther pose, the same short timer interrupted a stream that the lease allowed to renew. This test isolates expiry rules. Live Studio also has an input timeout.
 
 **[Reconstruct the freeze](https://prohle.github.io/surggate-rt/hold-lab.html#timeline)** · [Compare 1,152 poses](https://prohle.github.io/surggate-rt/hold-lab.html#poses) · [Inspect the kernel trace](https://prohle.github.io/surggate-rt/trace-lab.html)
 
@@ -29,7 +33,7 @@ Two optional QNX builds protect a fixed point across the whole simulated beat. A
 
 The capsule reduced mean correction by **at least 69.82%** on that paired subset. It relies on a known target path. Both policies exceeded the simulated 2 mm requirement on their respective accepted points. [Inspect the method, held commands and limits](docs/pose-study.md). The points are individual commands, with no claim about travel between them.
 
-[Watch the captioned QNX demo](docs/media/surggate-qnx.mp4) · [Run the codelab](docs/codelab.md) · [Inspect the kernel trace](evidence/qnx/trace.txt) · [Read the assumptions](docs/proof.md)
+[Watch the earlier captioned watchdog demo](docs/media/surggate-qnx.mp4) · [Run the codelab](docs/codelab.md) · [Inspect the kernel trace](evidence/qnx/trace.txt) · [Read the assumptions](docs/proof.md)
 
 ![Live QNX replay with the requested point inside the moving target, a corrected command and inflation blocked](docs/media/qnx-lab.png)
 

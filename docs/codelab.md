@@ -4,6 +4,10 @@ Build a two-process fault experiment on QNX 8.0. Use actuator state, heartbeat c
 
 [Watch the experiment](media/surggate-qnx.mp4) · [Review the recorded answers](../evidence/qnx/trials.jsonl) · [Controller](../qnx/src/surggate_rt.c) · [Supervisor](../qnx/src/surggate_supervisor.c)
 
+## Start with a 30-second decision
+
+Open [RUN or HOLD](https://prohle.github.io/surggate-rt/challenge.html). At command age 30 ms, compare heartbeat age with its 20 ms limit and subtract the 8 ms reserve from the verified horizon. Choose a decision, switch to the repeat, then export the JSON. From the repository root run `python3 evaluation/build_challenge.py --verify ~/Downloads/surggate-comparison.json`. Read the [worked answer](../qnx/compare/README.md) and identify which timestamps are observation endpoints. With the guest configured, run `bash qnx/compare/run.sh` and pass its evidence directory to `python3 evaluation/compare.py`.
+
 ## When does a fresh heartbeat become insufficient?
 
 [Open the lease lab](https://prohle.github.io/surggate-rt/lease-lab.html) and compare the two stops. Under **Inspect**, choose release case 2. Subtract the fourth acceptance timestamp from its expiry. Deduct 8 ms. Compare your deadline with the recorded revocation time. Which delay must you include when checking clearance? Inspect the 60 replies after rearm. Then open pilot case 8 and explain why the sphere withheld a recovery command.
