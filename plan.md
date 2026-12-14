@@ -5,15 +5,33 @@ Target Robotics & Medical, the Grand Prize and the QNX-specific technology bonus
 ## Engineering and evidence
 
 - [x] Consolidate 6fd6766 into main and preserve existing work. The original private remote pointed at 0efdfc3. Keep the [prior audit](evidence/audit-6fd6766/AUDIT.md) separate from new measurements.
-- [ ] Require control-loop progress for heartbeat pulses. Demonstrate input silence, a loop stall, a process freeze and a crash from confirmed RUN. Require ESTOP, a changed PID for restarts and two holds before rearming. Distinguish the 30 ms heartbeat threshold from measured stop latency, the 30 ms held-point argument and the 200 ms input timeout.
-- [ ] Verify qcc build, thread priorities, resource managers, fault events in a fresh kernel trace, replay and checksums on QNX 8.0 QEMU. Record the tested revision. Reproduce from a clean checkout.
-- [ ] Compare prediction on and off with identical scripted inputs. Show both clearance and forecast error. Disclose the single model, synthetic axis, discrete commands and absence of clinical validation.
-- [ ] Repair guest launch and SSH reproducibility without bypassing host verification. Teach the setup and fault diagnosis in a portable codelab.
-- [ ] Lead with one live dashboard. Show proposed versus corrected commands, inflation, independent supervisor status, and recovery. Make offline and stopped states distinct. Test in a browser.
-- [ ] Replace outdated submission copy, prioritize target evidence over Windows results and record a public-ready demonstration under three minutes. Explain the engineering use case and the QNX mechanisms.
+- [x] Require control-loop progress for heartbeat pulses. Demonstrate input silence, a loop stall, a process freeze and a crash from confirmed RUN. Require ESTOP, a changed PID for restarts and two holds before rearming. Distinguish the 30 ms heartbeat threshold from measured stop latency, the 30 ms held-point argument and the 25 ms replay expiry threshold. The generic stream retains its 200 ms timeout.
+- [x] Verify qcc build, thread priorities, resource managers, fault events in a fresh kernel trace, replay and checksums on QNX 8.0 QEMU. Record the tested revision. Reproduce from a clean checkout.
+- [x] Compare prediction on and off with identical scripted inputs. Show both clearance and forecast error. Disclose the single model, synthetic axis, discrete commands and absence of clinical validation.
+- [x] Repair guest launch and SSH reproducibility without bypassing host verification. Teach the setup and fault diagnosis in a portable codelab.
+- [x] Lead with one live dashboard. Show proposed versus corrected commands, inflation, independent supervisor status, and recovery. Make offline and stopped states distinct. Test in a browser.
+- [x] Replace outdated submission copy, prioritize target evidence over Windows results and record a public-ready demonstration under three minutes. Explain the engineering use case and the QNX mechanisms.
+
+## Results and scoring priorities
+
+| Criterion | What a judge can check |
+|---|---|
+| Implementation | [Build](evidence/qnx/build.txt), [priorities](evidence/qnx/guest.txt), [pulse trace](evidence/qnx/trace.txt) and [live tests](evidence/qnx/edges.txt) |
+| Design | [Captioned 1:58 walkthrough](docs/media/surggate-qnx.mp4), single dashboard and independently polled supervisor. Browser checks covered pause, freeze, stall, recovery and 390 px layout. |
+| Impact | [Engineering use case](SUBMISSION.md) distinguishes lost input, crash and a stuck control loop before a team connects hardware. |
+| Innovation | [Controlled comparison](evidence/qnx/control.json) preserves the geometric allowance when prediction is disabled. At 2× prediction adds 1.316 mm to the lowest sampled clearance. |
+
+The audit identified a freeze test starting in ESTOP. Both new runs require confirmed RUN first. The controller loop now sends pulses itself. A dedicated STALL experiment covers a blocked loop. The dashboard displays actual supervisor data independently of command telemetry. Two unplanned watchdog trips occurred during an early interactive rehearsal under load. They are a reason to test real hardware before making timing claims.
+
+The [first clean checkout](evidence/qnx/revision.txt) and [newly built image](evidence/qnx/fresh-image/revision.txt) use 18e7769. Both passed seven unit tests, sixteen live checks, thirteen fault trials and two 6,000-frame replays. Ten freeze trials per run gave median stop intervals of 26.59 ms and 27.70 ms respectively. The raw trial files keep the two experiments separate. Both pairs of replay reports matched byte for byte. See the [record checker](evaluation/check_evidence.py).
+
+The new codelab replaces the host-specific WSL invocation. The tested QEMU CPU configuration resolved the SSH startup fault on both images. No login key, SDK or guest image is included. The [demo](docs/demo_script_2m50s.md) uses only the project's live interface, English captions and target evidence, with no music. The optional 3D view uses internet-hosted Three.js, OrbitControls, Tailwind and fonts. The [model license](cardiac/ModularCirc-LICENSE) is included. Independent entrant review of rights and eligibility remains necessary.
 
 ## Release gates
 
-- [ ] Review the final repository and evidence for personal data, asset rights and licensing. Verify MIT detection, public anonymous clone and CI on the final remote revision.
-- [ ] Entrant confirms legal eligibility, original work, team details, permissions and registration. Entrant controls the switch to public before submission.
-- [ ] Publish and verify a public YouTube link, submit the repository, English description, category and codelab URL on Devpost. Check playback and every link logged out before the deadline.
+- [x] Check tracked evidence for personal paths and credentials, confirm local source hashes, review the captioned video and retain the original license notice.
+- [ ] Confirm final private main and green [CI](https://github.com/prohle/surggate-rt/actions) before opening access.
+- [ ] At the entrant's chosen time, switch the repository to public, confirm MIT detection and test an anonymous clone.
+- [ ] Entrant confirms legal eligibility, original work, contributor permissions, team details and registration.
+- [ ] Upload the [MP4](docs/media/surggate-qnx.mp4) as Public on YouTube. Verify playback while logged out.
+- [ ] Use [these form fields](docs/devpost_submission.md) and [this description](SUBMISSION.md). Select Robotics & Medical and enter the codelab in its dedicated field. Verify the repository, video and tutorial links logged out, then confirm Devpost submission before the deadline.

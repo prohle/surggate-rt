@@ -23,3 +23,5 @@ jobs:
           python tests/test_edge_cases.py 18945
           python evaluation/verify_replay.py 18945 Linux
           python evaluation/verify_replay.py 18945 Linux --no-prediction
+      - name: Check QNX evidence against tracked sources
+        run: python evaluation/check_evidence.py

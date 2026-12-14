@@ -1,0 +1,13 @@
+{"mode": "SILENCE", "old_pid": 798740, "before": "RUN", "stopped": "ESTOP", "reason": "INPUT_TIMEOUT", "new_pid": 798740, "frames": ["ESTOP", "ESTOP", "RUN"], "after": "RUN", "trips": 0, "estop_ms": null}
+{"mode": "KILL", "old_pid": 798740, "before": "RUN", "stopped": "ESTOP", "reason": "PROCESS_EXIT", "new_pid": 802836, "frames": ["ESTOP", "ESTOP", "RUN"], "after": "RUN", "trips": 0, "estop_ms": 3.58}
+{"mode": "STALL", "old_pid": 802836, "before": "RUN", "stopped": "ESTOP", "reason": "PROCESS_EXIT", "new_pid": 806932, "frames": ["ESTOP", "ESTOP", "RUN"], "after": "RUN", "trips": 1, "estop_ms": 27.075}
+{"mode": "FREEZE", "old_pid": 806932, "before": "RUN", "stopped": "ESTOP", "reason": "WATCHDOG_PULSE_TIMEOUT", "new_pid": 811028, "frames": ["ESTOP", "ESTOP", "RUN"], "after": "RUN", "trips": 1, "estop_ms": 25.895}
+{"mode": "FREEZE", "old_pid": 811028, "before": "RUN", "stopped": "ESTOP", "reason": "WATCHDOG_PULSE_TIMEOUT", "new_pid": 815124, "frames": ["ESTOP", "ESTOP", "RUN"], "after": "RUN", "trips": 1, "estop_ms": 28.542}
+{"mode": "FREEZE", "old_pid": 815124, "before": "RUN", "stopped": "ESTOP", "reason": "WATCHDOG_PULSE_TIMEOUT", "new_pid": 819220, "frames": ["ESTOP", "ESTOP", "RUN"], "after": "RUN", "trips": 1, "estop_ms": 29.34}
+{"mode": "FREEZE", "old_pid": 819220, "before": "RUN", "stopped": "ESTOP", "reason": "WATCHDOG_PULSE_TIMEOUT", "new_pid": 823316, "frames": ["ESTOP", "ESTOP", "RUN"], "after": "RUN", "trips": 1, "estop_ms": 24.306}
+{"mode": "FREEZE", "old_pid": 823316, "before": "RUN", "stopped": "ESTOP", "reason": "WATCHDOG_PULSE_TIMEOUT", "new_pid": 827412, "frames": ["ESTOP", "ESTOP", "RUN"], "after": "RUN", "trips": 1, "estop_ms": 31.652}
+{"mode": "FREEZE", "old_pid": 827412, "before": "RUN", "stopped": "ESTOP", "reason": "PROCESS_EXIT", "new_pid": 835604, "frames": ["ESTOP", "ESTOP", "RUN"], "after": "RUN", "trips": 1, "estop_ms": 26.908}
+{"mode": "FREEZE", "old_pid": 835604, "before": "RUN", "stopped": "ESTOP", "reason": "PROCESS_EXIT", "new_pid": 843799, "frames": ["ESTOP", "ESTOP", "RUN"], "after": "RUN", "trips": 1, "estop_ms": 21.002}
+{"mode": "FREEZE", "old_pid": 843799, "before": "RUN", "stopped": "ESTOP", "reason": "WATCHDOG_PULSE_TIMEOUT", "new_pid": 856084, "frames": ["ESTOP", "ESTOP", "RUN"], "after": "RUN", "trips": 1, "estop_ms": 26.265}
+{"mode": "FREEZE", "old_pid": 856084, "before": "RUN", "stopped": "ESTOP", "reason": "WATCHDOG_PULSE_TIMEOUT", "new_pid": 860180, "frames": ["ESTOP", "ESTOP", "RUN"], "after": "RUN", "trips": 1, "estop_ms": 21.324}
+{"mode": "FREEZE", "old_pid": 860180, "before": "RUN", "stopped": "ESTOP", "reason": "WATCHDOG_PULSE_TIMEOUT", "new_pid": 864276, "frames": ["ESTOP", "ESTOP", "RUN"], "after": "RUN", "trips": 1, "estop_ms": 30.145}

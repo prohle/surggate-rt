@@ -1,21 +1,33 @@
-# SurgGate-RT | Testing a robot command against a beating target
+# SurgGate-RT | When the controller freezes
 
-Robotics & Medical · QNX 8.0 x86_64 on QEMU · QNX SDP 8.0 gcc_ntox86_64
+**Robotics & Medical** · QNX 8.0 x86_64 on QEMU · QNX SDP 8.0 · qcc gcc_ntox86_64
 
-A planner can be confident and still aim at the wrong point. SurgGate makes that failure repeatable without a robot. Our synthetic catheter planner drifts toward a moving exclusion zone. The gate reconstructs the tip from the corrected joints before it accepts the command. Reviewers can see the requested point, the accepted point and the inflation interlock in one experiment.
+## What inspired us
 
-The replay derives motion from the open-source ModularCirc Naghavi model. We disclose the synthetic mapping and bound its motion between samples. An independent Python checker evaluates the C gate. On our Windows reference run, 1,875 of 6,000 requested points missed the simulated margin. The gate accepted 5,996 corrected or unchanged commands with zero observed misses and held four during verification.
+A robot that stops responding can leave an engineer guessing. Did the input stream disappear? Did the process crash? Or is the process still alive with its control loop stuck? A dashboard attached only to that process goes quiet in all three cases.
 
-On QNX the controller and supervisor are separate processes. Inspect qnx/src/surggate_rt.c for ClockCycles and the arm resource manager. Inspect qnx/src/surggate_supervisor.c for kernel pulses, the timer, actuator resource manager and restart logic. The codelab contrasts a paused process with stopped input. These experiments measure a simulator. They provide no clinical or physical-device guarantee.
+SurgGate-RT gives robotics developers a repeatable way to tell those failures apart before they connect hardware. We chose a simulated catheter and a moving target because a command that looks acceptable now can lose clearance as the target moves.
 
-## Recording plan
+## What it does
 
-- 0:00–0:25 — Show the problem and switch on collision.
-- 0:25–0:50 — Show uname, pidin and both device reads in the QNX guest.
-- 0:50–1:30 — Request inflation, double replay speed and explain the held-point bound.
-- 1:30–2:10 — Show input timeout, process freeze, changed PID and re-verification.
-- 2:10–2:45 — Show the fresh QNX report, simulation limitations and reproduction commands.
+A scripted planner drifts toward a synthetic exclusion zone driven by ventricular volume from the open-source ModularCirc Naghavi model. The QNX controller checks measured and forecast positions, corrects the requested point, solves for catheter joints and reconstructs the tip before accepting it. Correction inhibits simulated balloon inflation.
 
-## Before submitting
+Pause input and the controller remains alive. Freeze the process or stall its command loop and a separate supervisor stops the simulated actuator and restarts the controller. Watch the PID change. Two qualifying commands are held. The third can restore RUN.
 
-Run the target codelab on this revision. Include the resulting evidence and review logs for personal information. Replace any old Devpost draft. Confirm a public repository with a detected MIT license, a public YouTube demonstration under three minutes and the codelab URL. The bundled Windows clip is supporting footage only.
+## Why QNX
+
+We originally sent heartbeats from a separate thread. That thread could keep reporting a healthy process while the control loop was stuck. Now only progress through the QNX control loop generates a pulse.
+
+[The controller](https://github.com/prohle/surggate-rt/blob/main/qnx/src/surggate_rt.c) calls MsgSendPulse in report_progress and publishes /dev/surggate/arm. [The supervisor](https://github.com/prohle/surggate-rt/blob/main/qnx/src/surggate_supervisor.c) combines MsgReceivePulse with a kernel timer in pulse_watchdog_thread. It owns /dev/surggate/actuator and uses posix_spawn to replace the child. Its status channel remains available when the controller cannot reply.
+
+## What we measured
+
+All ten [process freezes](https://github.com/prohle/surggate-rt/blob/main/evidence/qnx/trials.jsonl) began in RUN, reached ESTOP and recovered under a new PID. Median injection-to-stop time was 26.59 ms, with a range of 21.00–31.65 ms. A [decoded QNX kernel trace](https://github.com/prohle/surggate-rt/blob/main/evidence/qnx/trace.txt) follows a separate freeze across two PIDs.
+
+In a [6,000-frame replay](https://github.com/prohle/surggate-rt/blob/main/evidence/qnx/replay.json), 1,875 requests missed the simulated margin. An independent Python checker found zero sampled margin misses among 5,996 accepted commands. Four frames were held. With prediction disabled, the geometric allowance still met the margin. At double speed, prediction increased the minimum sampled clearance from 2.177 to 3.493 mm.
+
+These measurements cover one repeated synthetic cycle and a simulated actuator. The 30 ms argument covers a held command under stated assumptions. Host scheduling can cause extra watchdog trips. QEMU results establish neither a timing guarantee nor clinical safety.
+
+## Try it
+
+[Build and run the QNX fault lab](https://github.com/prohle/surggate-rt/blob/main/docs/codelab.md) · [Repository](https://github.com/prohle/surggate-rt) · [Captioned demo](docs/media/surggate-qnx.mp4)

@@ -1,0 +1,1 @@
+{'mode': 'FREEZE', 'old_pid': 847892, 'before': 'RUN', 'stopped': 'ESTOP', 'reason': 'WATCHDOG_PULSE_TIMEOUT', 'new_pid': 909332, 'frames': ['ESTOP', 'ESTOP', 'RUN'], 'after': 'RUN', 'trips': 1, 'estop_ms': 27.107}

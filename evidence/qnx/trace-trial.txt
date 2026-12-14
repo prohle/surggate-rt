@@ -1,0 +1,1 @@
+{'mode': 'FREEZE', 'old_pid': 864276, 'before': 'RUN', 'stopped': 'ESTOP', 'reason': 'PROCESS_EXIT', 'new_pid': 925716, 'frames': ['ESTOP', 'ESTOP', 'RUN'], 'after': 'RUN', 'trips': 1, 'estop_ms': 29.373}

@@ -1,0 +1,35 @@
+{
+  "prediction_enabled": true,
+  "endpoint_os": "QNX 8.0",
+  "max_60ms_displacement_mm": 3.617642265334532,
+  "source_sha256": {
+    "cardiac/naghavi.csv": "bbc4cc7cd3d98cee398d5ed8e6616361c73e88bcfa7bcaabd8bcd0321a762106",
+    "qnx/src/surggate_rt.c": "73a819a386b87b4d710ed3897666b762c3a6eb7767ea523216b929e69ecef8a9",
+    "cardiac/replay.py": "e9b69ff26b12eed82b72f7edabbd04cf8fab9d34a8474a52c662bdc27a2e460a",
+    "evaluation/verify_replay.py": "785f7ed6d4d017a40844e22869ebf3d262c1fccb690bb1bc3e4eaa6ddd89878e"
+  },
+  "1x": {
+    "frames": 3000,
+    "run": 2998,
+    "estop": 2,
+    "rejected": 0,
+    "raw_margin_violations": 915,
+    "blocked": 1503,
+    "run_margin_violations": 0,
+    "min_run_knot_clearance_mm": 3.749847723484436,
+    "prediction_rms_mm": 0.20263658685825203,
+    "hold_last_rms_mm": 0.6027577486702955
+  },
+  "2x": {
+    "frames": 3000,
+    "run": 2998,
+    "estop": 2,
+    "rejected": 0,
+    "raw_margin_violations": 960,
+    "blocked": 1503,
+    "run_margin_violations": 0,
+    "min_run_knot_clearance_mm": 3.4927276987308202,
+    "prediction_rms_mm": 0.17840757197880489,
+    "hold_last_rms_mm": 1.144676686315346
+  }
+}

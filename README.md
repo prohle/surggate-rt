@@ -1,69 +1,77 @@
-# SurgGate-RT | A replayable QNX robotics experiment
+# SurgGate-RT
 
-What happens when a simulated catheter planner asks for a point too close to a moving target? SurgGate checks the command on a separate C process, recomputes the position after joint conversion, and withholds simulated inflation on correction or loss of verification. A second process supervises the controller on QNX 8.0.
+**When a robot stops receiving commands, did the input disappear or did the controller freeze?**
 
-**Robotics & Medical · Research simulator · No hardware or clinical use**
+SurgGate lets robotics engineers reproduce both failures on **QNX 8.0** before connecting hardware. A scripted planner steers a simulated catheter toward a moving exclusion zone. A controller checks the proposed command. An independent supervisor owns the simulated actuator state and can stop it even when the controller cannot respond.
 
-![Windows reference run with inflation inhibited](docs/media/replay.png)
+[Watch the captioned QNX demo](docs/media/surggate-qnx.mp4) · [Run the codelab](docs/codelab.md) · [Inspect the kernel trace](evidence/qnx/trace.txt) · [Read the assumptions](docs/proof.md)
 
-[Watch the Windows walkthrough](docs/media/replay-windows.mp4) · [Mathematical argument](docs/proof.md) · [QNX codelab](docs/codelab.md) · [Submission copy](SUBMISSION.md)
+![Live QNX replay with the requested point inside the moving target, a corrected command and inflation blocked](docs/media/qnx-lab.png)
 
-## The experiment
+## Try the failure experiment
 
-The [ModularCirc Naghavi model](https://github.com/alan-turing-institute/ModularCirc) supplies simulated left-ventricular volume and pressure, aortic pressure and flow. The [bundled cycle](cardiac/naghavi.csv) runs without installing a solver. Our [mapping](cardiac/replay.py) turns volume into motion along a synthetic axis. The planner is a scripted fault generator with hand-set parameters. It does not interpret clinical images.
+With an activated QNX SDP 8.0, a prepared SSH-enabled x86_64 guest and Python 3.11+ on Ubuntu, run from this repository.
 
-The host sends one request per simulation step. The gate measures the requested tip against the current center and a 30 ms forecast. It corrects the candidate, solves for joints, then evaluates those joints again. The nominal exclusion distance is 6 mm. A replay-specific allowance of 3.63 mm covers model motion over 30 ms up to double speed under [explicit assumptions](docs/proof.md). Failed checks, fixture-off frames and invalid inputs cannot authorize RUN. Verification requires three consecutive qualifying frames. A separate host-input timeout of 200 ms is checked while waiting for traffic. This timeout is not a 30 ms motion guarantee.
+```sh
+QNX_TRACE=1 bash qnx/scripts/run-target.sh --studio
+```
 
-### [Windows reference experiment](evidence/replay-windows.json)
+[Set up the image and toolchain](docs/codelab.md) first. The runner starts a disposable QEMU snapshot, builds with `qcc -Vgcc_ntox86_64`, deploys the binaries, verifies them, then serves [the dashboard](http://127.0.0.1:8790/). Keep the terminal open. Ctrl+C closes the snapshot. Omit `--studio` for unattended verification. Omit `QNX_TRACE=1` for guests without kernel instrumentation.
 
-| 30 s of simulation per row | Raw commands below margin | RUN commands below margin | Holds | Lowest sampled RUN clearance | Forecast / hold-last RMS |
+Choose **Introduce drift**, **Request inflation** and **2× replay**. The orange point shows the request. The green point is reconstructed from the output joints. Compare clearances and check that inflation is blocked on correction. The main dashboard needs no external assets. The optional [3D view](http://127.0.0.1:8790/anatomy) loads third-party browser libraries over the internet.
+
+| Experiment from RUN | What the supervisor observes | What to verify |
+|---|---|---|
+| Pause input | Control loop pulses continue, fresh commands stop | INPUT_TIMEOUT, same PID |
+| Freeze process | SIGSTOP suspends all controller threads | Watchdog trip, ESTOP, replacement PID |
+| Stall loop | Main loop pauses while other threads can still run | Same watchdog response |
+| Crash in automated suite | Child exits after SIGKILL | ESTOP and replacement without waiting for lost pulses |
+
+The dashboard pauses the stream after an injected fault so you can inspect the independent supervisor. Choose **Resume input**. The first two qualifying commands stay in ESTOP. The third can authorize RUN. If telemetry is unavailable the lab clears the command display. A disconnected browser cannot establish the actuator state.
+
+## What ran on QNX
+
+The [clean checkout](evidence/qnx/revision.txt) at `18e7769` ran on QNX 8.0.0 x86_64 under QEMU. See the [qcc log](evidence/qnx/build.txt), [guest identity](evidence/qnx/uname.txt), [thread snapshot](evidence/qnx/guest.txt), [source and binary hashes](evidence/qnx/sha256.txt), [7 unit tests](evidence/qnx/tests.txt) and [16 live checks](evidence/qnx/edges.txt).
+
+**10 of 10 freeze trials** started in RUN, observed ESTOP and a new PID, then recorded ESTOP → ESTOP → RUN. Injection to logged stop ranged from 21.002 to 31.652 ms with median 26.5865 ms. The [13 trial records](evidence/qnx/trials.jsonl) also include silence, crash and a loop stall. The [separate instrumented trial](evidence/qnx/trace-trial.txt) captures PID 864276 losing its heartbeat and PID 925716 rearming. Inspect the [decoded events](evidence/qnx/trace.txt) or [raw trace](evidence/qnx/trace.kev).
+
+| QNX replay with prediction | Requests below margin | RUN below margin | Holds | Minimum sampled RUN clearance | Forecast RMS |
 |---|---:|---:|---:|---:|---:|
-| 1× | 915 / 3,000 | 0 / 2,998 | 2 | 3.750 mm | 0.203 / 0.603 mm |
-| 2× | 960 / 3,000 | 0 / 2,998 | 2 | 3.493 mm | 0.178 / 1.145 mm |
+| 1× | 915 / 3,000 | 0 / 2,998 | 2 | 3.750 mm | 0.203 mm |
+| 2× | 960 / 3,000 | 0 / 2,998 | 2 | 3.493 mm | 0.178 mm |
 
-MinGW GCC 13.2, Windows x86-64. These are offline TCP regression runs with synthetic timestamps. The minimum covers sampled commands. The separate interval calculation covers the held point under the replay assumptions. Neither establishes real-world catheter clearance, prediction accuracy on another heart, or real-time performance.
+[Prediction enabled](evidence/qnx/replay.json) and [prediction disabled](evidence/qnx/control.json) used the same two fixed poses and one repeating cycle. Both met the sampled margin. At 2×, prediction raised the minimum sampled clearance from 2.177 to 3.493 mm and reduced forecast RMS from 1.145 to 0.178 mm. At 1×, minimum clearance was unchanged. The [independent verifier](evaluation/verify_replay.py) uses synthetic timestamps and Python kinematics. The live dashboard instead runs a scripted drift policy. These experiments measure different behaviors.
 
-## Reproduce
+A second run using a [newly built guest](evidence/qnx/fresh-image/) reproduced both replay reports byte for byte. All ten additional freezes recovered with a median of 27.70 ms. Run `python3 evaluation/check_evidence.py` to check source hashes, fault sequences, paired reports and trace ordering without a guest.
 
-Use Python 3.11+ with its standard library for Studio and the verifier. Run commands at the repository root. Give the verifier exclusive access to the controller. Stop Studio before running scripted experiments.
+## Why QNX
 
-### QNX 8.0 on QEMU x86_64
+- [Controller](qnx/src/surggate_rt.c) uses FIFO priority 62, ClockCycles and the /dev/surggate/arm resource manager. It corrects the requested tip, solves for joints and reruns forward kinematics before approval. Invalid or unverified inputs cannot authorize RUN. The control loop itself calls MsgSendPulse through report_progress, targeting 10 ms between pulses.
+- [Supervisor](qnx/src/surggate_supervisor.c) runs a separate watchdog thread configured for FIFO 63. MsgReceivePulse receives heartbeats and 5 ms kernel timer pulses. A heartbeat gap above 30 ms triggers a simulated stop and termination. The parent observes exit with waitpid and restarts via posix_spawn. The /dev/surggate/actuator resource manager receives synchronous state writes.
+- [Host](studio/server.py) generates a synthetic target from [ModularCirc](https://github.com/alan-turing-institute/ModularCirc) ventricular volume, sends private 106-byte TRANSFORM-like frames and queries the supervisor separately. The packing is project-specific. The planner uses hand-set rules. There is no learned image model.
 
-Use Ubuntu 24.04 / WSL2, an activated QNX SDP 8.0, qcc variant gcc_ntox86_64, GNU make and a QNX 8.0 x86_64 QEMU image with networking, SSH, scp and root access. The SDK and image are user-supplied. In terminal one run `bash qnx/scripts/qemu_run.sh`. In terminal two run `bash qnx/scripts/verify.sh` and then `python3 studio/server.py`. See the [codelab](docs/codelab.md) for the environment, guest setup and expected observations.
+## Limits that matter
 
-Open [Replay lab](http://127.0.0.1:8790/lab) for the self-contained comparison. The [3D view](http://127.0.0.1:8790/) additionally uses internet-hosted Three.js, OrbitControls and styles. Click **Request collision**, **Request inflation**, then **2× replay**. Inspect the measured center, requested and accepted tips, and separate compute and host round-trip timings. An offline controller clears the lab fields. The projection is schematic. Lines connect points and do not represent catheter curvature.
+The 30 ms [held-point argument](docs/proof.md) applies only to the bundled motion model and a stationary command. The replay requests input expiry after 25 ms of local silence, checked around a 5 ms socket poll. Other test streams use 200 ms. Scheduling, blocking I/O and transport can extend observed intervals. The heartbeat threshold starts at the last pulse, while trial timing starts at injection. Two unplanned watchdog trips occurred during an earlier interactive QEMU rehearsal. Host load can interrupt a healthy guest.
 
-### Linux baseline
+This is a research simulator. It provides no physical brake, swept-path guarantee, clinical validation, certification or worst-case timing bound. Use only an isolated disposable guest. The demonstration control channel deliberately permits fault injection.
+
+## Linux regression checks
 
 ```sh
 make -C qnx linux
 ./qnx/build/linux/surggate_rt_linux 18945 &
+controller=$!
+trap 'kill "$controller" 2>/dev/null || true' EXIT
+sleep 1
 python3 -m unittest discover -s tests -v
 python3 tests/test_edge_cases.py 18945
 python3 evaluation/verify_replay.py 18945 Linux
-SURGGATE_EXPECT=Linux SURGGATE_QNX_PORT=18945 python3 studio/server.py
+python3 evaluation/verify_replay.py 18945 Linux --no-prediction
 ```
 
-### Windows baseline
+Use a free port 18945 and stop other controllers first. For a Linux preview after the tests, run `SURGGATE_EXPECT=Linux SURGGATE_QNX_PORT=18945 python3 studio/server.py`. The QNX watchdog controls require the guest.
 
-Use PowerShell and MinGW-w64 with POSIX threads. In one terminal run the first two lines. Run the rest in another terminal.
+[MIT license](LICENSE) · [ModularCirc notice](cardiac/ModularCirc-LICENSE) · [Submission text](SUBMISSION.md) · [Release plan](plan.md)
 
-```powershell
-gcc -O2 -Wall -Wextra -Werror qnx/src/surggate_rt.c -o controller.exe -lws2_32 -lpthread -lm
-.\controller.exe 18945
-python -m unittest discover -s tests -v
-python tests/test_edge_cases.py 18945
-python evaluation/verify_replay.py 18945 Windows
-$env:SURGGATE_EXPECT="Windows"
-$env:SURGGATE_QNX_PORT="18945"
-python studio/server.py
-```
-
-## What to inspect on QNX
-
-- [Controller](qnx/src/surggate_rt.c) requests and checks FIFO 62, serves /dev/surggate/arm, times local processing with ClockCycles, and emits trace markers. It is request-driven. The Studio producer schedules 10 ms host releases independently of browser refresh, counts skipped releases and advances simulation by one fixed step per completed attempt. Host load can slow the replay.
-- [Supervisor](qnx/src/surggate_supervisor.c) uses priority 63, posix_spawn, /dev/surggate/actuator, synchronous device writes and a pulse watchdog. A 10 ms heartbeat thread and 5 ms watchdog timer target a 30 ms timeout. Heartbeats monitor process liveness. They do not prove progress of every thread. The demonstration control port can suspend or terminate the guest controller. Use an isolated disposable VM.
-- [Private framing](cardiac/mcsharry_igtl.py) uses a TRANSFORM-like 106-byte layout with custom fields and zero CRC. No generic OpenIGTLink interoperability, authentication or data-integrity guarantee. Host and target labels are consistency checks, not attestation.
-- The [guest inspection](evidence/qnx_guest_inspect.txt), [kernel trace](evidence/qnx_kernel_trace_excerpt.txt), fault tests, [jitter runs](benchmarks/results) and original 3D visuals predate this branch. They document the prior implementation at or before 0efdfc3. Do not attribute those numbers to this build. The standalone jitter benchmark uses a different workload. No comparative OS speed or WCET claim is made.
-
-[MIT](LICENSE) · [ModularCirc notice](cardiac/ModularCirc-LICENSE)
+The current target record lives in [evidence/qnx](evidence/qnx/). Earlier Windows, Linux, benchmark, fault and 6fd6766 audit artifacts are historical comparisons.
