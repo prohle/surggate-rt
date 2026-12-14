@@ -38,6 +38,9 @@ The new codelab replaces the host-specific WSL invocation. The tested QEMU CPU c
 - [x] Check tracked evidence for personal paths and credentials, confirm local source hashes, review the captioned video and retain the original license notice.
 - [x] Private main release b09c7ee passed [CI](https://github.com/prohle/surggate-rt/actions/runs/49363797633). An authenticated clean GitHub clone passed the evidence checker and full video decode. GitHub detected MIT.
 - [ ] At the entrant's chosen time, switch the repository to public, confirm MIT detection and test an anonymous clone.
-- [ ] Entrant confirms legal eligibility, original work, contributor permissions, team details and registration.
+- [x] Confirm hackathon registration through the authenticated My projects page and create the SurgGate-RT draft. Devpost saved the project name and elevator pitch.
+- [ ] Entrant confirms legal eligibility, original work, contributor permissions, team details and personal survey responses.
 - [ ] Upload the [MP4](docs/media/surggate-qnx.mp4) as Public on YouTube. Verify playback while logged out.
-- [ ] Use [these form fields](docs/devpost_submission.md) and [this description](SUBMISSION.md). Select Robotics & Medical and enter the codelab in its dedicated field. Verify the repository, video and tutorial links logged out, then confirm Devpost submission before the deadline.
+- [x] Prepare the [project story](SUBMISSION.md), dashboard screenshot, technology tags, repository URL, build instructions, QNX explanation and AI disclosure. Select Robotics & Medical and enter the codelab in its dedicated field in the draft.
+- [ ] Save and reopen Project details and Additional info to verify all entries, including the public YouTube URL and [codelab link](docs/devpost_submission.md).
+- [ ] Verify the repository, video and tutorial links logged out, then confirm Devpost submission before the deadline.
