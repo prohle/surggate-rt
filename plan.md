@@ -30,7 +30,7 @@ The new codelab replaces the host-specific WSL invocation. The tested QEMU CPU c
 ## Release gates
 
 - [x] Check tracked evidence for personal paths and credentials, confirm local source hashes, review the captioned video and retain the original license notice.
-- [ ] Confirm final private main and green [CI](https://github.com/prohle/surggate-rt/actions) before opening access.
+- [x] Private main release b09c7ee passed [CI](https://github.com/prohle/surggate-rt/actions/runs/49363797633). An authenticated clean GitHub clone passed the evidence checker and full video decode. GitHub detected MIT.
 - [ ] At the entrant's chosen time, switch the repository to public, confirm MIT detection and test an anonymous clone.
 - [ ] Entrant confirms legal eligibility, original work, contributor permissions, team details and registration.
 - [ ] Upload the [MP4](docs/media/surggate-qnx.mp4) as Public on YouTube. Verify playback while logged out.
