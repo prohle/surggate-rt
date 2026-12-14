@@ -85,5 +85,11 @@ The [official rules](https://qnx.devpost.com/rules) give four criteria equal wei
 
 - [x] Cross-compile the baseline, sphere and capsule versions for QNX 8.0 Arm64. Record [ELF checks](evidence/arm/build.txt) separately from x86-64 QEMU results.
 - [x] Show candidate boards at 2:31 and the isolated bench test at 2:41. Link the [requirements and remaining work](docs/hardware.md) from the submission.
-- [x] Revise the narration, captions and chapters. The current review master is `local/hardware4k/SurgGate-4K-master.mp4`. It supersedes the judges4k cut. Keep it local pending user review.
+- [x] Revise the narration, captions and chapters. The previous hardware cut was `local/hardware4k/SurgGate-4K-master.mp4`. It supersedes the judges4k cut. Keep it local pending user review.
 - [ ] Future validation requires a physical board and isolated test equipment. No physical performance claim is part of this submission.
+
+## Opening and voice mix
+
+- [x] Restore the first cut’s spoken explanation. Start on a drift frame where the requested and corrected catheter tip positions are distinct. Label the moving artery opening and keep a color key on later plots.
+- [x] Raise the narration from −15.9 to −13.1 LUFS integrated. The 48 kHz stereo PCM master measured −1.7 dBTP. The AAC copy is for playback compatibility.
+- [x] Update the captions and chapters. Review `local/dot4k/SurgGate-4K-master.mp4` before any upload. This cut replaces the hardware4k candidate.

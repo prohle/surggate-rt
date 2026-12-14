@@ -1,16 +1,15 @@
 SurgGate-RT | When the controller freezes on QNX 8.0
 
-Can you tell a missing input stream from a frozen controller? In these recorded QNX 8.0 experiments, a simulated catheter approaches a moving target. Watch the command correction, the inflation interlock and an independent supervisor that can stop the simulated actuator when the controller goes silent.
+Can you tell a missing input stream from a frozen controller? In these recorded QNX 8.0 experiments, a simulated catheter approaches a moving target. The orange dot marks the requested tip position, the green dot shows the correction and the red disk represents a moving artery opening. Watch the inflation interlock and an independent supervisor that can stop the simulated actuator when the controller goes silent.
 
 The lab runs on QEMU x86_64 with QNX SDP 8.0. The video combines guest telemetry, dashboard footage and a separate kernel trace with synthetic Mira narration and English captions. The circulation input comes from ModularCirc 0.3.0. All anatomy, commands and actuator states are simulated. Timings are guest observations. No clinical or physical-device performance is claimed.
 
-00:00 Could a live process hide a stalled control loop?
-00:16 Inside QNX and the circulation model
-00:37 Correcting drift and blocking inflation
-00:56 Input silence and verified recovery
-01:09 Freezing the process
-01:21 When a second thread keeps running
-01:31 The age of the last command
+00:00 Requested and corrected catheter tips
+00:17 Inside QNX and the circulation model
+00:38 Correcting drift and blocking inflation
+00:57 Input silence and verified recovery
+01:10 Freezing the process
+01:22 The stalled loop and the age of the last command
 01:44 Twenty trials and a follow-up failure
 01:59 Two shapes for a moving target
 02:10 Inspecting 1,152 poses and comparing corrections
