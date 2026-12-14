@@ -6,7 +6,7 @@ Build a two-process fault experiment on QNX 8.0. By the end you will be able to 
 
 ## First decision in under a minute
 
-Download [hold-lab.html](hold-lab.html) with **Download raw file** and open it locally. Select 35 ms at double speed and predict which configuration clears the 2 mm margin. Inspect the limiting command. Switch to 1× and repeat. Under **Fault timeline**, subtract acceptance from stop, then compare with injection to stop. Explain why one trial could miss the simulated margin even though the stop took less than 30 ms from injection.
+[Open the lab in your browser](https://prohle.github.io/surggate-rt/hold-lab.html) or download [hold-lab.html](hold-lab.html) with **Download raw file** and open it locally. Select 35 ms at double speed and predict which configuration clears the 2 mm margin. Inspect the limiting command. Switch to 1× and repeat. Under **Fault timeline**, subtract acceptance from stop, then compare with injection to stop. Explain why one trial could miss the simulated margin even though the stop took less than 30 ms from injection.
 
 The [worked solution and native build steps](decision-lab.md) show how to reproduce each observation. Install GNU patch for Studio and the additional experiments with `sudo apt-get install patch`. Studio also serves the lab at [/challenge](http://127.0.0.1:8790/challenge). The host reuses a single stream connection, displays the age of the cached reply and flags disagreement with the separately polled supervisor. Age is measured since host cache insertion. The supervisor owns the simulated actuator.
 

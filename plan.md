@@ -93,3 +93,10 @@ The [official rules](https://qnx.devpost.com/rules) give four criteria equal wei
 - [x] Restore the first cut’s spoken explanation. Start on a drift frame where the requested and corrected catheter tip positions are distinct. Label the moving artery opening and keep a color key on later plots.
 - [x] Raise the narration from −15.9 to −13.1 LUFS integrated. The 48 kHz stereo PCM master measured −1.7 dBTP. The AAC copy is for playback compatibility.
 - [x] Update the captions and chapters. Review `local/dot4k/SurgGate-4K-master.mp4` before any upload. This cut replaces the hardware4k candidate.
+
+## Public release and judge verification
+
+- [x] Confirm public access and MIT detection. Enable GitHub Pages deployment from main.
+- [x] Lead with command age, independent reconstruction and paired decisions. Provide [direct lab access](https://prohle.github.io/surggate-rt/) and keep both standalone downloads.
+- Retain every new target attempt by commit, including failures. Check the standard build, sustained recovery with both faults and paired geometry sweeps. Keep the original traces behind the demo separate.
+- Confirm anonymous clone, live Pages and CI on the same revision before linking the submission. Video approval and entrant attestations remain separate release gates.

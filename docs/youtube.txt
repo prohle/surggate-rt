@@ -1,4 +1,6 @@
-SurgGate-RT | When the controller freezes on QNX 8.0
+SurgGate-RT | How a 28 ms stop left a command held for 39 ms on QNX 8.0
+
+The last accepted command was already 10.628 ms old when we froze the controller. Follow the QNX trace, reconstruct the catheter tip from joint commands and compare 1,152 paired decisions in the offline lab.
 
 Can you tell a missing input stream from a frozen controller? In these recorded QNX 8.0 experiments, a simulated catheter approaches a moving target. The orange dot marks the requested tip position, the green dot shows the correction and the red disk represents a moving artery opening. Watch the inflation interlock and an independent supervisor that can stop the simulated actuator when the controller goes silent.
 
@@ -18,6 +20,9 @@ The lab runs on QEMU x86_64 with QNX SDP 8.0. The video combines guest telemetry
 
 Hardware requirements and Arm build evidence
 https://github.com/prohle/surggate-rt/blob/main/docs/hardware.md
+
+Interactive decision lab and offline downloads
+https://prohle.github.io/surggate-rt/
 
 Pose explorer and paired experiment
 https://github.com/prohle/surggate-rt/blob/main/docs/pose-study.md

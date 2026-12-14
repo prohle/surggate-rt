@@ -1,0 +1,32 @@
+name: Publish verified QNX labs
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  public:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.event.repository.private == false && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+      - run: |
+          python3 evaluation/build_hold_lab.py --check
+          python3 evaluation/build_trace_viewer.py --check
+          mkdir site
+          cp pages/index.html docs/hold-lab.html docs/trace-lab.html site/
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v5

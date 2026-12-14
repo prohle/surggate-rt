@@ -1,18 +1,18 @@
-# SurgGate-RT | When the controller freezes
+# SurgGate-RT | A 27.881 ms stop left a command held for 38.509 ms
 
 **Robotics & Medical** · QNX 8.0 x86_64 on QEMU · QNX SDP 8.0 · qcc gcc_ntox86_64
 
-## What inspired us
+## Would you release this command?
 
-A robot that stops responding can leave an engineer guessing. Did the input stream disappear? Did the process crash? Or is the process still alive with its control loop stuck? A dashboard attached only to that process goes quiet in all three cases.
+A simulated catheter controller freezes. The watchdog stops the actuator within 30 ms of injection. Did the last accepted tip position keep its 2 mm clearance?
 
-SurgGate-RT gives robotics developers a repeatable way to tell those failures apart before they connect hardware. We chose a simulated catheter and a moving target because a command that looks acceptable now can lose clearance as the target moves.
+The [QNX trace](https://github.com/prohle/surggate-rt/blob/main/evidence/timeline/FREEZE.txt) gives us three timestamps on one guest clock. The command was already **10.628 ms old** when we froze the process. Add **27.881 ms** until the stop and the point was held for **38.509 ms**. At twice the modeled speed, the [independent reconstruction](https://github.com/prohle/surggate-rt/blob/main/evaluation/check_timeline.py) shows clearance was **at most 1.748157 mm** one microsecond before that stop. The 30 ms calculation ended too soon.
 
-**[From QEMU to a board](https://github.com/prohle/surggate-rt/blob/main/docs/hardware.md)** · We cross-compiled the controller and supervisor for 64-bit Arm with QNX SDP 8.0. Raspberry Pi 5 and NXP i.MX 8M Plus EVK are candidates for an isolated replay test. All runtime evidence comes from QEMU. Physical integration remains untested.
+[Open the fault timeline](https://prohle.github.io/surggate-rt/hold-lab.html#timeline) and compare the two elapsed times on the same event. Then try [Pose explorer](https://prohle.github.io/surggate-rt/hold-lab.html#poses), insertion 0 mm, frame 9. Would you hold or release it? The [lab homepage](https://prohle.github.io/surggate-rt/) also offers both experiments as offline downloads.
 
-## The experiment that changed our design
+## How we checked the answer
 
-A [QNX trace](https://github.com/prohle/surggate-rt/blob/main/evidence/timeline/FREEZE.txt) showed a 27.881 ms response to a process freeze. That looked quick enough for our 30 ms geometric calculation until we measured from the last accepted command. It was already 10.628 ms old at injection. At 38.509 ms, holding that point while the simulated target kept moving missed our 2 mm margin.
+The independent [checker](https://github.com/prohle/surggate-rt/blob/main/evaluation/check_sweep.py) reconstructs the tip from the returned joint commands. It tests clearance against the modeled motion between samples. That lets robotics engineers examine a proposed command even if the controller reports success.
 
 We asked how to keep the margin for an entire beat without steering unnecessarily far from the operator’s request. Our first design reserves a sphere for motion in every direction. The second builds a capsule around the known path of the simulated target.
 
@@ -43,6 +43,10 @@ A separate [continuous clearance check](https://github.com/prohle/surggate-rt/bl
 These measurements cover one repeated synthetic cycle and a simulated actuator. The 30 ms argument covers a held command under stated assumptions. Host scheduling can cause extra watchdog trips. QEMU results establish neither a timing guarantee nor clinical safety.
 
 A further test caught an unexpected watchdog stop shortly after recovery. Our instrumented check now requires another 60 RUN replies over at least half a second, with the same replacement PID and no extra trips. A separate observation thread continued to emit trace markers when only the command loop stalled. Faults, including unsuccessful attempts, are documented in the decision lab methods.
+
+## From simulation to the bench
+
+We [cross-compiled both processes for Arm64](https://github.com/prohle/surggate-rt/blob/main/docs/hardware.md). Runtime evidence comes from QEMU. No board or robot has been tested.
 
 ## Try it
 

@@ -4,9 +4,11 @@
 
 The last verified command was already 10.628 ms old. In this [QNX 8.0 trace](evidence/timeline/FREEZE.txt), the total hold was 38.509 ms. Replaying the moving target against that fixed point showed a margin miss. SurgGate lets robotics engineers catch this kind of timing error before connecting hardware.
 
+**[Reconstruct the freeze](https://prohle.github.io/surggate-rt/hold-lab.html#timeline)** · [Compare 1,152 poses](https://prohle.github.io/surggate-rt/hold-lab.html#poses) · [Inspect the kernel trace](https://prohle.github.io/surggate-rt/trace-lab.html)
+
 **[Download the offline decision lab](docs/hold-lab.html)** with GitHub’s **Download raw file** button and open it in a browser. Try the 35 ms challenge, inspect the fault timeline or choose **04 Pose explorer**. No SDK or web server is required.
 
-[![Explore the 1,152 QNX requests and compare sphere and capsule decisions](docs/media/pose-explorer.png)](docs/hold-lab.html)
+[![Explore the 1,152 QNX requests and compare sphere and capsule decisions](docs/media/pose-explorer.png)](https://prohle.github.io/surggate-rt/hold-lab.html#poses)
 
 **[From QEMU to a board](docs/hardware.md)** · We cross-compiled the controller and supervisor for 64-bit Arm with QNX SDP 8.0. Raspberry Pi 5 and NXP i.MX 8M Plus EVK are candidates for an isolated replay test. All runtime evidence comes from QEMU. Physical integration remains untested.
 

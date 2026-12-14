@@ -126,4 +126,9 @@ function grid(){
  ([...panel.children].find(b=>b.textContent==='+')||panel.children[0]).click()
 }
 depth.onchange=grid;grid();
+function openSection(){
+ const i=['challenge','timeline','diagnosis','poses'].indexOf(location.hash.slice(1));
+ if(i>=0)$('tab'+i).click();
+}
+window.addEventListener('hashchange',openSection);openSection();
 </script></html>
