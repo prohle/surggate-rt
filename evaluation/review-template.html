@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SurgGate-RT · How long can a robot hold a command?</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#08141e;color:#f0f6ff;font:17px/1.55 system-ui,sans-serif}
+main{width:min(960px,92%);margin:auto;padding:2rem 0 4rem}header,.row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px}
+header{border-bottom:1px solid #354754;padding-bottom:1rem}h1,h2,h3{line-height:1.1;letter-spacing:-.035em;margin:.5em 0}
+h1{font-size:clamp(36px,6vw,64px);max-width:800px}h2{font-size:clamp(25px,4vw,34px)}
+a,output,.yes{color:#78f1d1}a{text-underline-offset:4px}a:hover{color:white}p{color:#c0d2df;max-width:78ch}
+small,.tag{font:14px/1.5 ui-monospace,monospace;color:#a5bfd1}.tag{letter-spacing:.08em;text-transform:uppercase}
+section{margin-top:2rem;padding:clamp(14px,3vw,30px);border:1px solid #314856;border-radius:16px;background:#102331}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem}.box{padding:14px;background:#091923;border-radius:10px}
+input{width:100%;accent-color:#78f1d1;height:32px;margin:.8em 0}output{font:bold 24px monospace}
+select,button{color:white;font:inherit;background:#183849;border:1px solid #6e94a7;border-radius:6px;padding:.45rem;cursor:pointer}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{text-align:left;border-bottom:1px solid #354754;padding:12px 4px}td span{display:inline-block}.no{color:#ffc480}
+nav{display:flex;gap:10px 22px;flex-wrap:wrap;margin:1em 0}summary{cursor:pointer}strong{color:#fff}
+@media(max-width:620px){.grid{grid-template-columns:1fr}body{font-size:16px}table{font-size:13px}td span{display:block}td,th{padding:10px 2px}section{padding:12px}.tag{font-size:12px}}
+</style>
+<main>
+<header><strong>SurgGate-RT</strong><small>Robotics &amp; Medical / QNX 8.0 · QEMU</small><a href="https://github.com/prohle/surggate-rt">Source ↗</a></header>
+<h1>How long can a robot hold its last command?</h1>
+<p>Imagine a catheter tip holding still while its target keeps moving. A QNX supervisor checks the returned joints and sets a time limit on each command. Even if the controller keeps sending heartbeats, the simulated actuator loses permission to run when the lease expires.</p>
+<nav><a href="#runs">Inspect the QNX results ↓</a><a href="lease-lab.html">Export a freeze report</a><a href="https://github.com/prohle/surggate-rt/blob/main/docs/codelab.md">Run on QNX</a></nav>
+<section>
+<div class="tag">01 / Try a fixed timeout · mathematical model</div>
+<h2>Can one timer handle both poses?</h2>
+<p>Start the clock when a command is accepted. Keep heartbeats fresh. Move the slider to choose the same expiry for both poses.</p>
+<div class="row"><label for="cap">Fixed command age</label><output for="cap" id="ms"></output></div>
+<input id="cap" type="range" min="1" max="60" value="26">
+<div class="grid" aria-live="polite">
+<div class="box"><small>NEAR / 34 ms horizon</small><h3 id="near"></h3>Schedule expiry by 26 ms to reserve 5 ms for reaction and 3 ms for simulated braking.</div>
+<div class="box"><small>FAR / 60 ms horizon</small><h3 id="far"></h3>Stay authorized past 40 ms for the planned renewal. Expiry wins a tie.</div></div>
+<p><strong>No constant is both ≤ 26 and &gt; 40 ms.</strong> Geometry gives the two commands different limits, 26 and 52 ms. Missing the reserve alone does not prove a clearance violation.</p>
+<a href="https://github.com/prohle/surggate-rt/blob/main/docs/assurance.md">Check the assumptions and proof</a>
+</section>
+<section id="runs">
+<div class="tag">02 / Recorded QNX supervisor experiment · 34a33c2</div>
+<div class="row"><h2>What actually happened?</h2><select id="run" aria-label="QNX capture"><option>First run</option><option>Repeat run</option></select></div>
+<p>One binary, two poses, three policies. Each case also has a 30 ms heartbeat watchdog. Times below show command age at withdrawal or replacement, including scheduling delay.</p>
+<table><thead><tr><th>Policy</th><th>Near target</th><th>Farther away</th></tr></thead><tbody id="rows"></tbody></table>
+<p>The short fixed timer withdrew sooner than the lease near the target in both runs. It also interrupted both far renewals. The long timer allowed both poses to renew, but near the target clearance was already at most <strong id="bound"></strong> at 40 ms, below the modeled 2 mm requirement.</p>
+<p><strong>Only the lease met both objectives among the three tested policies.</strong> This scripted experiment isolates the supervisor. It cannot establish a Studio throughput gain or rule out other adaptive policies.</p>
+<nav><a id="raw">Raw guest events</a><a href="https://github.com/prohle/surggate-rt/tree/main/qnx/age">Protocol and reproduction</a><button id="save">Save both comparisons and Studio results ↓</button></nav>
+</section>
+<section>
+<div class="tag">03 / Live Studio integration · e33ef0f</div>
+<h2>Can a replacement controller earn RUN?</h2>
+<p id="live"></p>
+<p>After a freeze, the replacement held two commands, reached RUN on the third and sustained 60 more. Studio also stops on 25 ms of input silence. It would interrupt the 40 ms gap tested above.</p>
+<nav><a href="https://github.com/prohle/surggate-rt/blob/main/docs/live.md">Live TCP captures</a><a href="https://github.com/prohle/surggate-rt/blob/main/docs/competition-audit.md">Failures and open questions</a></nav>
+</section>
+<h2>What would you take to the bench?</h2>
+<p>These results support testing the expiry rule on an isolated bench. The anatomy is synthetic and the actuator is simulated. Physical stopping, third-party controller integration and impact on independent engineers remain unmeasured.</p>
+<h3>Earlier experiments</h3>
+<p>These separate captures explain why we started timing command age. Each answers a different question.</p>
+<nav><a href="hold-lab.html#timeline">Original freeze</a><a href="challenge.html">Heartbeat challenge</a><a href="lease-lab.html">Matched freeze</a><a href="hold-lab.html#poses">1,152 poses</a><a href="hold-lab.html#challenge">35 ms challenge</a><a href="trace-lab.html">Kernel trace</a></nav>
+</main>
+<script>
+const data=__DATA__
+const el=id=>document.getElementById(id)
+function describe(id,pass,yes,no){
+  el(id).className=pass?'yes':'no'
+  el(id).textContent=pass?yes:no
+}
+function model(){
+  const age=Number(el('cap').value)
+  el('ms').textContent=age+' ms'
+  describe('near',age<=26,'Full reserve','Reserve too short')
+  describe('far',age>40,'Renewal possible','Interrupted')
+}
+function measured(){
+  const i=el('run').selectedIndex, cases=data.runs[i].cases
+  el('rows').replaceChildren()
+  for(const [key,name] of [['age26','Fixed 26 ms'],['age44','Fixed 44 ms'],['lease','Geometric']]){
+    const row=el('rows').insertRow()
+    row.appendChild(document.createElement('th')).textContent=name
+    for(const pose of ['near','far']){
+      const sample=cases.find(c=>c.pose===pose&&c.policy===key)
+      const cell=row.insertCell(), renewed=sample.outcome==='renewed'
+      cell.className=renewed===(pose==='far')?'yes':'no'
+      cell.textContent=renewed?'Renewed ':'Withdrew '
+      cell.appendChild(document.createElement('span')).textContent=(sample.age_us/1000).toFixed(3)+' ms'
+    }
+  }
+  el('bound').textContent=cases.find(c=>c.witness_at_40ms_upper_mm).witness_at_40ms_upper_mm+' mm'
+  el('raw').href='https://github.com/prohle/surggate-rt/blob/main/evidence/age/'+['first','second'][i]+'/events.txt'
+}
+el('live').textContent='Two separate QNX runs checked '+data.live.map(r=>r.commands).join(' and ')+' accepted commands across eight fault scenarios per run. Freeze withdrawals occurred at command ages of '+data.live.map(r=>(r.withdrawals.find(w=>w.mode==='FREEZE').age_us/1000).toFixed(3)).join(' and ')+' ms.'
+el('cap').oninput=model
+el('run').onchange=measured
+el('save').onclick=()=>{
+  const a=document.createElement('a')
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}))
+  a.download='surggate-review.json'
+  a.click()
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+model()
+measured()
+</script></html>

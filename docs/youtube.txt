@@ -2,28 +2,29 @@ SurgGate-RT | When a heartbeat outlives a command on QNX 8.0
 
 The watchdog stopped our simulated actuator 27.881 ms after a freeze. The command was already 38.509 ms old at the stop. We built a separate QNX supervisor that checks both heartbeat freshness and the geometric expiry of each command.
 
-Take the 30-second challenge
-https://prohle.github.io/surggate-rt/challenge.html
+Try one fixed command timeout against two poses and inspect both QNX runs
+https://prohle.github.io/surggate-rt/
 
 Inspect the matched freeze and export the release report
 https://prohle.github.io/surggate-rt/lease-lab.html
 
-00:00 Requested and corrected catheter tips
-00:20 The engineering question
-00:31 Synthetic cardiac motion
-00:42 Correcting drift
-00:52 Heartbeats and geometric expiry
-01:02 QNX synchronous messages
-01:12 Reserving time for stopping
-01:22 Matched freeze and observed revocation
-01:44 Can we shorten the watchdog?
-01:58 Delayed renewal at a farther pose
+00:00 A moving heart and a frozen robot
+00:15 Requested and corrected catheter tips
+00:26 The hidden command age
+00:35 Synthetic motion from a circulation model
+00:47 Correcting drift
+00:56 Heartbeats and geometric expiry
+01:06 QNX controller and supervisor
+01:15 Reserving time for stopping
+01:26 Matched freeze and measured withdrawal
+01:49 Could a fixed command timer work?
+02:01 Renewal at the farther pose
 02:08 Studio and sustained recovery
 02:18 Failed pilot and revised campaign
 02:31 Independent joint reconstruction
 02:42 Your decision and report export
 
-Recorded QNX 8.0 x86-64 QEMU data, host visualization, Mira synthetic narration and English captions. The original trace, matched freeze comparison and three-policy benchmark are separate runs. The actuator is simulated. The motion model uses ModularCirc 0.3.0. Reaction and braking budgets are assumptions. No clinical or physical safety claim.
+Recorded QNX 8.0 x86-64 QEMU data, host visualization, Mira synthetic narration and English captions. The original trace, matched freeze comparison and fixed command-age experiment are separate runs. The fixed command-age experiment isolates the supervisor. Studio also has a 25 ms input timeout. The actuator is simulated. The motion model uses ModularCirc 0.3.0. Reaction and braking budgets are assumptions. No clinical or physical safety claim.
 
 Source and replay instructions
 https://github.com/prohle/surggate-rt

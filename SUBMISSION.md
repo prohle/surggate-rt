@@ -1,42 +1,35 @@
-# SurgGate-RT | When a heartbeat outlives a command
+# SurgGate-RT | How long can a robot hold its last command?
 
 **Robotics & Medical · QNX 8.0 x86-64 on QEMU · QNX SDP 8.0 · qcc**
 
-[Make a 30-second RUN or HOLD decision](https://prohle.github.io/surggate-rt/challenge.html) · [Try the command lab](https://prohle.github.io/surggate-rt/lease-lab.html) · [Reproduce it on QNX](https://github.com/prohle/surggate-rt/blob/main/docs/codelab.md)
+A catheter robot freezes. Its tip stays still. The heart keeps moving. How long should the robot retain permission to hold that command?
 
-## The stop looked fast enough
+SurgGate-RT puts that decision in a separate QNX supervisor. It checks the simulated tip against a moving target and gives each command an expiry based on its verified clearance. A fault lab lets robotics engineers replay the decision before taking controller software to a bench.
 
-Our simulated catheter controller froze. The watchdog stopped the actuator **27.881 ms** after injection. We had checked clearance for 30 ms. Why did the tip miss its 2 mm margin?
+**[Try one fixed timer against both poses and inspect the QNX recordings](https://prohle.github.io/surggate-rt/)**
 
-The [guest trace](https://github.com/prohle/surggate-rt/blob/main/evidence/timeline/FREEZE.txt) showed that the last command was already 10.628 ms old when the fault started. The moving model kept advancing for a total hold of **38.509 ms**. Checking the heartbeat alone answered the wrong question.
+## Why command age matters
 
-## Give each command an expiry
+In our [original freeze trace](https://github.com/prohle/surggate-rt/blob/main/evidence/timeline/FREEZE.txt), the watchdog acted 27.881 ms after injection. The command was already 10.628 ms old. The total hold reached **38.509 ms**, beyond the 30 ms we had checked. Reconstructing the tip from its joints showed a miss against our modeled 2 mm margin.
 
-We built a QNX fault lab for engineers deciding whether to release robot control software for further bench testing. Each command carries its sequence, joint vector, monotonic acceptance time and a geometric expiry. The [controller](https://github.com/prohle/surggate-rt/blob/main/qnx/lease/controller.c) sends the offer synchronously. A [separate supervisor](https://github.com/prohle/surggate-rt/blob/main/qnx/lease/supervisor.c) checks the sender and sequence, reconstructs the tip and recomputes the horizon. A fresh heartbeat cannot extend the geometry deadline.
+## Would a fixed command timeout work?
 
-QNX MsgSend, MsgReceive and MsgReply make the supervisor responsible for the grant. Kernel timer pulses let it withdraw authority when the controller cannot run. A replacement must earn permission again.
+We [tested three expiry rules](https://github.com/prohle/surggate-rt/tree/main/qnx/age) twice in one QNX binary. Every rule started its timer at acceptance and kept the same 30 ms heartbeat watchdog. We scheduled progress pulses every 5 ms and requested the next command at 40 ms.
 
-## Freeze the same command
+- **Fixed 26 ms** withdrew slightly sooner than the lease near the target. Farther away, it interrupted both renewals.
+- **Fixed 44 ms** allowed the far renewals. Near the target it kept the old command active at 40 ms, when modeled clearance was at most 1.652 mm.
+- **Geometric expiry** withdrew near the target at command ages of 26.901 and 27.368 ms. Farther away, it accepted the next command at 40.960 and 41.178 ms.
 
-We replayed the same four joint vectors in two fresh controllers. Both requested a freeze 11 ms after acceptance. The actual offsets were 11.926 and 11.228 ms. In these [two guest recordings](https://github.com/prohle/surggate-rt/blob/main/evidence/leases/release/events.txt), the outcomes differed.
+The near pose had 34 ms of verified clearance. Reserving 5 ms for reaction and 3 ms for simulated braking left 26 ms. The far pose had 60 ms, leaving 52 ms. No single deadline can be both at most 26 ms and later than 40 ms. The [proof](https://github.com/prohle/surggate-rt/blob/main/docs/assurance.md) covers these objectives under the stated assumptions. Other adaptive policies could also meet them.
 
-- **Heartbeat only** stopped at a command age of **42.847 ms**. The model showed at most 1.511 mm clearance just before revocation.
-- **Heartbeat plus lease** stopped at **27.062 ms**. The independently checked lower bound stayed above 2.353 mm through the assumed stopping interval.
+## What runs on QNX
 
-The simulated point had a 34 ms verified horizon. We reserved 5 ms for reaction and 3 ms for braking. The supervisor acted 1.062 ms after the 26 ms deadline. We include that delay in the check. These observations do not guarantee future timing.
+The [controller](https://github.com/prohle/surggate-rt/blob/main/qnx/lease/controller.c) offers joint commands synchronously. The [supervisor](https://github.com/prohle/surggate-rt/blob/main/qnx/lease/supervisor.c) checks sender, sequence, tip position and horizon. QNX MsgSend, MsgReceive and MsgReply put the grant in the supervisor’s hands. Timer pulses let it revoke permission even when the controller freezes. The earlier heartbeat or command deadline governs.
 
-## Could we just shorten the watchdog?
+The comparison isolates this supervisor. [Live Studio](https://github.com/prohle/surggate-rt/blob/main/docs/live.md) also stops after 25 ms of input silence, so the 40 ms experiment cannot establish a throughput gain there. Two separate Studio runs each checked 636 accepted commands and eight faults. After a freeze, the replacement held twice, reached RUN on the third command and sustained 60 more.
 
-We tried. In [two QNX runs](https://github.com/prohle/surggate-rt/tree/main/qnx/compare), both 30 ms and 20 ms watchdogs kept resetting when heartbeats arrived without new commands. At 40 ms the tip had at most 1.652 mm of modeled clearance. The lease withdrew permission at 26.960 and 26.973 ms.
+## What an engineer can check
 
-At a farther pose, we scheduled a renewal after a 24 ms gap without pulses. The 20 ms timer interrupted both trials. The lease accepted both renewals. This isolated benchmark compares expiry rules. Live Studio also enforces a 25 ms input timeout. The [failed pilot](https://github.com/prohle/surggate-rt/tree/main/evidence/compare/pilot) is included.
+[Export a matched freeze report](https://prohle.github.io/surggate-rt/lease-lab.html), inspect the [independent calculation](https://github.com/prohle/surggate-rt/blob/main/evaluation/age.py) for the fixed-age experiment or [reproduce the QNX setup](https://github.com/prohle/surggate-rt/blob/main/docs/codelab.md). We retained failed attempts, including an [unexplained earlier watchdog trip](https://github.com/prohle/surggate-rt/tree/0e8f1d5119635488857cabbe1abd3d7ef01e81db/evidence/release-8c836e5).
 
-## Give another engineer the evidence
-
-In the [lab](https://prohle.github.io/surggate-rt/lease-lab.html), choose **Inspect** and follow the new PID through two holds, RUN and 60 more RUN replies. Try **Blind review**. A missing heartbeat alone cannot distinguish a process freeze from a loop stall. Sometimes the correct conclusion is insufficient evidence.
-
-Export the report and run the [independent Python verifier](https://github.com/prohle/surggate-rt/blob/main/evaluation/leases.py). It rebuilds tip positions from joints and checks motion between samples. The report retains three pilot recovery failures. We changed an unsuitable recovery pose, kept the limits, and completed all 20 revised recovery sequences across idle and loaded guests. An earlier Studio watchdog trip remains [unexplained](https://github.com/prohle/surggate-rt/tree/0e8f1d5119635488857cabbe1abd3d7ef01e81db/evidence/release-8c836e5).
-
-In [live Studio](https://github.com/prohle/surggate-rt/blob/main/docs/live.md), a separate project-authored TCP peer and the Studio client exercised the same QNX controller. Two clean runs each checked 636 accepted commands and eight withdrawals. On freeze, the geometric lease withdrew permission at 26.286 and 26.360 ms of command age, before the watchdog restarted the controller. The reports include an interrupted development run.
-
-The [separate pose explorer](https://prohle.github.io/surggate-rt/hold-lab.html#poses) compares two policies on 1,152 identical requests. The paired benchmark uses a scripted source, a simulated actuator and synthetic motion derived from ModularCirc or a bounded linear envelope. Physical stopping, clinical safety and developer time savings remain unvalidated.
+The motion is synthetic, derived from ModularCirc ventricular volume. The actuator is simulated and the TCP peer is project-authored. Physical stopping, external-controller integration, clinical performance and impact on independent engineers remain unverified.

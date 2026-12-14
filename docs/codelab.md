@@ -1,5 +1,7 @@
 # Did the stream stop or did the robot controller freeze?
 
+[Try the command-age experiment](https://prohle.github.io/surggate-rt/) or [reproduce its two-pose comparison](../qnx/age/README.md). The tutorial below starts with the earlier watchdog experiments.
+
 Build a two-process fault experiment on QNX 8.0. Use actuator state, heartbeat count and controller PID to distinguish lost input from lost control-loop progress. A freeze and a stalled loop can produce identical watchdog symptoms. Use independent thread or kernel events to tell them apart. Without that evidence, report **insufficient evidence**. No robot or patient data is involved.
 
 [Watch the experiment](media/surggate-qnx.mp4) · [Review the recorded answers](../evidence/qnx/trials.jsonl) · [Controller](../qnx/src/surggate_rt.c) · [Supervisor](../qnx/src/surggate_supervisor.c)

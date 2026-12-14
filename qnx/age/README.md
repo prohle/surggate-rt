@@ -9,3 +9,24 @@ Replay the same first three archived commands. At sequence four use the archived
 The two engineering objectives are to schedule withdrawal at the near pose by 26 ms to preserve the full reserve and to remain continuously authorized through the planned far renewal. Expect a tie between fixed 26 ms and adaptive on the near objective. Expect fixed 44 ms to allow both renewals and to show a clearance violation at 40 ms in the near case. Require an actual interval witness for that claim. Report actual timing separately from scheduled limits.
 
 This isolates the supervisor on a scripted channel. Live Studio's additional 25 ms input timeout would interrupt the 40 ms gap. This experiment cannot demonstrate a throughput benefit in that configuration. The comparison concerns a single pose-independent timeout, not other state-dependent policies. Both goals and the chosen poses are constructed tests. They do not establish clinical benefit or the frequency of either case.
+
+## Recorded results
+
+Both campaigns ran revision `34a33c2` on QNX 8.0 x86-64 QEMU with the same binary digest. Each entry gives command age in ms at withdrawal or replacement grant, in [first](../../evidence/age/first/report.json) / [repeat](../../evidence/age/second/report.json) order.
+
+| Acceptance-based limit | Near target | Farther away |
+|---|---|---|
+| Fixed 26 ms | Withdrew 26.108 / 26.928 | Withdrew 26.884 / 26.960 |
+| Fixed 44 ms | Renewed 41.361 / 41.158 | Renewed 41.143 / 41.250 |
+| Geometric 26 / 52 ms | Withdrew 26.901 / 27.368 | Renewed 40.960 / 41.178 |
+
+The short fixed rule acted sooner near the target in both runs. Only the geometric rule preserved the near reserve **in its scheduled deadline** while admitting both far renewals. The observed delay after expiry consumed part of the assumed 5 ms reaction budget. For the long fixed rule the near command remained active at 40 ms, when interval arithmetic bounded modeled clearance above by **1.651154 mm**. Each of the 12 trials also completed the 63-command replacement sequence. The harness deliberately retires controllers even after successful renewal.
+
+[Inspect the slider and download the combined results](https://prohle.github.io/surggate-rt/). Reconstruct both captures, check corruptions and verify the combined page locally with Python 3.11+ and GNU patch from the repository root.
+
+```sh
+python3 evaluation/test_age.py
+python3 evaluation/build_review.py --check
+```
+
+[Raw first run](../../evidence/age/first/events.txt) · [Raw repeat](../../evidence/age/second/events.txt) · [Interval verifier](../../evaluation/age.py) · [Proof scope](../../docs/assurance.md)

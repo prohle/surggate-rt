@@ -17,6 +17,8 @@ PROVED G1 orthogonal decomposition
 PROVED G2 segment lower bound
 PROVED G3 robust static clearance
 WITNESS G3 excess displacement can violate margin
+PROVED P1 no single fixed age meets both objectives
+PROVED P2 pose-specific budgets meet scheduled objectives
 PASS 6144 single-event boundary cases
 PASS sequential rearm, expiry, restart, rollover and delayed validation
 DETECTED late geometry comparison
@@ -31,6 +33,7 @@ DETECTED lost reply leaves authority
 
 
 
+
 LIVE release 636 checked commands, minimum modeled clearance (mm) 2.053408
 LIVE repeat 636 checked commands, minimum modeled clearance (mm) 2.053408
 BENCHMARK first 9 checked scenarios
@@ -39,8 +42,8 @@ OBSERVED 8 geometric withdrawals, minimum unused time (us) 4004 after assumed br
 fb88330663558aa9973cd111ef6d9ffb501dde8f9b52a437cc75fb98fe6d2fd4  evaluation/assurance/authority_test.c
 38b00b60351771edf304699bb5cef5bce953c75a7ab5901ba9518f7222437976  evaluation/assurance/mutations.py
 c53c512ca68e5be42b8d6a3272066022404af14b8db02e7c76a3b2f47aab83f8  evaluation/assurance/observations.py
-349f795b81a0246d4fc14d0a07338a2679174aa3e8ebe2f08ce04748f3690697  evaluation/assurance/prove.py
-8699c0eb298bcefc8c73f5fd6d43129368a70b2211e5f2d2e688f2be12b0c74c  evaluation/assurance/check.sh
+eacd9db94c6afa703330143c37e76af62011605b1998837d305c818dd8b18edb  evaluation/assurance/prove.py
+c3c52ca7339f325d62cae1b43230a55d54bb09146bdc4d6a85ef21ffd7f0d654  evaluation/assurance/check.sh
 2aa691a63a0ce7ff759f8c19e28443469fff5538abbba91c366050c92b856fe2  evaluation/assurance/host.sh
 de1474587b4ccc996a77b7d247e054dd75681d2f7f2c27d716e88e5cce195c87  evaluation/assurance/requirements.txt
 04b3dbbf627e654680998af144c793f8eceecb1c7170d41a9278068735b0292b  qnx/live/authority.h
@@ -51,3 +54,5 @@ ba6ef6576c0878218f1319d9f3c12a6a6e25fa8a47dc08a90f17eaeb5285fec8  qnx/lease/geom
 763fbdb247668eb630804012a0b525d11f135797cc8c856328218e3ff41f8efb  evaluation/check_live.py
 061c9cba697777a967cf55a07857bc3bddae2d9d5c445ff89c359d7bf9597e21  evaluation/compare.py
 a19d0b78828c8950cf9fa64531f80b7cb5f47340d7773a1c7cf129acbeb05133  evaluation/certify_commands.py
+0cb9569364eae28291de3843e87c762b36748d6643efca008a7dae3b353424c4  evaluation/age.py
+45e71ae2f4c98d947e05a02e12f659a9f062afce328a55d38f760c5e0d68a95b  evaluation/test_age.py

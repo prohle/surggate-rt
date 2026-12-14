@@ -1,21 +1,100 @@
 <!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SurgGate-RT · QNX decision lab</title>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SurgGate-RT · How long can a robot hold a command?</title>
 <style>
-*{box-sizing:border-box}body{background:#07121e;color:#eaf2fa;font:18px/1.55 system-ui,sans-serif;max-width:1060px;margin:auto;padding:5vh 5%}b,a{color:#75edd3}h1{font-size:clamp(34px,5vw,62px);line-height:1.1;letter-spacing:-.035em;margin:.5em 0}p{max-width:750px;color:#bfd1df}nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:15px;margin:2em 0}nav a{border:1px solid #345069;padding:1.2em;background:#102030;border-radius:12px;text-decoration:none;font-weight:700}nav a:hover,a:focus-visible{outline:3px solid #75edd3}span{display:block;color:#eaf2fa;font-size:16px;font-weight:400;margin-top:.6em}footer{font-size:15px;color:#bfd1df}
+*{box-sizing:border-box}body{margin:0;background:#08141e;color:#f0f6ff;font:17px/1.55 system-ui,sans-serif}
+main{width:min(960px,92%);margin:auto;padding:2rem 0 4rem}header,.row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px}
+header{border-bottom:1px solid #354754;padding-bottom:1rem}h1,h2,h3{line-height:1.1;letter-spacing:-.035em;margin:.5em 0}
+h1{font-size:clamp(36px,6vw,64px);max-width:800px}h2{font-size:clamp(25px,4vw,34px)}
+a,output,.yes{color:#78f1d1}a{text-underline-offset:4px}a:hover{color:white}p{color:#c0d2df;max-width:78ch}
+small,.tag{font:14px/1.5 ui-monospace,monospace;color:#a5bfd1}.tag{letter-spacing:.08em;text-transform:uppercase}
+section{margin-top:2rem;padding:clamp(14px,3vw,30px);border:1px solid #314856;border-radius:16px;background:#102331}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem}.box{padding:14px;background:#091923;border-radius:10px}
+input{width:100%;accent-color:#78f1d1;height:32px;margin:.8em 0}output{font:bold 24px monospace}
+select,button{color:white;font:inherit;background:#183849;border:1px solid #6e94a7;border-radius:6px;padding:.45rem;cursor:pointer}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{text-align:left;border-bottom:1px solid #354754;padding:12px 4px}td span{display:inline-block}.no{color:#ffc480}
+nav{display:flex;gap:10px 22px;flex-wrap:wrap;margin:1em 0}summary{cursor:pointer}strong{color:#fff}
+@media(max-width:620px){.grid{grid-template-columns:1fr}body{font-size:16px}table{font-size:13px}td span{display:block}td,th{padding:10px 2px}section{padding:12px}.tag{font-size:12px}}
 </style>
 <main>
-<b>SurgGate-RT &nbsp; / &nbsp; QNX 8.0 · QEMU</b>
-<h1>A 27.881 ms stop.<br>A 38.509 ms command hold.</h1>
-<p>The last command was already 10.628 ms old when the controller froze. Did the simulated catheter tip still clear the moving artery opening by 2 mm?</p>
-<nav aria-label="Experiments">
-<a href="challenge.html" style="grid-column:1/-1;border-color:#75edd3">30-second challenge · RUN or HOLD? →<span>Heartbeats still arrive. The tip stays still. Would you keep the command active? Compare two fixed timeouts with a geometric lease.</span></a>
-<a href="lease-lab.html" style="grid-column:1/-1">Test the fix · command leases →<span>Replay the same four commands. Compare 42.847 ms with 27.062 ms at revocation, try a blind diagnosis and export a release report.</span></a>
-<a href="hold-lab.html#timeline">Reconstruct the freeze →<span>Start with three timestamps on one guest clock. Check the modeled margin at the end of the hold.</span></a>
-<a href="hold-lab.html#poses">Compare 1,152 decisions →<span>Inspect frame 9 at 0 mm insertion. Why did one geometry hold the command while the other released it?</span></a>
-<a href="hold-lab.html#challenge">Try the 35 ms challenge →<span>Predict the outcome, then change the hold duration or the modeled heart rate.</span></a>
-<a href="trace-lab.html">Follow the kernel trace →<span>Inspect a separate recorded fault, the supervisor’s response and the replacement process.</span></a>
-</nav>
-<footer>Recorded guest data and simulated anatomy. No physical or clinical validation.<p>Save these files for offline use &nbsp; <a download href="challenge.html">Challenge</a> · <a download href="lease-lab.html">Lease lab</a> · <a download href="hold-lab.html">Decision lab</a> · <a download href="trace-lab.html">Trace lab</a></p>
-<a href="https://github.com/prohle/surggate-rt/blob/main/docs/codelab.md">Reproduce on QNX</a> · <a href="https://github.com/prohle/surggate-rt">Source and evidence</a></footer>
-</main></html>
+<header><strong>SurgGate-RT</strong><small>Robotics &amp; Medical / QNX 8.0 · QEMU</small><a href="https://github.com/prohle/surggate-rt">Source ↗</a></header>
+<h1>How long can a robot hold its last command?</h1>
+<p>Imagine a catheter tip holding still while its target keeps moving. A QNX supervisor checks the returned joints and sets a time limit on each command. Even if the controller keeps sending heartbeats, the simulated actuator loses permission to run when the lease expires.</p>
+<nav><a href="#runs">Inspect the QNX results ↓</a><a href="lease-lab.html">Export a freeze report</a><a href="https://github.com/prohle/surggate-rt/blob/main/docs/codelab.md">Run on QNX</a></nav>
+<section>
+<div class="tag">01 / Try a fixed timeout · mathematical model</div>
+<h2>Can one timer handle both poses?</h2>
+<p>Start the clock when a command is accepted. Keep heartbeats fresh. Move the slider to choose the same expiry for both poses.</p>
+<div class="row"><label for="cap">Fixed command age</label><output for="cap" id="ms"></output></div>
+<input id="cap" type="range" min="1" max="60" value="26">
+<div class="grid" aria-live="polite">
+<div class="box"><small>NEAR / 34 ms horizon</small><h3 id="near"></h3>Schedule expiry by 26 ms to reserve 5 ms for reaction and 3 ms for simulated braking.</div>
+<div class="box"><small>FAR / 60 ms horizon</small><h3 id="far"></h3>Stay authorized past 40 ms for the planned renewal. Expiry wins a tie.</div></div>
+<p><strong>No constant is both ≤ 26 and &gt; 40 ms.</strong> Geometry gives the two commands different limits, 26 and 52 ms. Missing the reserve alone does not prove a clearance violation.</p>
+<a href="https://github.com/prohle/surggate-rt/blob/main/docs/assurance.md">Check the assumptions and proof</a>
+</section>
+<section id="runs">
+<div class="tag">02 / Recorded QNX supervisor experiment · 34a33c2</div>
+<div class="row"><h2>What actually happened?</h2><select id="run" aria-label="QNX capture"><option>First run</option><option>Repeat run</option></select></div>
+<p>One binary, two poses, three policies. Each case also has a 30 ms heartbeat watchdog. Times below show command age at withdrawal or replacement, including scheduling delay.</p>
+<table><thead><tr><th>Policy</th><th>Near target</th><th>Farther away</th></tr></thead><tbody id="rows"></tbody></table>
+<p>The short fixed timer withdrew sooner than the lease near the target in both runs. It also interrupted both far renewals. The long timer allowed both poses to renew, but near the target clearance was already at most <strong id="bound"></strong> at 40 ms, below the modeled 2 mm requirement.</p>
+<p><strong>Only the lease met both objectives among the three tested policies.</strong> This scripted experiment isolates the supervisor. It cannot establish a Studio throughput gain or rule out other adaptive policies.</p>
+<nav><a id="raw">Raw guest events</a><a href="https://github.com/prohle/surggate-rt/tree/main/qnx/age">Protocol and reproduction</a><button id="save">Save both comparisons and Studio results ↓</button></nav>
+</section>
+<section>
+<div class="tag">03 / Live Studio integration · e33ef0f</div>
+<h2>Can a replacement controller earn RUN?</h2>
+<p id="live"></p>
+<p>After a freeze, the replacement held two commands, reached RUN on the third and sustained 60 more. Studio also stops on 25 ms of input silence. It would interrupt the 40 ms gap tested above.</p>
+<nav><a href="https://github.com/prohle/surggate-rt/blob/main/docs/live.md">Live TCP captures</a><a href="https://github.com/prohle/surggate-rt/blob/main/docs/competition-audit.md">Failures and open questions</a></nav>
+</section>
+<h2>What would you take to the bench?</h2>
+<p>These results support testing the expiry rule on an isolated bench. The anatomy is synthetic and the actuator is simulated. Physical stopping, third-party controller integration and impact on independent engineers remain unmeasured.</p>
+<h3>Earlier experiments</h3>
+<p>These separate captures explain why we started timing command age. Each answers a different question.</p>
+<nav><a href="hold-lab.html#timeline">Original freeze</a><a href="challenge.html">Heartbeat challenge</a><a href="lease-lab.html">Matched freeze</a><a href="hold-lab.html#poses">1,152 poses</a><a href="hold-lab.html#challenge">35 ms challenge</a><a href="trace-lab.html">Kernel trace</a></nav>
+</main>
+<script>
+const data={"runs":[{"revision":"34a33c2fb8ac447716b6317330a0f68f8cc3e2d1","binary":"61eb06b686225b939f877e546f9bc385d797d8f2c102c69f3c7f9adbe1f1ccde","events_sha256":"397f8f9c269a9c7ea2d01b98a6cd8a5a960faf332440dc5b56f2ba8bc89bbff5","cases":[{"pose":"near","policy":"age26","pid":778263,"horizon_us":34000,"cap_us":26000,"beats_us":[5931,10945,15956,20872],"age_us":26108,"outcome":"age","replacement":782359},{"pose":"near","policy":"lease","pid":794647,"horizon_us":34000,"cap_us":26000,"beats_us":[5892,10916,15878,20855,25861],"age_us":26901,"outcome":"lease","replacement":798743},{"pose":"near","policy":"age44","pid":819223,"horizon_us":34000,"cap_us":44000,"beats_us":[6114,10911,15887,20978,25943,31176,35940],"age_us":41361,"outcome":"renewed","witness_at_40ms_upper_mm":1.651154,"replacement":823319},{"pose":"far","policy":"age44","pid":843799,"horizon_us":60000,"cap_us":44000,"beats_us":[5959,10995,15933,20957,25924,30931,35933],"age_us":41143,"outcome":"renewed","replacement":847895},{"pose":"far","policy":"age26","pid":860183,"horizon_us":60000,"cap_us":26000,"beats_us":[5966,10866,16061,20955,25971],"age_us":26884,"outcome":"age","replacement":864279},{"pose":"far","policy":"lease","pid":876567,"horizon_us":60000,"cap_us":52000,"beats_us":[5695,10672,15787,20663,25668,30850,35595],"age_us":40960,"outcome":"renewed","replacement":880663}],"scope":"Isolated QNX benchmark. 25 ms Studio input timeout excluded. Simulated motion only."},{"revision":"34a33c2fb8ac447716b6317330a0f68f8cc3e2d1","binary":"61eb06b686225b939f877e546f9bc385d797d8f2c102c69f3c7f9adbe1f1ccde","events_sha256":"a8ae33af977894add3efca68a5b1274776f0ba00d86665250e1c4a894ddf8691","cases":[{"pose":"near","policy":"age26","pid":774167,"horizon_us":34000,"cap_us":26000,"beats_us":[5964,11094,15915,20886,25896],"age_us":26928,"outcome":"age","replacement":778263},{"pose":"near","policy":"lease","pid":790551,"horizon_us":34000,"cap_us":26000,"beats_us":[6012,10965,15910,21031,25925],"age_us":27368,"outcome":"lease","replacement":794647},{"pose":"near","policy":"age44","pid":815129,"horizon_us":34000,"cap_us":44000,"beats_us":[5891,11028,16006,20906,25901,30925,35920],"age_us":41158,"outcome":"renewed","witness_at_40ms_upper_mm":1.651154,"replacement":819225},{"pose":"far","policy":"age44","pid":839703,"horizon_us":60000,"cap_us":44000,"beats_us":[5774,10750,15932,20731,25830,30965,35583],"age_us":41250,"outcome":"renewed","replacement":843799},{"pose":"far","policy":"age26","pid":856087,"horizon_us":60000,"cap_us":26000,"beats_us":[6063,11061,15934,20967,25924],"age_us":26960,"outcome":"age","replacement":860183},{"pose":"far","policy":"lease","pid":872471,"horizon_us":60000,"cap_us":52000,"beats_us":[5961,10935,15939,20887,25927,30932,35927],"age_us":41178,"outcome":"renewed","replacement":876567}],"scope":"Isolated QNX benchmark. 25 ms Studio input timeout excluded. Simulated motion only."}],"live":[{"revision":"e33ef0fec6315431ad56dabd85540173eb8746f8","sha256":{"peer.jsonl":"9442e7a585340554b34270d9827c9f2c15af965dbe862d32bfc602b94cee806d","studio.jsonl":"5483b0cbcf0aba369d4c13acb89130a5a573cffaa1f2a21c39d4381dcea72bcf","session.log":"024ab7126db6d558b3d0f4be3f53776c6edf3b8301939432a20b58fcfb157dc8","authorization.json":"328009e39a59df07eaddf73c20baa34f0e491c55a400b20caf7796878757ddfd","sha256.txt":"d6f2b6b8b80e82a1b48f51219dd0ac0f3d4be8038f9e17978f9ef4960493379a","instrumented.txt":"808330cadd838493183c8f2c2eeac9aaf6efa2d259929d2a484bfe7478ada948","revision.txt":"e5bfe4c2d6dc10709802899b15c92a6ed18d262e5c149a853392a679a57c7ea4","uname.txt":"3e8bc0fa599b8429d85767f7c3be306f0dde68b8b9538b35fa168dae5ff0232e","guest.txt":"86019e4f0239004debcaf33f4f7c7caeda81c5373e2fc4fd2032645523a75b43"},"commands":636,"min_horizon_clearance_mm":2.053408,"withdrawals":[{"mode":"FREEZE","reason":"LEASE_EXPIRED","pid":737300,"seq":4,"age_us":26286,"horizon_us":34000,"deadline_delta_us":286},{"mode":"STALL","reason":"LEASE_EXPIRED","pid":823316,"seq":67,"age_us":26686,"horizon_us":34000,"deadline_delta_us":686},{"mode":"CRASH","reason":"PROCESS_EXIT","pid":827412,"seq":67,"age_us":7894,"horizon_us":34000,"deadline_delta_us":-18106},{"mode":"SILENCE","reason":"INPUT_TIMEOUT","pid":831508,"seq":67,"age_us":26255,"horizon_us":60000,"deadline_delta_us":-17207},{"mode":"OFF_MODEL","reason":"LEASE_DENIED","pid":831508,"seq":134,"age_us":4471,"horizon_us":60000,"deadline_delta_us":-25566},{"mode":"MALFORMED","reason":"BAD_FRAME","pid":831508,"seq":201,"age_us":3991,"horizon_us":60000,"deadline_delta_us":-26049},{"mode":"DUPLICATE","reason":"TIME_DISCONTINUITY","pid":831508,"seq":268,"age_us":3988,"horizon_us":60000,"deadline_delta_us":-26051},{"mode":"DISCONNECT","reason":"DISCONNECT","pid":831508,"seq":335,"age_us":4555,"horizon_us":60000,"deadline_delta_us":-25493}],"scope":"QEMU simulated authority only. Assumed 5 ms reaction and 3 ms braking."},{"revision":"e33ef0fec6315431ad56dabd85540173eb8746f8","sha256":{"peer.jsonl":"fa0f2fd9fe6b0c31096700aa8b75160906ae44a7caf30d7e07dfd1839cfe86c4","studio.jsonl":"19ee9dd672fd7681664dda1a481431fc9f8c62d248ab5b7816dce4078b7a140d","session.log":"3614ce2b402a7096887df75278fae3ae42f9cde0db182cb89b3d8b45b4843b58","authorization.json":"92578c0b2d3b2ee6d9781b1380fb962711a3a413b80da41bb50aff80cdd252e6","sha256.txt":"d6f2b6b8b80e82a1b48f51219dd0ac0f3d4be8038f9e17978f9ef4960493379a","instrumented.txt":"808330cadd838493183c8f2c2eeac9aaf6efa2d259929d2a484bfe7478ada948","revision.txt":"e5bfe4c2d6dc10709802899b15c92a6ed18d262e5c149a853392a679a57c7ea4","uname.txt":"3e8bc0fa599b8429d85767f7c3be306f0dde68b8b9538b35fa168dae5ff0232e","guest.txt":"4765582d08af0f57bd583e4be5a25b7749873fa5acab6eef542b4dd337c29961"},"commands":636,"min_horizon_clearance_mm":2.053408,"withdrawals":[{"mode":"FREEZE","reason":"LEASE_EXPIRED","pid":737300,"seq":4,"age_us":26360,"horizon_us":34000,"deadline_delta_us":360},{"mode":"STALL","reason":"LEASE_EXPIRED","pid":823316,"seq":67,"age_us":26836,"horizon_us":34000,"deadline_delta_us":836},{"mode":"CRASH","reason":"PROCESS_EXIT","pid":827412,"seq":67,"age_us":7558,"horizon_us":34000,"deadline_delta_us":-18442},{"mode":"SILENCE","reason":"INPUT_TIMEOUT","pid":831508,"seq":67,"age_us":25967,"horizon_us":60000,"deadline_delta_us":-17516},{"mode":"OFF_MODEL","reason":"LEASE_DENIED","pid":831508,"seq":134,"age_us":4928,"horizon_us":60000,"deadline_delta_us":-26792},{"mode":"MALFORMED","reason":"BAD_FRAME","pid":831508,"seq":201,"age_us":4443,"horizon_us":60000,"deadline_delta_us":-26819},{"mode":"DUPLICATE","reason":"TIME_DISCONTINUITY","pid":831508,"seq":268,"age_us":4515,"horizon_us":60000,"deadline_delta_us":-26518},{"mode":"DISCONNECT","reason":"DISCONNECT","pid":831508,"seq":335,"age_us":5470,"horizon_us":60000,"deadline_delta_us":-25581}],"scope":"QEMU simulated authority only. Assumed 5 ms reaction and 3 ms braking."}]}
+const el=id=>document.getElementById(id)
+function describe(id,pass,yes,no){
+  el(id).className=pass?'yes':'no'
+  el(id).textContent=pass?yes:no
+}
+function model(){
+  const age=Number(el('cap').value)
+  el('ms').textContent=age+' ms'
+  describe('near',age<=26,'Full reserve','Reserve too short')
+  describe('far',age>40,'Renewal possible','Interrupted')
+}
+function measured(){
+  const i=el('run').selectedIndex, cases=data.runs[i].cases
+  el('rows').replaceChildren()
+  for(const [key,name] of [['age26','Fixed 26 ms'],['age44','Fixed 44 ms'],['lease','Geometric']]){
+    const row=el('rows').insertRow()
+    row.appendChild(document.createElement('th')).textContent=name
+    for(const pose of ['near','far']){
+      const sample=cases.find(c=>c.pose===pose&&c.policy===key)
+      const cell=row.insertCell(), renewed=sample.outcome==='renewed'
+      cell.className=renewed===(pose==='far')?'yes':'no'
+      cell.textContent=renewed?'Renewed ':'Withdrew '
+      cell.appendChild(document.createElement('span')).textContent=(sample.age_us/1000).toFixed(3)+' ms'
+    }
+  }
+  el('bound').textContent=cases.find(c=>c.witness_at_40ms_upper_mm).witness_at_40ms_upper_mm+' mm'
+  el('raw').href='https://github.com/prohle/surggate-rt/blob/main/evidence/age/'+['first','second'][i]+'/events.txt'
+}
+el('live').textContent='Two separate QNX runs checked '+data.live.map(r=>r.commands).join(' and ')+' accepted commands across eight fault scenarios per run. Freeze withdrawals occurred at command ages of '+data.live.map(r=>(r.withdrawals.find(w=>w.mode==='FREEZE').age_us/1000).toFixed(3)).join(' and ')+' ms.'
+el('cap').oninput=model
+el('run').onchange=measured
+el('save').onclick=()=>{
+  const a=document.createElement('a')
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}))
+  a.download='surggate-review.json'
+  a.click()
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+model()
+measured()
+</script></html>

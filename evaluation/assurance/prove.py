@@ -80,3 +80,11 @@ prove('G3 robust static clearance',
       [nominal>=6010,error>=0,error<=10,actual>=nominal-error],actual-4000>=2000)
 witness('G3 excess displacement can violate margin',
         nominal==6010,error==11,actual==nominal-error,actual-4000<2000)
+
+# Constructed paired protocol, same constant from acceptance at both poses.
+# An earlier independent input clamp would prevent the far objective as well.
+timeout = z.Real('constant_authority_us')
+prove('P1 no single fixed age meets both objectives',
+      [timeout>=0],z.Not(z.And(timeout+8000<=34000,timeout>40000)))
+prove('P2 pose-specific budgets meet scheduled objectives',[],
+      z.And(z.RealVal(34000)-8000<=26000,z.RealVal(60000)-8000>40000))

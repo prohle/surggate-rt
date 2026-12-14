@@ -1,0 +1,116 @@
+{
+  "revision": "34a33c2fb8ac447716b6317330a0f68f8cc3e2d1",
+  "binary": "61eb06b686225b939f877e546f9bc385d797d8f2c102c69f3c7f9adbe1f1ccde",
+  "events_sha256": "397f8f9c269a9c7ea2d01b98a6cd8a5a960faf332440dc5b56f2ba8bc89bbff5",
+  "cases": [
+    {
+      "pose": "near",
+      "policy": "age26",
+      "pid": 778263,
+      "horizon_us": 34000,
+      "cap_us": 26000,
+      "beats_us": [
+        5931,
+        10945,
+        15956,
+        20872
+      ],
+      "age_us": 26108,
+      "outcome": "age",
+      "replacement": 782359
+    },
+    {
+      "pose": "near",
+      "policy": "lease",
+      "pid": 794647,
+      "horizon_us": 34000,
+      "cap_us": 26000,
+      "beats_us": [
+        5892,
+        10916,
+        15878,
+        20855,
+        25861
+      ],
+      "age_us": 26901,
+      "outcome": "lease",
+      "replacement": 798743
+    },
+    {
+      "pose": "near",
+      "policy": "age44",
+      "pid": 819223,
+      "horizon_us": 34000,
+      "cap_us": 44000,
+      "beats_us": [
+        6114,
+        10911,
+        15887,
+        20978,
+        25943,
+        31176,
+        35940
+      ],
+      "age_us": 41361,
+      "outcome": "renewed",
+      "witness_at_40ms_upper_mm": 1.651154,
+      "replacement": 823319
+    },
+    {
+      "pose": "far",
+      "policy": "age44",
+      "pid": 843799,
+      "horizon_us": 60000,
+      "cap_us": 44000,
+      "beats_us": [
+        5959,
+        10995,
+        15933,
+        20957,
+        25924,
+        30931,
+        35933
+      ],
+      "age_us": 41143,
+      "outcome": "renewed",
+      "replacement": 847895
+    },
+    {
+      "pose": "far",
+      "policy": "age26",
+      "pid": 860183,
+      "horizon_us": 60000,
+      "cap_us": 26000,
+      "beats_us": [
+        5966,
+        10866,
+        16061,
+        20955,
+        25971
+      ],
+      "age_us": 26884,
+      "outcome": "age",
+      "replacement": 864279
+    },
+    {
+      "pose": "far",
+      "policy": "lease",
+      "pid": 876567,
+      "horizon_us": 60000,
+      "cap_us": 52000,
+      "beats_us": [
+        5695,
+        10672,
+        15787,
+        20663,
+        25668,
+        30850,
+        35595
+      ],
+      "age_us": 40960,
+      "outcome": "renewed",
+      "replacement": 880663
+    }
+  ],
+  "scope": "Isolated QNX benchmark. 25 ms Studio input timeout excluded. Simulated motion only."
+}

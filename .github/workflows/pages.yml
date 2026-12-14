@@ -22,6 +22,7 @@ jobs:
           python3 evaluation/build_trace_viewer.py --check
           python3 evaluation/leases.py --check
           python3 evaluation/build_challenge.py --check
+          python3 evaluation/build_review.py --check
           mkdir site
           cp pages/index.html docs/challenge.html docs/hold-lab.html docs/trace-lab.html docs/lease-lab.html site/
       - uses: actions/upload-pages-artifact@v5
