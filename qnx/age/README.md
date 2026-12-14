@@ -1,0 +1,11 @@
+# Fixed command age versus geometric expiry
+
+Declared before capture. Run two sequential six-case campaigns on fresh QNX 8.0 x86-64 QEMU snapshots. The [order](plan.txt) rotates the policy order between poses. Reproduce with `bash qnx/age/run.sh` after [guest setup](../../docs/codelab.md). Keep all attempts. An interrupted run is inconclusive.
+
+Use identical heartbeat, acceptance validation, ownership, 8 ms reserve and recovery rules in one test binary. All policies use the earlier of the 30 ms heartbeat deadline and their own acceptance-based deadline. Fixed policies deduct the reserve from constant 34 and 52 ms budgets, yielding **26 and 44 ms**. The adaptive policy deducts it from the checked per-command horizon. Never deploy these experimental controls on hardware.
+
+Replay the same first three archived commands. At sequence four use the archived phase-6 vector (near) or a synthetic 30° retreat (far) at that same phase. Hold position in the synthetic 2× envelope. Request progress pulses at ages 5 through 35 ms in 5 ms increments. Request the same new retreat command at 40 ms. Expiry before renewal retires the controller. For a renewal the harness ends observation immediately after command five. Measure age of command four at withdrawal or replacement grant. Check all 63 recovery grants.
+
+The two engineering objectives are to schedule withdrawal at the near pose by 26 ms to preserve the full reserve and to remain continuously authorized through the planned far renewal. Expect a tie between fixed 26 ms and adaptive on the near objective. Expect fixed 44 ms to allow both renewals and to show a clearance violation at 40 ms in the near case. Require an actual interval witness for that claim. Report actual timing separately from scheduled limits.
+
+This isolates the supervisor on a scripted channel. Live Studio's additional 25 ms input timeout would interrupt the 40 ms gap. This experiment cannot demonstrate a throughput benefit in that configuration. The comparison concerns a single pose-independent timeout, not other state-dependent policies. Both goals and the chosen poses are constructed tests. They do not establish clinical benefit or the frequency of either case.
