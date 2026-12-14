@@ -80,10 +80,12 @@ static void set_actuator(const char *state,const char *why){
     withdraw_locked(why,commit);
     pthread_mutex_unlock(&g_act_mx);
 }
+/* Keep the test escape point outside the supervisor compiler frame. */
+static __attribute__((noinline)) void dispatch_case(void){live_loop(1);}
 static void step(enum Event e,int64_t time,int delay){
     event=e;received=time;commit=time+delay;
     response=-2;reads=calls=kills=0;
-    if(!setjmp(done))live_loop(1);
+    if(!setjmp(done))dispatch_case();
     assert(reads>=2);
     checks++;
 }

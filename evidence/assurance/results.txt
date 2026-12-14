@@ -36,7 +36,7 @@ LIVE repeat 636 checked commands, minimum modeled clearance (mm) 2.053408
 BENCHMARK first 9 checked scenarios
 BENCHMARK second 9 checked scenarios
 OBSERVED 8 geometric withdrawals, minimum unused time (us) 4004 after assumed braking. No worst-case guarantee.
-05f5cf17a7e38ff79b74bc57f32dca629d813c9f7df30bdb0180a99999978343  evaluation/assurance/authority_test.c
+fb88330663558aa9973cd111ef6d9ffb501dde8f9b52a437cc75fb98fe6d2fd4  evaluation/assurance/authority_test.c
 38b00b60351771edf304699bb5cef5bce953c75a7ab5901ba9518f7222437976  evaluation/assurance/mutations.py
 c53c512ca68e5be42b8d6a3272066022404af14b8db02e7c76a3b2f47aab83f8  evaluation/assurance/observations.py
 349f795b81a0246d4fc14d0a07338a2679174aa3e8ebe2f08ce04748f3690697  evaluation/assurance/prove.py
