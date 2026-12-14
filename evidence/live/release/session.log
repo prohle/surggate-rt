@@ -1,71 +1,71 @@
-EVT SUPERVISOR_START mono_ms=12640.035 actuator=ESTOP spawn=posix_spawn
-EVT ACTUATOR_RESMGR_READY device=/dev/surggate/actuator prio=63f mono_ms=12646.215
-EVT PULSE_WATCHDOG_READY chid=2 prio=63f timeout_ms=30.0 mono_ms=12652.998
-EVT SPAWNED pid=737300 via=posix_spawn mono_ms=12655.888
-EVT CONTROL_PORT_READY port=18950 mono_ms=12657.459
+EVT SUPERVISOR_START mono_ms=9732.573 actuator=ESTOP spawn=posix_spawn
+EVT ACTUATOR_RESMGR_READY device=/dev/surggate/actuator prio=63f mono_ms=9738.411
+EVT PULSE_WATCHDOG_READY chid=2 prio=63f timeout_ms=30.0 mono_ms=9742.366
+EVT CONTROL_PORT_READY port=18950 mono_ms=9743.258
+EVT SPAWNED pid=737300 via=posix_spawn mono_ms=9744.768
 [ctrl] [SurgGate-RT] QNX 8.0 Resource Manager attached at /dev/surggate/arm
 [ctrl] [SurgGate-RT QNX 8.0] Private SG frame Steerable-TAVR Gate listening on :18944
-[ctrl] EVT CONTROLLER_START mono_ms=12675.591
-[ctrl] EVT FIRST_VALID_FRAME mono_ms=14994.370
-[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=15007.151
-EVT FAULT_INJECT=SIGSTOP sig=19 mono_ms=15027.726
-EVT LEASE_EXPIRED pid=737300 stop_us=15044115
-EVT WATCHDOG_TIMEOUT pid=737300 gap_us=30293 seq=4 detected_us=15050126
-EVT EXIT_DETECTED sig=9 mono_ms=15053.960
-EVT RESPAWN n=1 mono_ms=15105.239
-EVT SPAWNED pid=823316 via=posix_spawn mono_ms=15110.970
+[ctrl] EVT CONTROLLER_START mono_ms=9760.346
+[ctrl] EVT FIRST_VALID_FRAME mono_ms=12043.164
+[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=12059.252
+EVT FAULT_INJECT=SIGSTOP sig=19 mono_ms=12073.769
+EVT LEASE_EXPIRED pid=737300 stop_us=12095140
+EVT WATCHDOG_TIMEOUT pid=737300 gap_us=30198 seq=4 detected_us=12099089
+EVT EXIT_DETECTED sig=9 mono_ms=12101.579
+EVT RESPAWN n=1 mono_ms=12153.304
+EVT SPAWNED pid=823316 via=posix_spawn mono_ms=12159.183
 [ctrl] [SurgGate-RT] QNX 8.0 Resource Manager attached at /dev/surggate/arm
 [ctrl] [SurgGate-RT QNX 8.0] Private SG frame Steerable-TAVR Gate listening on :18944
-[ctrl] EVT CONTROLLER_START mono_ms=15128.566
-[ctrl] EVT FIRST_VALID_FRAME mono_ms=15142.393
-[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=15158.996
-[ctrl] EVT STREAM_END reason=PEER_EOF errno=0 seq=63 mono_us=15765063
-[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=15783.818
-EVT FAULT_INJECT=STALL mono_ms=15799.507
-[ctrl] EVT LOOP_STALLED mono_ms=15801.214
-EVT LEASE_EXPIRED pid=823316 stop_us=15820112
-EVT WATCHDOG_TIMEOUT pid=823316 gap_us=31322 seq=67 detected_us=15826499
-EVT EXIT_DETECTED sig=9 mono_ms=15829.703
-EVT RESPAWN n=2 mono_ms=15881.119
-EVT SPAWNED pid=827412 via=posix_spawn mono_ms=15889.536
+[ctrl] EVT CONTROLLER_START mono_ms=12174.003
+[ctrl] EVT FIRST_VALID_FRAME mono_ms=12185.186
+[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=12202.653
+[ctrl] EVT STREAM_END reason=PEER_EOF errno=0 seq=63 mono_us=12815407
+[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=12834.342
+EVT FAULT_INJECT=STALL mono_ms=12848.807
+[ctrl] EVT LOOP_STALLED mono_ms=12851.246
+EVT LEASE_EXPIRED pid=823316 stop_us=12871168
+EVT WATCHDOG_TIMEOUT pid=823316 gap_us=30697 seq=67 detected_us=12875210
+EVT EXIT_DETECTED sig=9 mono_ms=12877.741
+EVT RESPAWN n=2 mono_ms=12928.160
+EVT SPAWNED pid=827412 via=posix_spawn mono_ms=12932.904
+[ctrl] [SurgGate-RT QNX 8.0] Private SG frame Steerable-TAVR Gate listening on :18944
+[ctrl] [SurgGate-RT] QNX 8.0 Resource Manager attached at /dev/surggate/arm
+[ctrl] EVT CONTROLLER_START mono_ms=12948.810
+[ctrl] EVT FIRST_VALID_FRAME mono_ms=12961.689
+[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=12979.424
+[ctrl] EVT STREAM_END reason=PEER_EOF errno=0 seq=63 mono_us=13591459
+[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=13611.502
+EVT FAULT_INJECT=SIGKILL sig=9 mono_ms=13626.200
+EVT EXIT_DETECTED sig=9 mono_ms=13629.432
+EVT ACTUATOR_STATE=ESTOP reason=EXIT mono_ms=13629.888
+EVT RESPAWN n=3 mono_ms=13681.162
+EVT SPAWNED pid=831508 via=posix_spawn mono_ms=13685.995
 [ctrl] [SurgGate-RT] QNX 8.0 Resource Manager attached at /dev/surggate/arm
 [ctrl] [SurgGate-RT QNX 8.0] Private SG frame Steerable-TAVR Gate listening on :18944
-[ctrl] EVT CONTROLLER_START mono_ms=15913.079
-[ctrl] EVT FIRST_VALID_FRAME mono_ms=15928.880
-[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=15945.264
-[ctrl] EVT STREAM_END reason=PEER_EOF errno=0 seq=63 mono_us=16548807
-[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=16568.722
-EVT FAULT_INJECT=SIGKILL sig=9 mono_ms=16582.945
-EVT EXIT_DETECTED sig=9 mono_ms=16585.369
-EVT ACTUATOR_STATE=ESTOP reason=EXIT mono_ms=16585.712
-EVT RESPAWN n=3 mono_ms=16636.377
-EVT SPAWNED pid=835604 via=posix_spawn mono_ms=16643.480
-[ctrl] [SurgGate-RT] QNX 8.0 Resource Manager attached at /dev/surggate/arm
-[ctrl] [SurgGate-RT QNX 8.0] Private SG frame Steerable-TAVR Gate listening on :18944
-[ctrl] EVT CONTROLLER_START mono_ms=16661.739
-[ctrl] EVT FIRST_VALID_FRAME mono_ms=16677.750
-[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=16693.178
-[ctrl] EVT STREAM_END reason=PEER_EOF errno=0 seq=63 mono_us=17299264
-[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=17318.378
-[ctrl] EVT INPUT_TIMEOUT seq=67 previous_ms=17328.410 mono_us=17355018
-[ctrl] EVT STREAM_END reason=PEER_EOF errno=0 seq=67 mono_us=17362830
-[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=17382.073
-[ctrl] EVT STREAM_END reason=PEER_EOF errno=0 seq=130 mono_us=17986969
-[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=18006.878
-[ctrl] EVT STREAM_END reason=PEER_EOF errno=0 seq=134 mono_us=18025908
-[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=18047.496
-[ctrl] EVT STREAM_END reason=PEER_EOF errno=0 seq=197 mono_us=18650964
-[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=18669.928
-[ctrl] EVT STREAM_END reason=SESSION_END errno=0 seq=201 mono_us=18685779
-[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=18716.337
-[ctrl] EVT STREAM_END reason=PEER_EOF errno=0 seq=264 mono_us=19319971
-[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=19340.018
-[ctrl] EVT STREAM_END reason=SESSION_END errno=0 seq=268 mono_us=19355636
-[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=19385.206
-[ctrl] EVT STREAM_END reason=PEER_EOF errno=0 seq=331 mono_us=19991590
-[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=20011.947
-[ctrl] EVT STREAM_END reason=PEER_EOF errno=0 seq=335 mono_us=20026764
-[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=20050.094
-[ctrl] EVT STREAM_END reason=PEER_EOF errno=0 seq=398 mono_us=20654184
-[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=20723.598
-[ctrl] EVT STREAM_END reason=PEER_EOF errno=0 seq=498 mono_us=21698324
+[ctrl] EVT CONTROLLER_START mono_ms=13701.361
+[ctrl] EVT FIRST_VALID_FRAME mono_ms=13712.766
+[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=13729.949
+[ctrl] EVT STREAM_END reason=PEER_EOF errno=0 seq=63 mono_us=14342337
+[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=14361.853
+[ctrl] EVT INPUT_TIMEOUT seq=67 previous_ms=14371.753 mono_us=14398329
+[ctrl] EVT STREAM_END reason=PEER_EOF errno=0 seq=67 mono_us=14404298
+[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=14422.316
+[ctrl] EVT STREAM_END reason=PEER_EOF errno=0 seq=130 mono_us=15034227
+[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=15054.315
+[ctrl] EVT STREAM_END reason=PEER_EOF errno=0 seq=134 mono_us=15072488
+[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=15092.977
+[ctrl] EVT STREAM_END reason=PEER_EOF errno=0 seq=197 mono_us=15705175
+[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=15725.076
+[ctrl] EVT STREAM_END reason=SESSION_END errno=0 seq=201 mono_us=15739408
+[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=15768.204
+[ctrl] EVT STREAM_END reason=PEER_EOF errno=0 seq=264 mono_us=16379947
+[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=16399.894
+[ctrl] EVT STREAM_END reason=SESSION_END errno=0 seq=268 mono_us=16413968
+[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=16442.322
+[ctrl] EVT STREAM_END reason=PEER_EOF errno=0 seq=331 mono_us=17053841
+[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=17073.916
+[ctrl] EVT STREAM_END reason=PEER_EOF errno=0 seq=335 mono_us=17088578
+[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=17110.872
+[ctrl] EVT STREAM_END reason=PEER_EOF errno=0 seq=398 mono_us=17726221
+[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=17793.645
+[ctrl] EVT STREAM_END reason=PEER_EOF errno=0 seq=498 mono_us=18814500

@@ -14,14 +14,14 @@ python3 evaluation/check_live.py evidence/live/repeat
 
 For a fresh guest follow [the codelab](codelab.md). Run `QNX_LIVE=1 bash qnx/scripts/run-target.sh` unattended or `bash qnx/scripts/run-target.sh --studio` to open Studio after the same preflight. Keep the unauthenticated fault port isolated. Use `--archive-studio` to reproduce earlier heartbeat-only demonstrations. The controlled three-policy benchmark still uses `QNX_LEASE=1` separately.
 
-Both clean runs used [d40d2af](https://github.com/prohle/surggate-rt/tree/d40d2af) on QNX 8.0 x86-64 QEMU. The executable hashes match. Each recorded 536 accepted TCP commands from a [separate host peer](../evaluation/live_peer.py) and 100 from [Studio's own replay](../evaluation/live_studio.py). The peer independently encodes the private frame using Python's standard library and the shared volume CSV. It is project-authored. These runs establish software interoperability only.
+Both clean runs used [e33ef0f](https://github.com/prohle/surggate-rt/tree/e33ef0f) on QNX 8.0 x86-64 QEMU. The executable hashes match. Each recorded 536 accepted TCP commands from a [separate host peer](../evaluation/live_peer.py) and 100 from [Studio's own replay](../evaluation/live_studio.py). The peer independently encodes the private frame using Python's standard library and the shared volume CSV. It is project-authored. These runs establish software interoperability only.
 
 | Event | First run, command age at withdrawal | Repeat | First reason recorded |
 |---|---:|---:|---|
-| Process freeze | 26.632 ms | 26.877 ms | LEASE_EXPIRED |
-| Control-loop stall | 26.410 ms | 26.364 ms | LEASE_EXPIRED |
+| Process freeze | 26.286 ms | 26.360 ms | LEASE_EXPIRED |
+| Control-loop stall | 26.686 ms | 26.836 ms | LEASE_EXPIRED |
 
-The four horizons were 34 ms. With 8 ms reserved, observed lateness relative to the 26 ms deadline ranged from 0.364 to 0.877 ms. The 5 ms scheduling budget and 3 ms braking interval remain assumptions. The measurements give no worst-case bound. Both runs also checked crash, input silence, off-model coordinates, malformed framing, duplicate timestamps and disconnect. After **each** case, two accepted frames held ESTOP, the third earned RUN and 60 more stayed RUN. A negative write test ran before streaming. The minimum independently reconstructed clearance over the full authorized model horizons was 2.053408 mm in each run, with a required 2.010 mm including uncertainty. This fixed-tip calculation covers the submitted simulated trajectory only.
+The four horizons were 34 ms. With 8 ms reserved, observed lateness relative to the 26 ms deadline ranged from 0.286 to 0.836 ms. The 5 ms scheduling budget and 3 ms braking interval remain assumptions. The measurements give no worst-case bound. Both runs also checked crash, input silence, off-model coordinates, malformed framing, duplicate timestamps and disconnect. After **each** case, two accepted frames held ESTOP, the third earned RUN and 60 more stayed RUN. A negative write test ran before streaming. The minimum independently reconstructed clearance over the full authorized model horizons was 2.053408 mm in each run, with a required 2.010 mm including uncertainty. This fixed-tip calculation covers the submitted simulated trajectory only.
 
 ## Where the decision happens
 
@@ -32,6 +32,12 @@ The [controller](../qnx/live/client.h) sends a heartbeat and a synchronous MsgSe
 Use the supervisor STATUS lease object to associate the last withdrawal with its PID and sequence. The displayed current reason can change again at process exit. A controller reply is historical. Guest timestamps measure authority after acceptance and exclude pre-acceptance network delays. The live path uses replay-v1 and a forward envelope up to twice nominal speed. It assumes the model progresses within this envelope between samples. The [paired benchmark](leases.md) supplies the controlled comparison with fixed expiry.
 
 The [offline checker](../evaluation/check_live.py) reads raw packets, replies, snapshots and session logs. It checks the chosen inputs, policy, sequence, grant intervals, modeled clearance, eight fault withdrawals and rearming. It uses a separate Python interval implementation on the logged decimal joints. Logs are sampled observations. They do not capture every transition between snapshots. Hashes detect changed inputs against a trusted checkout and cannot authenticate an arbitrary report.
+
+## Dashboard fault isolation
+
+A [dashboard check before the fix](../evidence/live/pilots/dashboard-before.jsonl) found a race. The HTTP handler closed its socket immediately after requesting a loop stall. The supervisor recorded DISCONNECT before the watchdog could establish loss of progress. The live handler now keeps the socket silent and discards it on resume. The [original preflight reports](https://github.com/prohle/surggate-rt/tree/c6e3496/evidence/live) remain available. They exercised the TCP route without clicking the HTTP fault controls.
+
+After each new preflight we ran `python3 evaluation/dashboard_check.py` against the fresh local Studio server, with no browser client issuing commands. The [first](../evidence/live/release/dashboard.jsonl) and [second](../evidence/live/repeat/dashboard.jsonl) HTTP checks recorded the watchdog as the first withdrawal during freeze and stall at the default planner pose, and INPUT_TIMEOUT during pause. All six resumptions returned ESTOP, ESTOP, RUN. At that pose the watchdog deadline came first. The limiting four-frame TCP test above has a shorter geometric deadline. The reason therefore depends on the active command. These observations identify the controlled injections only.
 
 ## Attempts retained
 

@@ -1,0 +1,6 @@
+{"mode": "FREEZE", "prior_pid": 831508, "pid": 876546, "actuator": "ESTOP", "lease": {"model": "heart-v1", "rate": 2, "reaction_us": 5000, "brake_us": 3000, "pid": 876546, "seq": 0, "accepted_us": 0, "valid_until_us": 0, "deadline_us": 0, "heartbeat_us": 19791350, "stop_us": 19297159, "stop_limit_us": 19296484, "stop_seq": 523, "stop_pid": 831508, "reason": "WATCHDOG_PULSE_TIMEOUT"}}
+{"rearm": ["ESTOP", "ESTOP", "RUN"], "seq": 70}
+{"mode": "STALL", "prior_pid": 876546, "pid": 880642, "actuator": "ESTOP", "lease": {"model": "heart-v1", "rate": 2, "reaction_us": 5000, "brake_us": 3000, "pid": 880642, "seq": 0, "accepted_us": 0, "valid_until_us": 0, "deadline_us": 0, "heartbeat_us": 21062323, "stop_us": 20559140, "stop_limit_us": 20558353, "stop_seq": 70, "stop_pid": 876546, "reason": "WATCHDOG_PULSE_TIMEOUT"}}
+{"rearm": ["ESTOP", "ESTOP", "RUN"], "seq": 70}
+{"mode": "PAUSE", "prior_pid": 880642, "pid": 880642, "actuator": "ESTOP", "lease": {"model": "heart-v1", "rate": 2, "reaction_us": 5000, "brake_us": 3000, "pid": 880642, "seq": 71, "accepted_us": 21800158, "valid_until_us": 0, "deadline_us": 0, "heartbeat_us": 22320264, "stop_us": 21825850, "stop_limit_us": 21843273, "stop_seq": 71, "stop_pid": 880642, "reason": "INPUT_TIMEOUT"}}
+{"rearm": ["ESTOP", "ESTOP", "RUN"], "seq": 141}

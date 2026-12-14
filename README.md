@@ -6,7 +6,7 @@ The last verified command was already 10.628 ms old. In this [QNX 8.0 trace](evi
 
 **[Try command leases and export a report](https://prohle.github.io/surggate-rt/lease-lab.html)** · [Math, failure records and reproduction](docs/leases.md)
 
-The QNX supervisor enforces command leases in Studio and in a paired benchmark. It revokes simulated authority at the earlier of the heartbeat and geometric deadlines. Two fresh controllers replayed the same four commands. The fixed control stopped at a command age of **42.847 ms** and missed the margin. The lease run stopped at **27.062 ms** and retained at least **2.353510 mm** through the assumed braking interval. This is a measured pair in QEMU. Two [live TCP runs](docs/live.md) also checked 636 commands each, including recovery after eight faults. The freeze withdrawals came at 26.632 and 26.877 ms of command age.
+The QNX supervisor enforces command leases in Studio and in a paired benchmark. It revokes simulated authority at the earlier of the heartbeat and geometric deadlines. Two fresh controllers replayed the same four commands. The fixed control stopped at a command age of **42.847 ms** and missed the margin. The lease run stopped at **27.062 ms** and retained at least **2.353510 mm** through the assumed braking interval. This is a measured pair in QEMU. Two [live TCP runs](docs/live.md) also checked 636 commands each, including recovery after eight faults. The freeze withdrawals came at 26.286 and 26.360 ms of command age.
 
 **[Reconstruct the freeze](https://prohle.github.io/surggate-rt/hold-lab.html#timeline)** · [Compare 1,152 poses](https://prohle.github.io/surggate-rt/hold-lab.html#poses) · [Inspect the kernel trace](https://prohle.github.io/surggate-rt/trace-lab.html)
 

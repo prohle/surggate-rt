@@ -26,6 +26,24 @@ class Review(unittest.TestCase):
             self.assertEqual(check(BASE/name),json.loads((BASE/name/'live-report.json').read_text()))
         self.assertEqual((BASE/'release/instrumented.txt').read_bytes(),(BASE/'repeat/instrumented.txt').read_bytes())
 
+    def test_dashboard(self):
+        for name in ('release','repeat'):
+            lines = (BASE/name/'dashboard.jsonl').read_text().splitlines()
+            self.assertEqual(len(lines),6)
+            for i,mode in enumerate(('FREEZE','STALL','PAUSE')):
+                x,rearm = map(json.loads,lines[2*i:2*i+2])
+                lease = x['lease']
+                self.assertEqual((x['mode'],x['actuator']),(mode,'ESTOP'))
+                self.assertEqual(x['prior_pid'],lease['stop_pid'])
+                self.assertEqual(x['pid']==x['prior_pid'],mode=='PAUSE')
+                self.assertGreater(x['pid'],0)
+                self.assertGreater(lease['stop_seq'],0)
+                self.assertLessEqual(lease['stop_us'],lease['stop_limit_us']+5000)
+                reason = 'INPUT_TIMEOUT' if mode=='PAUSE' else 'WATCHDOG_PULSE_TIMEOUT'
+                self.assertIn(lease['reason'],(reason,'LEASE_EXPIRED'))
+                self.assertEqual(rearm['rearm'],['ESTOP','ESTOP','RUN'])
+                self.assertGreaterEqual(rearm['seq'],3)
+
     def test_invalid_capture(self):
         shutil.copytree(BASE/'release',self.path,dirs_exist_ok=True)
         path = self.path/'peer.jsonl'

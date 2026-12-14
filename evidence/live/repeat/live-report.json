@@ -1,15 +1,15 @@
 {
-  "revision": "d40d2afc6d262147b573bb42d3919c234da0b651",
+  "revision": "e33ef0fec6315431ad56dabd85540173eb8746f8",
   "sha256": {
-    "peer.jsonl": "83d717937bf0f42263b90567b48e5cf26102ec01ab81bcb2d8af886c42435a3b",
-    "studio.jsonl": "02305d7fe10aafaa8db5c4e65454b20550d5ff2c32563e0dbed26167f792d548",
-    "session.log": "c6ea28cc031d67b168dfb7e313ab4537fa13f160149d6802c79717299d58ff1d",
-    "authorization.json": "9215e55b01d32e12b5bd9297d0d849607af369111fb9abecbb9785aef3cfc325",
-    "sha256.txt": "d9ce66a7d302f96782935b3acbd310ccbaacfb3d083b33f2fac54fe0dc5e36ed",
+    "peer.jsonl": "fa0f2fd9fe6b0c31096700aa8b75160906ae44a7caf30d7e07dfd1839cfe86c4",
+    "studio.jsonl": "19ee9dd672fd7681664dda1a481431fc9f8c62d248ab5b7816dce4078b7a140d",
+    "session.log": "3614ce2b402a7096887df75278fae3ae42f9cde0db182cb89b3d8b45b4843b58",
+    "authorization.json": "92578c0b2d3b2ee6d9781b1380fb962711a3a413b80da41bb50aff80cdd252e6",
+    "sha256.txt": "d6f2b6b8b80e82a1b48f51219dd0ac0f3d4be8038f9e17978f9ef4960493379a",
     "instrumented.txt": "808330cadd838493183c8f2c2eeac9aaf6efa2d259929d2a484bfe7478ada948",
-    "revision.txt": "706c4869c32a8c93895c6c92d3f8328230f902f8e34309d2c64f6c3ffa4fe6a5",
+    "revision.txt": "e5bfe4c2d6dc10709802899b15c92a6ed18d262e5c149a853392a679a57c7ea4",
     "uname.txt": "3e8bc0fa599b8429d85767f7c3be306f0dde68b8b9538b35fa168dae5ff0232e",
-    "guest.txt": "3943ada033052b35201504c7e580a0319ba958ff6a66bb92cebb35a432fff6df"
+    "guest.txt": "4765582d08af0f57bd583e4be5a25b7749873fa5acab6eef542b4dd337c29961"
   },
   "commands": 636,
   "min_horizon_clearance_mm": 2.053408,
@@ -19,72 +19,72 @@
       "reason": "LEASE_EXPIRED",
       "pid": 737300,
       "seq": 4,
-      "age_us": 26877,
+      "age_us": 26360,
       "horizon_us": 34000,
-      "deadline_delta_us": 877
+      "deadline_delta_us": 360
     },
     {
       "mode": "STALL",
       "reason": "LEASE_EXPIRED",
       "pid": 823316,
       "seq": 67,
-      "age_us": 26364,
+      "age_us": 26836,
       "horizon_us": 34000,
-      "deadline_delta_us": 364
+      "deadline_delta_us": 836
     },
     {
       "mode": "CRASH",
       "reason": "PROCESS_EXIT",
       "pid": 827412,
       "seq": 67,
-      "age_us": 9458,
+      "age_us": 7558,
       "horizon_us": 34000,
-      "deadline_delta_us": -16542
+      "deadline_delta_us": -18442
     },
     {
       "mode": "SILENCE",
       "reason": "INPUT_TIMEOUT",
-      "pid": 835604,
+      "pid": 831508,
       "seq": 67,
-      "age_us": 26354,
+      "age_us": 25967,
       "horizon_us": 60000,
-      "deadline_delta_us": -23191
+      "deadline_delta_us": -17516
     },
     {
       "mode": "OFF_MODEL",
       "reason": "LEASE_DENIED",
-      "pid": 835604,
+      "pid": 831508,
       "seq": 134,
-      "age_us": 6288,
+      "age_us": 4928,
       "horizon_us": 60000,
-      "deadline_delta_us": -23715
+      "deadline_delta_us": -26792
     },
     {
       "mode": "MALFORMED",
       "reason": "BAD_FRAME",
-      "pid": 835604,
+      "pid": 831508,
       "seq": 201,
-      "age_us": 5083,
+      "age_us": 4443,
       "horizon_us": 60000,
-      "deadline_delta_us": -26254
+      "deadline_delta_us": -26819
     },
     {
       "mode": "DUPLICATE",
       "reason": "TIME_DISCONTINUITY",
-      "pid": 835604,
+      "pid": 831508,
       "seq": 268,
-      "age_us": 7763,
+      "age_us": 4515,
       "horizon_us": 60000,
-      "deadline_delta_us": -22318
+      "deadline_delta_us": -26518
     },
     {
       "mode": "DISCONNECT",
       "reason": "DISCONNECT",
-      "pid": 835604,
+      "pid": 831508,
       "seq": 335,
-      "age_us": 5245,
+      "age_us": 5470,
       "horizon_us": 60000,
-      "deadline_delta_us": -24791
+      "deadline_delta_us": -25581
     }
   ],
   "scope": "QEMU simulated authority only. Assumed 5 ms reaction and 3 ms braking."
