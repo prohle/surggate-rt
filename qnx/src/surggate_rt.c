@@ -191,9 +191,9 @@ static void set_actuator_state(const char *state, const char *reason) {
         int n = snprintf(msg, sizeof(msg), "%s %s\n", state, reason ? reason : "CTRL");
         if (n <= 0 || write(fd, msg, (size_t)n) != n) exit(2);
         close(fd);
-    } else if (!strcmp(state,"RUN")) exit(2);
+    } else exit(2);
 #endif
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(__QNXNTO__)
     FILE *f = fopen("/tmp/actuator_state.tmp", "w");
     if (f) {
         fprintf(f, "%s\n", state);
@@ -203,48 +203,60 @@ static void set_actuator_state(const char *state, const char *reason) {
 #endif
 }
 
+#ifdef __QNXNTO__
+/* Demo fault injection. Only the control loop honors this signal. */
+static volatile sig_atomic_t stall_loop;
+static void request_stall(int sig) { (void)sig; stall_loop = 1; }
+
+/* Only progress through the control loop can renew the supervisor heartbeat. */
+static void report_progress(void) {
+    static double due;
+    if (stall_loop) {
+        printf("EVT LOOP_STALLED mono_ms=%.3f\n", mono_ms());
+        fflush(stdout);
+        for (;;) pause();
+    }
+    double now = mono_ms();
+    if (now < due) return;
+    due = now + 10.;
+    if (g_wd_coid < 0) {
+        FILE *f = fopen("/tmp/surggate_wd.chid", "r");
+        if (!f) return;
+        int pid, chid;
+        if (fscanf(f, "%d %d", &pid, &chid) == 2 && pid > 0 && chid >= 0)
+            g_wd_coid = ConnectAttach(0, (pid_t)pid, chid, _NTO_SIDE_CHANNEL, 0);
+        fclose(f);
+    }
+    if (g_wd_coid >= 0) {
+        if (MsgSendPulse(g_wd_coid, 62, PULSE_CODE_HEARTBEAT, (int)getpid()) != 0)
+            exit(2);
+        g_pulses_sent++;
+    }
+}
+#elif !defined(_WIN32)
 static void *heartbeat_thread(void *arg) {
     (void)arg;
-    int my_pid = (int)getpid();
-    (void)my_pid;
-    struct timespec ts = {.tv_sec = 0, .tv_nsec = 10000000L}; /* 10 ms heartbeat period */
+    const struct timespec ts = {.tv_nsec = 10000000L};
     for (;;) {
-#ifdef __QNXNTO__
-        if (g_wd_coid < 0) {
-            FILE *f = fopen("/tmp/surggate_wd.chid", "r");
-            if (f) {
-                int spid = 0, schid = 0;
-                if (fscanf(f, "%d %d", &spid, &schid) == 2 && spid > 0 && schid >= 0) {
-                    g_wd_coid = ConnectAttach(0, (pid_t)spid, schid, _NTO_SIDE_CHANNEL, 0);
-                }
-                fclose(f);
-            }
-        }
-        if (g_wd_coid >= 0) {
-            if (MsgSendPulse(g_wd_coid, 62, PULSE_CODE_HEARTBEAT, my_pid) == 0) {
-                g_pulses_sent++;
-            } else {
-                ConnectDetach(g_wd_coid);
-                g_wd_coid = -1;
-            }
-        }
-#elif !defined(_WIN32)
         FILE *f = fopen("/tmp/surggate_hb.tmp", "w");
         if (f) {
-            fprintf(f, "%d %.3f\n", my_pid, mono_ms());
+            fprintf(f, "%d %.3f\n", (int)getpid(), mono_ms());
             fclose(f);
             rename("/tmp/surggate_hb.tmp", "/tmp/surggate_hb");
         }
-#endif
+
         nanosleep(&ts, NULL);
     }
     return NULL;
 }
 
+#endif
+
 /* Single writer. Stop on a gap even if a client remains connected or trickles bytes. */
 static double last_input_ms;
+static double input_timeout_ms = 200.;
 static void expire_input(void) {
-    if (g_consec_valid_frames && mono_ms()-last_input_ms >= 200.) {
+    if (g_consec_valid_frames && mono_ms()-last_input_ms >= input_timeout_ms) {
         g_actuator_armed = g_consec_valid_frames = 0;
         g_last_balloon_atm = 0;
         set_actuator_state("ESTOP","INPUT_TIMEOUT");
@@ -252,7 +264,10 @@ static void expire_input(void) {
 }
 
 static int readable(endpoint fd) {
-    struct timeval wait = {0, 20000};
+#ifdef __QNXNTO__
+    report_progress();
+#endif
+    struct timeval wait = {0, 5000};
     fd_set set;
     FD_ZERO(&set);
     FD_SET(fd,&set);
@@ -530,10 +545,12 @@ int main(int argc, char **argv) {
         sp.sched_priority!=62) return 2;
     if (pthread_create(&th_rm, NULL, resmgr_thread, NULL) != 0) { perror("thread setup"); exit(2); }
     pthread_detach(th_rm);
-#endif
+    if (signal(SIGUSR1, request_stall) == SIG_ERR) return 2;
+#elif !defined(_WIN32)
     pthread_t th_hb;
     if (pthread_create(&th_hb, NULL, heartbeat_thread, NULL) != 0) { perror("thread setup"); exit(2); }
     pthread_detach(th_hb);
+#endif
 
     endpoint srv = socket(AF_INET, SOCK_STREAM, 0);
     if (srv==INVALID_SOCKET) return 2;
@@ -592,7 +609,12 @@ int main(int argc, char **argv) {
                 break;
             }
 
+            expire_input();
             last_input_ms=mono_ms();
+            int replay = memcmp(buf+14, "SG_NAGHAVI", 10)==0;
+            /* Reserve one 5 ms poll interval before the replay horizon.
+             * This local freshness check cannot bound scheduling or transport. */
+            input_timeout_ms = replay ? 25. : 200.;
             uint64_t t0 = now_ns();
             const uint8_t *body = buf + IGTL_HEADER_SIZE;
             double pitch_deg = be_float(body + 0), yaw_deg = be_float(body + 4), insert_mm = be_float(body + 8);
@@ -645,7 +667,6 @@ int main(int argc, char **argv) {
             double r_m = predict_on ? g_ab.r_meas_cbf : MIN_CLEARANCE_MM;
             double r_p = predict_on ? g_ab.r_pred_cbf : MIN_CLEARANCE_MM;
             /* Bound applies only to the pinned Naghavi replay. See docs/proof.md. */
-            int replay = memcmp(buf+14, "SG_NAGHAVI", 10)==0;
             if (replay) r_m = fmax(r_m, MIN_CLEARANCE_MM + 3.63);
             for (int it = 0; it < 8 && !fixture_off; it++) {
                 int a = push_out(safe, meas, r_m + 0.001);

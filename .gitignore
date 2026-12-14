@@ -14,3 +14,8 @@ reports/
 ~/
 local**
 /controller.exe
+
+/evidence/target-*/
+/evidence/qemu-*
+/evidence/*.zip
+!evidence/qnx/trace.kev

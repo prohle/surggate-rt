@@ -160,6 +160,8 @@ def _stats(vals) -> dict:
 
 lock = threading.Lock()
 latest = None
+paused = False
+recovery = []
 
 
 def advance():
@@ -232,7 +234,16 @@ def stream():
         try:
             with lock:
                 late = time.monotonic()-due
-                payload = advance()
+                if paused:
+                    payload = {"qnx": {"error": "Stream paused"}}
+                else:
+                    payload = advance()
+                    state = payload["qnx"].get("actuator")
+                    if not state or (state == "ESTOP" and recovery and recovery[-1] == "RUN"):
+                        recovery.clear()
+                    if len(recovery) < 3 and state:
+                        recovery.append(state)
+                payload.update(paused=paused, recovery=recovery, target=EXPECTED)
                 payload.update(skipped=skipped, release_late_ms=round(late*1000,3))
                 latest = time.monotonic(), json.dumps(payload, allow_nan=False).encode()
         except Exception as exc:
@@ -256,17 +267,17 @@ class SurgGateHandler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         path = urlparse(self.path).path
-        if path == "/lab" or (EXPECTED != "QNX 8.0" and path in ("/","/index.html")):
+        if path in ("/lab", "/", "/index.html"):
             self._send(200, (STUDIO_DIR / "lab.html").read_bytes(), "text/html; charset=utf-8")
             return
-        if path in ("/", "/index.html"):
+        if path == "/anatomy":
             self._send(200, (STUDIO_DIR / "index.html").read_bytes(), "text/html; charset=utf-8")
             return
         if path == "/advanced.html":
             self._send(200, (STUDIO_DIR / "advanced.html").read_bytes(), "text/html; charset=utf-8")
             return
         if path == "/api/qnx_status":
-            st = _supervisor("STATUS")
+            st = _supervisor("STATUS") if EXPECTED == "QNX 8.0" else {"error":"No supervisor"}
             self._send(200, json.dumps(st).encode("utf-8"))
             return
         if path == "/api/kpis":
@@ -305,13 +316,38 @@ class SurgGateHandler(BaseHTTPRequestHandler):
         self._send(404, b'{"error":"not found"}')
 
     def do_POST(self) -> None:
+        if self.headers.get("Content-Type", "").split(";")[0] != "application/json":
+            self._send(415, b'{"error":"Send JSON"}')
+            return
         with lock:
             self.handle_command()
 
     def handle_command(self):
+        global paused
         path = urlparse(self.path).path
         n = int(self.headers.get("Content-Length", "0"))
         body = json.loads(self.rfile.read(n).decode("utf-8") or "{}")
+        if path == "/api/stream":
+            paused = bool(body["paused"])
+            recovery.clear()
+            self._send(200, json.dumps({"paused": paused}).encode())
+            return
+        if path == "/api/fault":
+            fault = body.get("mode")
+            if EXPECTED != "QNX 8.0" or fault not in ("FREEZE", "STALL", "KILL"):
+                self._send(409, b'{"error":"QNX fault unavailable"}')
+                return
+            before = _supervisor("STATUS")
+            if paused or before.get("actuator") != "RUN":
+                self._send(409, b'{"error":"Requires RUN"}')
+                return
+            result = _supervisor(fault)
+            if result.get("ok"):
+                paused = True
+                recovery.clear()
+            result["old_pid"] = before["pid"]
+            self._send(200 if result.get("ok") else 503, json.dumps(result).encode())
+            return
         if path == "/api/arrhythmia":
             HEART.arrhythmia_active = not HEART.arrhythmia_active
             _kpi_reset()
@@ -410,7 +446,12 @@ def main() -> None:
     server = ThreadingHTTPServer(("127.0.0.1", port), SurgGateHandler)
     print(f"[SurgGate-RT Studio] http://127.0.0.1:{port} | QNX={QNX_ADDR} | Linux={LINUX_ADDR}")
     threading.Thread(target=stream, daemon=True).start()
-    server.serve_forever()
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
 
 
 if __name__ == "__main__":

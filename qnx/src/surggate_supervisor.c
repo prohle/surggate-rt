@@ -68,8 +68,8 @@ static _Atomic uint32_t g_hb_pulses = 0;
 static _Atomic uint32_t g_wd_trips = 0;
 static _Atomic int g_hb_armed = 0;
 static _Atomic double g_last_hb_ms = 0.0;
-static double g_t_inject = -1, g_t_detect = -1, g_t_estop = -1, g_t_respawn = -1;
-static double g_t_first_valid = -1, g_t_ready = -1, g_t_rearm = -1;
+static _Atomic double g_t_inject = -1, g_t_detect = -1, g_t_estop = -1, g_t_respawn = -1;
+static _Atomic double g_t_first_valid = -1, g_t_ready = -1, g_t_rearm = -1;
 
 static double mono_ms(void) {
     struct timespec ts;
@@ -197,6 +197,9 @@ static void *pulse_watchdog_thread(void *arg) {
     struct sched_param sp = {.sched_priority = 63};
     if (pthread_setschedparam(pthread_self(), SCHED_FIFO, &sp) != 0) { perror("thread setup"); exit(2); }
 
+    int policy;
+    if (pthread_getschedparam(pthread_self(), &policy, &sp) ||
+        policy != SCHED_FIFO || sp.sched_priority != 63) exit(2);
     int chid = ChannelCreate(0);
     if (chid < 0) exit(2);
     FILE *f = fopen("/tmp/surggate_wd.chid.tmp", "w");
@@ -315,7 +318,7 @@ static void *reader_thread(void *arg) {
             }
             if (strstr(acc, "EVT ACTUATOR_REARMED=RUN") && strstr(acc, "mono_ms=") &&
                 sscanf(strstr(acc, "mono_ms="), "mono_ms=%lf", &t) == 1) {
-                g_t_rearm = t;
+                if (g_t_rearm < 0 && t > g_t_inject) g_t_rearm = t;
             }
             if (strstr(acc, "EVT CONTROLLER_START") && strstr(acc, "mono_ms=") &&
                 sscanf(strstr(acc, "mono_ms="), "mono_ms=%lf", &t) == 1) {
@@ -363,15 +366,22 @@ static void *control_thread(void *arg) {
         setsockopt(cli, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
         char cmd[64] = {0};
         recv(cli, cmd, sizeof(cmd) - 1, 0);
-        if (strncmp(cmd, "KILL", 4) == 0 || strncmp(cmd, "FREEZE", 6) == 0) {
+        int stall = 0;
+#ifdef __QNXNTO__
+        stall = strncmp(cmd, "STALL", 5) == 0;
+#endif
+        if (stall || strncmp(cmd, "KILL", 4) == 0 || strncmp(cmd, "FREEZE", 6) == 0) {
             int is_freeze = (strncmp(cmd, "FREEZE", 6) == 0);
             pid_t p = g_child;
             if (p > 0) {
                 g_t_inject = mono_ms();
                 g_t_detect = g_t_estop = g_t_respawn = -1;
                 g_t_first_valid = g_t_ready = g_t_rearm = -1;
-                snprintf(g_last_fault_mode, sizeof(g_last_fault_mode), "%s", is_freeze ? "SIGSTOP" : "SIGKILL");
-                if (is_freeze) {
+                snprintf(g_last_fault_mode, sizeof(g_last_fault_mode), "%s", stall ? "STALL" : is_freeze ? "SIGSTOP" : "SIGKILL");
+                if (stall) {
+                    slog("EVT FAULT_INJECT=STALL mono_ms=%.3f", g_t_inject);
+                    kill(p, SIGUSR1);
+                } else if (is_freeze) {
                     slog("EVT FAULT_INJECT=SIGSTOP sig=19 mono_ms=%.3f", g_t_inject);
                     kill(p, SIGSTOP);
                 } else {

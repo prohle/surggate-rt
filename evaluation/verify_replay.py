@@ -19,13 +19,13 @@ def require(condition, details):
         raise AssertionError(details)
 
 
-def evaluate(port, expected):
+def evaluate(port, expected, predict=True):
     centers = [position(row[0]) for row in BEAT]
     n = len(centers)
     bound = max(math.dist(c, centers[(i+j) % n])
                 for i, c in enumerate(centers) for j in range(7))
     require(n == 100 and bound < 3.629, bound)
-    report = {"endpoint_os": expected, "max_60ms_displacement_mm": bound,
+    report = {"prediction_enabled": predict, "endpoint_os": expected, "max_60ms_displacement_mm": bound,
               "source_sha256": {name: hashlib.sha256((ROOT / name).read_bytes().replace(b"\r\n",b"\n")).hexdigest()
                                 for name in ("cardiac/naghavi.csv", "qnx/src/surggate_rt.c",
                                              "cardiac/replay.py", "evaluation/verify_replay.py")}}
@@ -41,7 +41,7 @@ def evaluate(port, expected):
                 current = centers[phase]
                 future = [centers[(phase+j)%n] for j in range(3*speed+1)]
                 sock.sendall(pack_openigtlink_transform("SG_NAGHAVI", *current, *cmd,
-                             ts=speed*100+i*.01, balloon_cmd_atm=6.))
+                             ts=speed*100+i*.01, predict=predict, balloon_cmd_atm=6.))
                 r = json.loads(rx.readline())
                 require(r["os"] == expected and "error" not in r, r)
                 requested = continuum_fk_mm(*cmd)
@@ -74,5 +74,6 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("port", type=int)
     ap.add_argument("os", choices=["Linux","Windows","QNX 8.0"])
+    ap.add_argument("--no-prediction", action="store_true")
     args = ap.parse_args()
-    print(json.dumps(evaluate(args.port, args.os), indent=2))
+    print(json.dumps(evaluate(args.port, args.os, not args.no_prediction), indent=2))

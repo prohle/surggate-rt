@@ -2883,17 +2883,17 @@ if (location.search.indexOf('embed=1') >= 0) {
       hudEl.innerHTML = `
         <div class="sg-gut" id="sgGL">
           <div>
-            <div class="sg-k">Fixture OFF · Untrusted AI</div>
+            <div class="sg-k">Requested · Scripted planner</div>
             <div class="sg-big" id="sgLBig">—</div>
             <div class="sg-s" id="sgLSub">waiting for QNX 8.0…</div>
           </div>
-          <div class="sg-box" id="sgLHw"><b>AI Proposed Tooling</b><br/>Pull-Wire: —<br/>Insertion: —<br/>Balloon: —</div>
+          <div class="sg-box" id="sgLHw"><b>Requested Tooling</b><br/>Pull-Wire: —<br/>Insertion: —<br/>Balloon: —</div>
           <div class="sg-leg">
             <div class="sg-k" style="margin-bottom:3px;">Scene Legend</div>
             <div><i style="background:#dc2626"></i>LCA ostium (4 mm)</div>
             <div><i style="border:2px solid #22d3ee"></i>QP predicted +30 ms</div>
-            <div><i style="border:2px dashed #f59e0b"></i>CBF exclusion tube</div>
-            <div><i style="background:#ef4444"></i>Untrusted AI catheter tip</div>
+            <div><i style="border:2px dashed #f59e0b"></i>Guard exclusion tube</div>
+            <div><i style="background:#ef4444"></i>Scripted catheter tip</div>
             <div><i style="background:#10b981"></i>QNX-steered CoCr valve</div>
             <div><i class="arr"></i>3D correction vector</div>
           </div>
@@ -2902,12 +2902,12 @@ if (location.search.indexOf('embed=1') >= 0) {
         <div class="sg-div"></div>
         <div class="sg-gut" id="sgGR">
           <div>
-            <div class="sg-k">Fixture ON · QNX 8.0 CBF Gate</div>
+            <div class="sg-k">Corrected · QNX 8.0 Guard Gate</div>
             <div class="sg-big" id="sgRBig">—</div>
             <div class="sg-s" id="sgRSub"></div>
           </div>
           <div class="sg-box" id="sgRHw"><b>QNX Servo &amp; Interlock</b><br/>Pull-Wire: —<br/>Tension: —<br/>Balloon: —</div>
-          <div class="sg-box" id="sgAnn"><b>CBF Envelope</b><br/>4 mm ostium + CBF margin<br/>QP-CBF RMS: —</div>
+          <div class="sg-box" id="sgAnn"><b>Guard Envelope</b><br/>4 mm ostium + Guard margin<br/>Forecast RMS: —</div>
           <div style="font-size:11.5px;color:#64748b;line-height:1.35;">Same QNX 8.0 process (/dev/surggate/arm · SCHED_FIFO 62)</div>
         </div>
       `;
@@ -3390,12 +3390,12 @@ if (location.search.indexOf('embed=1') >= 0) {
         : `<span class="sg-good">Coaxial in aortic valve<br/>ready for 6.0 atm deploy</span>`;
 
       document.getElementById('sgLHw').innerHTML =
-        `<b>Untrusted AI Proposal</b><br/>Pull-Wire: <span class="${cc < 0 ? 'sg-bad' : 'sg-acc'}">${cj[0].toFixed(1)}°</span><br/>Insertion: ${cj[2].toFixed(1)} mm<br/>Balloon: <span class="${unguardedOcc ? 'sg-bad' : ''}">${balCmd.toFixed(1)} atm</span>`;
+        `<b>Scripted Proposal</b><br/>Pull-Wire: <span class="${cc < 0 ? 'sg-bad' : 'sg-acc'}">${cj[0].toFixed(1)}°</span><br/>Insertion: ${cj[2].toFixed(1)} mm<br/>Balloon: <span class="${unguardedOcc ? 'sg-bad' : ''}">${balCmd.toFixed(1)} atm</span>`;
       document.getElementById('sgRHw').innerHTML =
         `<b>QNX Servo &amp; Interlock</b><br/>Pull-Wire: <span class="sg-good">${sj[0].toFixed(1)}°</span><br/>Tension: ${(pl.wire_tension_n || 1.5).toFixed(1)} N<br/>Balloon: <span class="${q.balloon_inhibited ? 'sg-amb' : 'sg-good'}">${balMeas.toFixed(1)} atm ${q.balloon_inhibited ? '(VENTED)' : ''}</span><br/>CoCr Valve: ${(pl.stent_diameter_mm || 7.5).toFixed(1)} mm`;
 
       document.getElementById('sgAnn').innerHTML =
-        `<b>CBF &amp; Hemodynamics</b><br/>CBF Radius: ${(q.cbf_radius_mm || 6.0).toFixed(1)} mm<br/>QP-CBF RMS: ${q.pred_rms_mm.toFixed(2)} mm (${q.pred_n}f)<br/>AoP/LVP: ${(c.ao_pressure_mmhg || 118).toFixed(0)}/${(c.lv_pressure_mmhg || 80).toFixed(0)} mmHg`;
+        `<b>Guard &amp; Hemodynamics</b><br/>Guard Radius: ${(q.cbf_radius_mm || 6.0).toFixed(1)} mm<br/>Forecast RMS: ${q.pred_rms_mm.toFixed(2)} mm (${q.pred_n}f)<br/>AoP/LVP: ${(c.ao_pressure_mmhg || 118).toFixed(0)}/${(c.lv_pressure_mmhg || 80).toFixed(0)} mmHg`;
     }
   }
 

@@ -2,7 +2,7 @@
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
-ROOT = Path("/mnt/c/Users/leyen/projects/prize-hunter/surggate-rt")
+ROOT = Path(__file__).resolve().parents[1]
 BIN = ROOT / "qnx" / "build" / "qnx_x86_64"
 OUT = ROOT / "benchmarks" / "results"
 OUT.mkdir(parents=True, exist_ok=True)

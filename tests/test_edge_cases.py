@@ -144,39 +144,23 @@ def main() -> int:
     check("Fixture off stays observation only", observed["actuator"]=="ESTOP" and
           observed["balloon_safe_atm"]==0, observed["actuator"])
 
-    # 11. When QNX priority-63 supervisor is attached (port 18944 -> supervisor 18950): test SIGSTOP freeze pulse watchdog
-    if PORT == 18944:
-        try:
-            def sup_cmd(cmd_str: str) -> dict:
-                with socket.create_connection(("127.0.0.1", SUP_PORT), timeout=1.5) as s:
-                    s.sendall((cmd_str + "\n").encode("ascii"))
-                    return json.loads(_recv_line(s))
+    def replay_sample(i):
+        data = pack_openigtlink_transform("SG_NAGHAVI", -11., 0., 10., 0., 0., 6.,
+                                          ts=320.+i*.01, balloon_cmd_atm=6.)
+        return json.loads(send_raw(data))
 
-            s_before = sup_cmd("STATUS")
-            old_pid = s_before.get("pid", 0)
-            old_trips = s_before.get("watchdog_trips", 0)
-            frz = sup_cmd("FREEZE")
-            # Wait for 30 ms pulse watchdog + 50 ms settle + posix_spawn restart, then send 3 valid frames to re-arm RUN
-            time.sleep(0.22)
-            for j in range(4):
-                try:
-                    send_raw(frame(-11.0, 0.0, 10.0, 400.0 + 0.01 * j, q=(0.0, 0.0, 6.0)))
-                except OSError:
-                    time.sleep(0.04)
-            s_after = sup_cmd("STATUS")
-            flt = s_after.get("fault") or {}
-            wd_ok = (
-                frz.get("ok") is True
-                and s_after.get("watchdog_trips", 0) > old_trips
-                and s_after.get("pid", 0) not in (0, old_pid)
-                and 0 < flt.get("estop_ms", -1) <= 60.0
-                and s_after.get("actuator") == "RUN"
-            )
-            check("SIGSTOP freeze -> QNX pulse watchdog",
-                  wd_ok,
-                  f"estop={flt.get('estop_ms')}ms new_pid={s_after.get('pid')} trips={s_after.get('watchdog_trips')} act={s_after.get('actuator')}")
-        except OSError as exc:
-            check("SIGSTOP freeze -> QNX pulse watchdog", False, f"supervisor unreachable: {exc}")
+    for i in range(4):
+        armed = replay_sample(i)
+    time.sleep(.08)
+    fresh = [replay_sample(i) for i in range(4, 7)]
+    check("Replay expires before transport timeout", armed["actuator"] == "RUN"
+          and [r["actuator"] for r in fresh] == ["ESTOP", "ESTOP", "RUN"]
+          and all(r["balloon_safe_atm"] == 0 for r in fresh[:2]), "80 ms gap")
+
+    if PORT == 18944:
+        from watchdog import trial
+        result = trial("FREEZE", PORT, SUP_PORT)
+        check("RUN to watchdog stop and verified recovery", True, str(result))
 
     print(f"\n[{PORT}] {sum(results)}/{len(results)} PASSED")
     return 0 if all(results) else 1

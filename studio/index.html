@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SurgGate-RT — QNX 8.0 Simplex Gate for Autonomous Transcatheter Heart-Valve Surgery</title>
+  <title>SurgGate-RT — QNX 8.0 Simplex Gate for Simulated Catheter Commands</title>
   <style>
     :root { --bg:#040811; --panel:#080e1b; --card:#0c1424; --line:#1e293b; --text:#f1f5f9; --mut:#94a3b8; --ok:#34d399; --bad:#f87171; --amb:#fbbf24; --acc:#38bdf8; }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: Inter, "Segoe UI", system-ui, sans-serif; }
@@ -69,26 +69,26 @@
 <body>
 <div class="app">
   <header>
-    <a href="/lab" style="color:#4ce4ce">Replay lab</a><h1>SurgGate-RT<span>QNX 8.0 � ModularCirc Naghavi replay � synthetic anatomy & planner</span></h1>
+    <a href="/lab" style="color:#4ce4ce">Replay lab</a><h1>SurgGate-RT<span>QNX 8.0 · ModularCirc Naghavi replay · synthetic anatomy & planner</span></h1>
     <a href="/heart.html" target="_blank">Standalone 3D Heart Explorer ↗</a>
   </header>
 
   <div class="cockpit">
-    <!-- LEFT RAIL: Untrusted AI Proposal (Fixture OFF), Surgical/AI/Fault Actions, Dissection & Legend -->
+    <!-- LEFT RAIL: Scripted Proposal (Requested), Surgical/AI/Fault Actions, Dissection & Legend -->
     <aside class="left">
       <div class="card">
-        <div class="sec"><span>Fixture OFF · Untrusted AI</span><span>Left View</span></div>
+        <div class="sec"><span>Requested · Scripted planner</span><span>Left View</span></div>
         <div class="big-num" id="lBig">—</div>
         <div class="sub-status" id="lSub">waiting for QNX 8.0…</div>
-        <div class="meta-lines" id="lHw">AI Servo: — · Contrast SNR: —</div>
+        <div class="meta-lines" id="lHw">Planner Servo: — · Contrast SNR: —</div>
       </div>
 
       <div class="card">
         <div class="sec"><span>AI, Surgical &amp; Fault Controls</span></div>
         <div class="act-stack">
-          <button class="btn" id="bCol" onclick="toggleCollision()">AI Contrast-Dropout Drift<small id="bColS">hallucinate LCC calcium → LCA ostium</small></button>
+          <button class="btn" id="bCol" onclick="toggleCollision()">Planner Contrast-Dropout Drift<small id="bColS">scripted drift toward target</small></button>
           <button class="btn dep" id="bBal" onclick="toggleBalloon()">Deploy Heart Valve (6 atm)<small id="bBalS">inflate balloon &amp; expand CoCr valve</small></button>
-          <button class="btn" id="bTac" onclick="toggleTachy()">Toggle 2� replay<small id="bTacS">72 → 165 bpm synthetic ECGSYN</small></button>
+          <button class="btn" id="bTac" onclick="toggleTachy()">Toggle 2× replay<small id="bTacS">1× → 2× synthetic replay</small></button>
           <div class="fault-row">
             <button class="btn kill" id="bKill" onclick="killController()">Crash (SIGKILL)<small>exit → ESTOP</small></button>
             <button class="btn frz" id="bFrz" onclick="freezeController()">Freeze (SIGSTOP)<small>30ms pulse WD</small></button>
@@ -99,7 +99,7 @@
       <div class="card">
         <div class="sec"><span>Camera &amp; Layer Peel</span></div>
         <div class="chip-grid">
-          <button class="chip wide hi" id="cSplit" onclick="toggleSplit()">View: Split OFF vs ON</button>
+          <button class="chip wide hi" id="cSplit" onclick="toggleSplit()">View: Request vs correction</button>
           <button class="chip hi" id="cMacro" onclick="setCam('macro')">Aortic Root Cut</button>
           <button class="chip" id="cClose" onclick="setCam('closeup')">Valve Close-Up</button>
           <button class="chip" id="cFull" onclick="setCam('organ')">Full 4-Chamber</button>
@@ -118,7 +118,7 @@
         <div class="legend">
           <div><i style="background:#dc2626"></i>LCA ostium (4 mm) + guard margin</div>
           <div><i style="border:2px solid #22d3ee"></i>+30 ms quasi-periodic ostium</div>
-          <div><i style="background:#ef4444"></i>Untrusted AI catheter proposal</div>
+          <div><i style="background:#ef4444"></i>Scripted catheter proposal</div>
           <div><i style="background:#10b981"></i>QNX-steered CoCr tri-leaflet valve</div>
           <div><i class="arr"></i>3D amber correction vector</div>
         </div>
@@ -134,10 +134,10 @@
     <!-- RIGHT RAIL: QNX 8.0 Enforced Output, Simulated CRTK Hardware Plant, 3 Proof KPIs & Console -->
     <aside class="right">
       <div class="card">
-        <div class="sec"><span>Fixture ON · QNX 8.0 gate</span><span>Right View</span></div>
+        <div class="sec"><span>Corrected · QNX 8.0 gate</span><span>Right View</span></div>
         <div class="big-num good" id="rBig">—</div>
         <div class="sub-status" id="rSub">waiting for telemetry…</div>
-        <div class="meta-lines" id="rEnv">QP-guard RMS: — · AoP/LVP: —</div>
+        <div class="meta-lines" id="rEnv">Forecast RMS: — · AoP/LVP: —</div>
       </div>
 
       <div class="card">
@@ -191,7 +191,7 @@ function heartCmd(cmd, value) { $('fx').contentWindow.postMessage({ type: 'heart
 function peel(layer) { heartCmd('toggle_layer', layer); }
 function toggleSplit() {
   splitView = !splitView;
-  $('cSplit').textContent = splitView ? 'View: Split OFF vs ON' : 'View: Single Full 3D Stage';
+  $('cSplit').textContent = splitView ? 'View: Request vs correction' : 'View: Single Full 3D Stage';
   $('cSplit').classList.toggle('hi', splitView);
   heartCmd('split_mode', splitView);
 }
@@ -204,11 +204,11 @@ function setCam(mode) {
 
 function syncButtons() {
   $('bCol').classList.toggle('on', collision);
-  $('bColS').textContent = collision ? 'ON: AI hallucinating LCC → LCA ostium' : 'hallucinate LCC calcium → LCA ostium';
+  $('bColS').textContent = collision ? 'ON: Planner drifting toward target' : 'scripted drift toward target';
   $('bBal').classList.toggle('on', balloonOn);
   $('bBalS').textContent = balloonOn ? 'CMD 6.0 atm ON — click to deflate/reset' : 'inflate balloon & expand CoCr valve';
   $('bTac').classList.toggle('on', tachy);
-  $('bTacS').textContent = tachy ? 'ON: ~165 bpm — click for 72 bpm' : '72 → 165 bpm synthetic ECGSYN';
+  $('bTacS').textContent = tachy ? '2× active · click for 1×' : '1× → 2× synthetic replay';
 }
 async function toggleCollision() { collision = !collision; await post('/api/collision', { on: collision }); syncButtons(); }
 async function toggleBalloon() {
@@ -229,8 +229,8 @@ async function loop() {
     syncButtons();
     const down = !!d.qnx.error || d.qnx.actuator !== 'RUN';
     if (down) {
-      $('down').textContent = d.qnx.error ? 'QNX offline � no fresh command' : 'ESTOP � output held';
-      for (const key of ['rBig','lBig','rEnv','lHw','rHw','rSub','lSub']) if ($(key)) $(key).textContent = '�';
+      $('down').textContent = d.qnx.error ? 'QNX offline · no fresh command' : 'ESTOP · output held';
+      for (const key of ['rBig','lBig','rEnv','lHw','rHw','rSub','lSub']) if ($(key)) $(key).textContent = '—';
     }
     $('down').style.display = down ? 'flex' : 'none';
     if (!down && !shotLocked) {
@@ -249,14 +249,14 @@ async function loop() {
       $('lBig').className = 'big-num ' + (cc < 0 ? 'bad' : cc < 2 ? 'amb' : 'good');
       $('lSub').innerHTML = unguardedOcc
         ? `<span class="bad">SIMULATED RISK (${balCmd.toFixed(1)} atm)</span>`
-        : cc < 0 ? '<span class="bad">AI OSTIAL INTRUSION (inside LCA)</span>'
-        : cc < 2 ? '<span class="amb">AI MARGIN BREACH (&lt; 2 mm)</span>'
+        : cc < 0 ? '<span class="bad">Planner OSTIAL INTRUSION (inside LCA)</span>'
+        : cc < 2 ? '<span class="amb">Planner MARGIN BREACH (&lt; 2 mm)</span>'
                  : '<span class="good">Requested tip clears margin</span>';
       const snr = ai.contrast_snr !== undefined ? ai.contrast_snr.toFixed(2) : '0.94';
       const conf = ai.confidence !== undefined ? Math.round(ai.confidence * 100) : 95;
       $('lHw').innerHTML =
-        `AI Cmd: <b class="${cc < 0 ? 'bad' : 'acc'}">[${cj[0].toFixed(1)}°, ${cj[2].toFixed(1)} mm]</b> · Bal <b>${balCmd.toFixed(1)} atm</b><br/>` +
-        `Contrast SNR: <b class="${Number(snr) < 0.3 ? 'amb' : 'good'}">${snr}</b> · AI Conf: <b>${conf}%</b>`;
+        `Request: <b class="${cc < 0 ? 'bad' : 'acc'}">[${cj[0].toFixed(1)}°, ${cj[2].toFixed(1)} mm]</b> · Bal <b>${balCmd.toFixed(1)} atm</b><br/>` +
+        `Contrast SNR: <b class="${Number(snr) < 0.3 ? 'amb' : 'good'}">${snr}</b> · Planner Conf: <b>${conf}%</b>`;
 
       $('rBig').textContent = fmt(q.clearance_mm) + ' mm';
       $('rSub').innerHTML = q.balloon_inhibited
@@ -269,7 +269,7 @@ async function loop() {
         ? `<span class="amb">Vector +${q.corr_mm.toFixed(2)} mm (guard ${(q.cbf_radius_mm || 6).toFixed(1)} mm)</span>`
         : `<span class="good">Coaxial · ready for 6.0 atm deploy</span>`;
       const plock = q.phase_lock !== undefined ? Math.round(q.phase_lock * 100) : 0;
-      $('rEnv').textContent = 'LV ' + c.lv_volume_ml.toFixed(1) + ' mL � ' + c.lv_pressure_mmhg.toFixed(1) + ' mmHg � RTT ' + d.round_trip_ms + ' ms � skipped ' + d.skipped;
+      $('rEnv').textContent = 'LV ' + c.lv_volume_ml.toFixed(1) + ' mL · ' + c.lv_pressure_mmhg.toFixed(1) + ' mmHg · RTT ' + d.round_trip_ms + ' ms · skipped ' + d.skipped;
 
       if (pl.measured_js) {
         $('crtkState').innerHTML = pl.brakes_engaged

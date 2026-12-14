@@ -9,37 +9,82 @@ p,small,footer{color:#a4bccc;line-height:1.6}p{margin:0 0 18px}b,a{color:#63e1c2
 button[aria-pressed=true]{background:#67efd0;color:#042c30}main{display:grid;grid-template-columns:1.15fr 1fr;gap:22px;margin:24px 0}
 article{border-radius:14px;background:#102333;padding:22px;border:1px solid #253f51}canvas{display:block;width:100%;height:auto}strong{font-size:clamp(25px,3vw,40px);font-variant-numeric:tabular-nums}
 .orange{color:#ffab74}.green{color:#63e1c2}aside{display:grid;gap:16px}.row{margin:8px 0}footer{font-size:14px}#state{font:bold 14px monospace}#message{color:#ffc884}
+body{padding:2vh 3vw;max-width:1440px;font-family:Arial,sans-serif;background:radial-gradient(ellipse at 10% 10%,#123041,#06121e 65%);min-height:100vh}
+header{padding-bottom:14px}h1{letter-spacing:-.6px}h1 b{color:#0b1d28;background:#65efd0;padding:5px 8px;border-radius:6px}
+h2{font-size:clamp(22px,2vw,32px);margin:16px 0 5px}small,footer,p{font-size:15px}p{margin-bottom:9px}
+main{margin:12px 0;gap:15px;grid-template-columns:1.08fr 1fr}article{padding:12px 20px;background:#0d2131}aside{gap:12px}
+button{font-size:15px;padding:10px 14px}button:hover{border-color:#63e1c2}button:disabled{opacity:.45;cursor:default}
+#field{max-height:43vh;object-fit:contain}#trace{max-height:10vh;object-fit:fill}#super{border-color:#33746f;background:#0a282f}
+#super .row{gap:7px}#supState{font:bold 20px monospace}#phase,#detail,#handoff{font:15px monospace;line-height:1.5}
+#phase{color:#f9cc96}#detail{color:#b3cbd9}#handoff{color:#78efd2}#freeze,#stall{color:#ffbba7}#hold{margin-left:auto}
+#out,#raw{font-size:clamp(25px,2.5vw,36px)}.row{margin:5px 0}#field{background:#091a28;border-radius:8px}
 @media(max-width:800px){main{grid-template-columns:1fr}body{padding:18px}article{padding:14px}}
 </style>
 <header><h1><b>SG</b> &nbsp; SurgGate-RT &nbsp; / &nbsp; Replay lab</h1><span id="state">CONNECTING</span></header>
-<h2>Can the command clear a moving target?</h2>
-<p>ModularCirc &nbsp; / &nbsp; Naghavi ventricular replay &nbsp; / &nbsp; Synthetic motion &nbsp; / &nbsp; Simulation only</p>
-<nav><div class="row"><button id="probe">Request collision</button> <button id="speed">2× replay</button> <button id="deploy">Request inflation</button></div><b id="message"></b></nav>
+<h2>Can a catheter command clear a moving target?</h2>
+<p>ModularCirc ventricular replay &nbsp; · &nbsp; Scripted planner &nbsp; · &nbsp; Synthetic anatomy &nbsp; · &nbsp; Simulation only</p>
+<nav><div class="row"><button id="probe">Introduce drift</button> <button id="speed">2× replay</button> <button id="deploy">Request inflation</button></div><b id="message"></b></nav>
 <main>
 <article><div class="row"><b>Catheter tip</b><small>X–Z projection · mm</small></div>
 <canvas id="field" width="640" height="430"></canvas>
-<div class="row"><span class="orange">● Requested</span><span class="green">● Gate output</span><span>◯ 6 mm exclusion</span></div>
-<small>Distances use all three axes. The dashed ring adds the replay motion allowance.</small></article>
+<div class="row"><span class="orange">● Requested</span><span class="green">● Corrected command</span><span>◯ 6 mm exclusion</span></div>
+<small>Distances use all three axes. Dashed ring includes 3.63 mm motion allowance.</small>
+<div class="row"><small id="timing"></small><small id="rtt"></small></div></article>
 <aside><article><b>Current surface clearance</b>
 <div class="row"><strong class="orange" id="raw">—</strong><span>→</span><strong class="green" id="out">—</strong></div>
 <small id="result">Awaiting output</small></article>
+<article id="super">
+<div class="row"><b>Independent supervisor</b><span id="supState">Connecting</span></div>
+<div id="detail">Waiting for supervisor</div>
+<div id="phase"></div>
+<div class="row"><button id="freeze" disabled>Freeze process</button><button id="stall" disabled>Stall loop</button><button id="hold">Pause input</button></div>
+<div id="handoff">Awaiting verified frames</div>
+</article>
 <article><div class="row"><b>Left ventricle</b><span id="vol"></span></div>
 <canvas id="trace" width="560" height="142"></canvas>
 <div class="row"><small>Pressure · last 4 simulation seconds</small><span id="pres"></span></div></article>
-<article><div class="row"><b>Transport</b><span id="rtt">—</span></div><small id="timing"></small></article></aside>
+</aside>
 </main>
-<footer>Target timing and host round trip are separate measurements. The corrected point represents a command, not the lagged plant. &nbsp; <a href="/evidence/replay-windows.json">6,000-frame Windows reference</a></footer>
+<footer>Displays commands only. The simulated plant can lag behind. &nbsp; <a href="/evidence/replay-qnx.json">QNX replay report</a> &nbsp; <a href="/anatomy" id="anatomy">3D view ↗</a></footer>
 <script>
 const el=id=>document.getElementById(id), g=el('field').getContext('2d'), h=el('trace').getContext('2d');
 const orange='#ffab74',green='#63e1c2';
 let last,historySamples=[];
 async function command(path,body={}){
   const r=await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-  if(!r.ok)el('message').textContent='Control unavailable';
+  const result=await r.json();
+  if(!r.ok)el('message').textContent=result.error||'Control unavailable';
+  return result;
 }
 el('probe').onclick=()=>command('collision',{on:!last?.collision});
 el('speed').onclick=()=>command('arrhythmia');
 el('deploy').onclick=()=>command('balloon');
+let oldPid;
+for(const [id,mode] of [['freeze','FREEZE'],['stall','STALL']]){
+  el(id).onclick=async()=>{
+    const r=await command('fault',{mode});
+    if(r.ok){oldPid=r.old_pid}
+  }
+}
+el('hold').onclick=()=>command('stream',{paused:!last?.paused});
+async function supervisor(){
+  try{
+    const s=await(await fetch('/api/qnx_status',{signal:AbortSignal.timeout(800)})).json();
+    if(s.error||!s.actuator)throw Error();
+    el('supState').textContent=s.actuator;
+    el('supState').style.color=s.actuator==='RUN'?green:orange;
+    const changed=oldPid && s.pid && s.pid!==oldPid;
+    el('detail').textContent='PID '+(changed?oldPid+' → ':'')+(s.pid||'restarting')+' · '+s.hb_pulses+' pulses · '+s.watchdog_trips+' trips';
+    const f=s.fault;
+    el('phase').textContent=s.actuator_reason+(f?.estop_ms>0?' · Last '+f.mode+' → stop '+f.estop_ms.toFixed(1)+' ms':'');
+    for(const id of ['stall','freeze'])el(id).disabled=last?.paused||s.actuator!=='RUN';
+  }catch{
+    el('supState').textContent='Unavailable';
+    for(const id of ['detail','phase'])el(id).textContent='';
+    for(const id of ['stall','freeze'])el(id).disabled=true;
+  }finally{setTimeout(supervisor,150)}
+}
+supervisor();
 function draw(q,c){
   g.clearRect(0,0,640,430);
   const X=p=>436+p[0]*16,Y=p=>330-p[2]*16;
@@ -70,8 +115,12 @@ async function poll(){
   try{
     const d=await(await fetch('/api/tick',{cache:'no-store',signal:AbortSignal.timeout(500)})).json();
     const q=d.qnx,c=d.cardiac;last=d;
+    el('hold').textContent=d.paused?'Resume input':'Pause input';
+    el('anatomy').hidden=d.target!=='QNX 8.0';
+    el('handoff').textContent=d.paused?'Input paused · Resume to reverify':d.recovery?.length?'First frames   '+d.recovery.join(' → '):'Waiting for frames';
+    if(d.paused)return hold('INPUT PAUSED');
     if(q.error||q.actuator!=='RUN')return hold(q.error?'OFFLINE':q.os+' / ESTOP');
-    el('state').textContent=q.os+' / RUN / '+q.frames;
+    el('state').textContent=q.os+'   /   RUN   /   Frame '+q.frames;
     for(const [id,val] of [['probe',d.collision],['speed',c.arrhythmia],['deploy',d.balloon_cmd_atm>0]])
       el(id).setAttribute('aria-pressed',String(val));
     const gap=p=>Math.hypot(...p.map((x,i)=>x-q.meas_vessel[i]))-4;

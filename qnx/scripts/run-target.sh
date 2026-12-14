@@ -12,6 +12,7 @@ for tool in make python3 qemu-system-x86_64 ssh scp sha256sum; do
 done
 (source "$sdp"; command -v qcc)
 export QNX_GUEST=root@127.0.0.1 QNX_SSH_PORT=2222
+export QNX_IMAGE="$img"
 log=$(mktemp evidence/qemu-XXXXXXXX)
 echo "QEMU console: $log"
 bash qnx/scripts/qemu_run.sh "$img" -snapshot -monitor none </dev/null >"$log" 2>&1 &
@@ -43,4 +44,5 @@ else:
 PY
 kill -0 "$pid"
 bash qnx/scripts/verify.sh
+if [[ "${1:-}" == --studio ]]; then python3 studio/server.py; fi
 echo "Target verification passed. Closing disposable guest."

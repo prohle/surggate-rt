@@ -1,6 +1,7 @@
 """Blender 4.5 Headless Studio Render: SurgGate-RT 6-DOF Surgical Robot Arm + TAVR Catheter + Cutaway Heart on OR Table."""
 
 import math
+from pathlib import Path
 import bpy
 from mathutils import Vector
 
@@ -13,7 +14,7 @@ scene.cycles.samples = 48
 scene.cycles.use_denoising = True
 scene.render.resolution_x = 1600
 scene.render.resolution_y = 900
-scene.render.filepath = "/mnt/c/Users/leyen/projects/prize-hunter/surggate-rt/docs/media/surggate_or_render.png"
+scene.render.filepath = str(Path(__file__).resolve().parents[1] / "docs/media/surggate_or_render.png")
 
 # Dark obsidian OR world
 world = bpy.data.worlds.new("OR_World")
