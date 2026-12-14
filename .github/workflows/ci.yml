@@ -37,3 +37,8 @@ jobs:
           python evaluation/test_timeline.py
           python evaluation/test_capsule.py
           python evaluation/build_hold_lab.py --check
+      - name: Verify command leases, report integrity and sanitizer checks
+        run: |
+          python3 evaluation/leases.py --check
+          python3 evaluation/test_lease.py
+          bash qnx/lease/check-host.sh

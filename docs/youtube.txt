@@ -1,40 +1,32 @@
-SurgGate-RT | How a 28 ms stop left a command held for 39 ms on QNX 8.0
+SurgGate-RT | When a heartbeat outlives a command on QNX 8.0
 
-The last accepted command was already 10.628 ms old when we froze the controller. Follow the QNX trace, reconstruct the catheter tip from joint commands and compare 1,152 paired decisions in the offline lab.
+The watchdog stopped our simulated actuator 27.881 ms after a freeze. The command was already 38.509 ms old at the stop. We built a separate QNX supervisor that checks both heartbeat freshness and the geometric expiry of each command.
 
-Can you tell a missing input stream from a frozen controller? In these recorded QNX 8.0 experiments, a simulated catheter approaches a moving target. The orange dot marks the requested tip position, the green dot shows the correction and the red disk represents a moving artery opening. Watch the inflation interlock and an independent supervisor that can stop the simulated actuator when the controller goes silent.
-
-The lab runs on QEMU x86_64 with QNX SDP 8.0. The video combines guest telemetry, dashboard footage and a separate kernel trace with synthetic Mira narration and English captions. The circulation input comes from ModularCirc 0.3.0. All anatomy, commands and actuator states are simulated. Timings are guest observations. No clinical or physical-device performance is claimed.
+Try the experiment and export the evidence
+https://prohle.github.io/surggate-rt/lease-lab.html
 
 00:00 Requested and corrected catheter tips
-00:17 Inside QNX and the circulation model
-00:42 Correcting drift and blocking inflation
-01:01 Input silence and verified recovery
-01:14 Freezing the process
-01:26 A stalled loop and an independent observer
-01:36 Measuring the age of a command
-01:48 Twenty trials and a follow-up failure
-02:03 Two shapes for a moving target
-02:14 Inspecting 1,152 paired requests
-02:25 Reconstructing the tip from returned joints
-02:40 Command age, recovery and frame nine
+00:19 The question behind the fault lab
+00:30 Synthetic cardiac motion
+00:41 Correcting drift
+00:55 Heartbeat plus geometric expiry
+01:05 QNX synchronous messages
+01:15 Reserving time for stopping
+01:25 Matched freeze and observed revocation
+01:47 Replacement controller and sustained recovery
+01:57 Failed pilot and revised campaign
+02:09 Two geometry policies
+02:19 Comparing 1,152 poses
+02:29 Independent joint reconstruction
+02:39 Blind review and report export
 
-Interactive decision lab and offline downloads
-https://prohle.github.io/surggate-rt/
+Recorded QNX 8.0 x86-64 QEMU data, host visualization, Mira synthetic narration and English captions. The original trace, matched freeze comparison and pose sweep are separate runs. The actuator is simulated. The motion model uses ModularCirc 0.3.0. Reaction and braking budgets are assumptions. No clinical or physical safety claim.
 
-Pose explorer and paired experiment
-https://github.com/prohle/surggate-rt/blob/main/docs/pose-study.md
-
-Offline challenge and methods
-https://github.com/prohle/surggate-rt/blob/main/docs/decision-lab.md
-
-Source and instructions
+Source and replay instructions
 https://github.com/prohle/surggate-rt
+https://github.com/prohle/surggate-rt/blob/main/docs/leases.md
 
-Hands-on QNX codelab
+QNX codelab
 https://github.com/prohle/surggate-rt/blob/main/docs/codelab.md
-
-Recorded kernel events
-https://github.com/prohle/surggate-rt/blob/main/evidence/qnx/trace.txt
 
 QNX Global Hackathon · Robotics & Medical

@@ -79,6 +79,8 @@ if [[ ${QNX_LEASE:-0} == 1 ]]; then
     scp "${opts[@]}" -O -P "$port" "$out"/{sg,cases.txt} qnx/lease/guest.sh "$guest:$dir/"
     remote "chmod 755 $dir/sg && sh $dir/guest.sh $dir" >"$out/events.txt" 2>"$out/guest.err"
     grep -E '^(CONFIG|RESULT)' "$out/events.txt"
+    python3 evaluation/leases.py --run "$out" >"$out/report.json"
+    echo "Independently checked report in $out/report.json"
     exit 0
 fi
 scp "${opts[@]}" -O -P "$port" "$bin"/surggate_{rt,supervisor} "$guest:$dir/"

@@ -1,31 +1,34 @@
-# SurgGate-RT | A 27.881 ms stop left a command held for 38.509 ms
+# SurgGate-RT | When a heartbeat outlives a command
 
-**Robotics & Medical** · QNX 8.0 x86_64 on QEMU · QNX SDP 8.0 · qcc gcc_ntox86_64
+**Robotics & Medical · QNX 8.0 x86-64 on QEMU · QNX SDP 8.0 · qcc**
 
-## Would you release this command?
+[Try the command lab](https://prohle.github.io/surggate-rt/lease-lab.html) · [Reproduce it on QNX](https://github.com/prohle/surggate-rt/blob/main/docs/codelab.md)
 
-A simulated catheter controller freezes. The watchdog stops the actuator within 30 ms of injection. Did the last accepted tip position keep its 2 mm clearance?
+## The stop looked fast enough
 
-The [QNX trace](https://github.com/prohle/surggate-rt/blob/main/evidence/timeline/FREEZE.txt) gives us three timestamps on one guest clock. The command was already **10.628 ms old** when we froze the process. Add **27.881 ms** until the stop and the point was held for **38.509 ms**. At twice the modeled speed, the [independent reconstruction](https://github.com/prohle/surggate-rt/blob/main/evaluation/check_timeline.py) shows clearance was **at most 1.748157 mm** one microsecond before that stop. The 30 ms calculation ended too soon.
+Our simulated catheter controller froze. The watchdog stopped the actuator **27.881 ms** after injection. We had checked clearance for 30 ms. Why did the tip miss its 2 mm margin?
 
-[Open the fault timeline](https://prohle.github.io/surggate-rt/hold-lab.html#timeline) and compare the two elapsed times on the same event. Then try [Pose explorer](https://prohle.github.io/surggate-rt/hold-lab.html#poses), insertion 0 mm, frame 9. Would you hold or release it? The [lab homepage](https://prohle.github.io/surggate-rt/) also offers both experiments as offline downloads.
+The [guest trace](https://github.com/prohle/surggate-rt/blob/main/evidence/timeline/FREEZE.txt) showed that the last command was already 10.628 ms old when the fault started. The moving model kept advancing for a total hold of **38.509 ms**. Checking the heartbeat alone answered the wrong question.
 
-## Who stopped and rearmed the actuator?
+## Give each command an expiry
 
-Only progress through the [QNX control loop](https://github.com/prohle/surggate-rt/blob/main/qnx/src/surggate_rt.c) renews the heartbeat with MsgSendPulse. The [supervisor](https://github.com/prohle/surggate-rt/blob/main/qnx/src/surggate_supervisor.c) receives pulses, owns the simulated actuator, sets ESTOP and starts a replacement. In the recorded freeze, PID 815128 was replaced by 892951. Two commands were held. The third verified command restored RUN. The [recovery check](https://github.com/prohle/surggate-rt/blob/main/evaluation/check_timeline.py) requires another 60 RUN replies over at least half a second with no additional trip.
+We built a QNX fault lab for engineers deciding whether to release robot control software for further bench testing. Each command carries its sequence, joint vector, monotonic acceptance time and a geometric expiry. The [controller](https://github.com/prohle/surggate-rt/blob/main/qnx/lease/controller.c) sends the offer synchronously. A [separate supervisor](https://github.com/prohle/surggate-rt/blob/main/qnx/lease/supervisor.c) checks the sender and sequence, reconstructs the tip and recomputes the horizon. A fresh heartbeat cannot extend the geometry deadline.
 
-A watchdog trip alone cannot distinguish a process freeze from a loop stall. We use separate probe and kernel events. An [earlier interrupted run](https://github.com/prohle/surggate-rt/tree/main/evidence/timeline/interrupted) shows why the first RUN reply alone is a weak recovery test.
+QNX MsgSend, MsgReceive and MsgReply make the supervisor responsible for the grant. Kernel timer pulses let it withdraw authority when the controller cannot run. A replacement must earn permission again.
 
-## How we checked the answer
+## Freeze the same command
 
-The independent [checker](https://github.com/prohle/surggate-rt/blob/main/evaluation/check_sweep.py) reconstructs the tip from the returned joint commands. It tests clearance against the modeled motion between samples. That lets robotics engineers examine a proposed command even if the controller reports success.
+We replayed the same four joint vectors in two fresh controllers. Both requested a freeze 11 ms after acceptance. The actual offsets were 11.926 and 11.228 ms. In these [two guest recordings](https://github.com/prohle/surggate-rt/blob/main/evidence/leases/release/events.txt), the outcomes differed.
 
-We asked how to keep the margin for an entire beat without steering unnecessarily far from the operator’s request. Our first design reserves a sphere for motion in every direction. The second builds a capsule around the known path of the simulated target.
+- **Heartbeat only** stopped at a command age of **42.847 ms**. The model showed at most 1.511 mm clearance just before revocation.
+- **Heartbeat plus lease** stopped at **27.062 ms**. The independently checked lower bound stayed above 2.353 mm through the assumed stopping interval.
 
-We sent [1,152 different poses](https://github.com/prohle/surggate-rt/blob/main/docs/pose-study.md) to each QNX build in identical order. The sphere held 208 requests. The capsule held 21. On the 944 requests both accepted, the capsule reduced mean tip correction by at least **69.82%**. An independent checker reconstructed the tips from the returned joints and bounded clearance across the whole simulated beat. Both designs exceeded the 2 mm requirement on every accepted point. The capsule depends on the target staying on the modeled path.
+The simulated point had a 34 ms verified horizon. We reserved 5 ms for reaction and 3 ms for braking. The supervisor acted 1.062 ms after the 26 ms deadline. We include that delay in the check. These observations do not guarantee future timing.
 
-## What engineers can verify
+## Give another engineer the evidence
 
-SurgGate-RT is a fault lab for robot control software. It checks whether the last verified command stays within a simulated clearance envelope during a stall and records who stops and rearms the actuator. The case uses a synthetic target driven by ModularCirc ventricular volume. The calculation assumes a fixed tip and a specific trajectory. We have no physical, clinical or user-time validation.
+In the [lab](https://prohle.github.io/surggate-rt/lease-lab.html), choose **Inspect** and follow the new PID through two holds, RUN and 60 more RUN replies. Try **Blind review**. A missing heartbeat alone cannot distinguish a process freeze from a loop stall. Sometimes the correct conclusion is insufficient evidence.
 
-[Reproduce the experiment on QNX](https://github.com/prohle/surggate-rt/blob/main/docs/codelab.md) · [Inspect the trace](https://prohle.github.io/surggate-rt/trace-lab.html) · [Source](https://github.com/prohle/surggate-rt)
+Export the report and run the [independent Python verifier](https://github.com/prohle/surggate-rt/blob/main/evaluation/leases.py). It rebuilds tip positions from joints and checks motion between samples. The report retains three pilot recovery failures. We changed an unsuitable recovery pose, kept the limits, and completed all 20 revised recovery sequences across idle and loaded guests. An earlier Studio watchdog trip remains [unexplained](https://github.com/prohle/surggate-rt/tree/0e8f1d5119635488857cabbe1abd3d7ef01e81db/evidence/release-8c836e5).
+
+The [separate pose explorer](https://prohle.github.io/surggate-rt/hold-lab.html#poses) compares two policies on 1,152 identical requests. The lease experiment uses a scripted source, a simulated actuator and synthetic motion derived from ModularCirc or a bounded linear envelope. Physical stopping, clinical safety and developer time savings remain unvalidated.

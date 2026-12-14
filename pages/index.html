@@ -9,11 +9,12 @@
 <h1>A 27.881 ms stop.<br>A 38.509 ms command hold.</h1>
 <p>The last command was already 10.628 ms old when the controller froze. Did the simulated catheter tip still clear the moving artery opening by 2 mm?</p>
 <nav aria-label="Experiments">
+<a href="lease-lab.html" style="grid-column:1/-1;border-color:#75edd3">Test the fix · command leases →<span>Replay the same four commands. Compare 42.847 ms with 27.062 ms at revocation, try a blind diagnosis and export a release report.</span></a>
 <a href="hold-lab.html#timeline">Reconstruct the freeze →<span>Start with three timestamps on one guest clock. Check the modeled margin at the end of the hold.</span></a>
 <a href="hold-lab.html#poses">Compare 1,152 decisions →<span>Inspect frame 9 at 0 mm insertion. Why did one geometry hold the command while the other released it?</span></a>
 <a href="hold-lab.html#challenge">Try the 35 ms challenge →<span>Predict the outcome, then change the hold duration or the modeled heart rate.</span></a>
 <a href="trace-lab.html">Follow the kernel trace →<span>Inspect a separate recorded fault, the supervisor’s response and the replacement process.</span></a>
 </nav>
-<footer>Recorded guest data and simulated anatomy. No physical or clinical validation.<p>Save these files for offline use &nbsp; <a download href="hold-lab.html">Decision lab</a> · <a download href="trace-lab.html">Trace lab</a></p>
+<footer>Recorded guest data and simulated anatomy. No physical or clinical validation.<p>Save these files for offline use &nbsp; <a download href="lease-lab.html">Lease lab</a> · <a download href="hold-lab.html">Decision lab</a> · <a download href="trace-lab.html">Trace lab</a></p>
 <a href="https://github.com/prohle/surggate-rt/blob/main/docs/codelab.md">Reproduce on QNX</a> · <a href="https://github.com/prohle/surggate-rt">Source and evidence</a></footer>
 </main></html>

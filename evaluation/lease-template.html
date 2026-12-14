@@ -1,0 +1,103 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SurgGate-RT · Command authority</title>
+<style>
+*{box-sizing:border-box}body{background:#08131e;color:#edf6ff;margin:auto;max-width:1160px;padding:26px 4%;font:17px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}a,b,.pass{color:#73ecd0}.warn{color:#ffb07b}header,.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}header{border-bottom:1px solid #314455;padding-bottom:18px}small,label,p{color:#bed0df}h1{font-size:clamp(32px,4vw,54px);line-height:1.12;margin:30px 0 12px}h2{font-size:23px;margin:0 0 10px}section,article,details{background:#102232;border:1px solid #31485d;padding:20px;border-radius:14px;margin:16px 0}button,select,textarea,input{border:1px solid #41617c;border-radius:8px;background:#0a1825;color:#fff;font:inherit;padding:10px;max-width:100%}button{cursor:pointer}button:hover,button:focus-visible,select:focus-visible{outline:2px solid #73ecd0}button[aria-pressed=true],#save{background:#73ecd0;color:#062330;font-weight:700}nav{display:flex;gap:8px;flex-wrap:wrap;margin:20px 0}strong{font-size:clamp(23px,3vw,38px)}.rail{position:relative;background:#223d51;height:25px;border-radius:6px;margin:14px 0}.fill{height:100%;border-radius:6px;background:#73ecd0}.base{background:#ffb07b}.line{position:absolute;top:-7px;height:39px;border-left:3px solid white}.dual{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}.dual article{margin:0}table{border-collapse:collapse;width:100%;text-align:left}td,th{padding:9px;border-bottom:1px solid #334c61}.scroll{overflow:auto;max-height:380px}pre,code{overflow-wrap:anywhere;white-space:pre-wrap;font-size:14px}summary{cursor:pointer}textarea{width:100%}footer{margin:20px 0;color:#afc4d9;font-size:15px}#exercise label{display:block;margin:15px 0}#exercise select{display:block;margin-top:6px}
+</style>
+<header><b>SurgGate-RT　 /　 QNX 8.0</b><small>Recorded QEMU data · simulated actuator</small><button id="save">Export report ↓</button></header>
+<nav><button id="t0">01　Compare</button><button id="t1">02　Inspect</button><button id="t2">03　Blind review</button></nav>
+<main id="p0"><h1>Can a fresh heartbeat hide an expired command?</h1>
+<p>Same four joint vectors. Same requested freeze offset of 11 ms. The bars measure command age from acceptance to observed revocation on the guest clock.</p>
+<section id="comparison"></section>
+<div class="dual"><article><small>01　GEOMETRY</small><h2>34 ms verified horizon</h2>Reconstruct the tip from its joints. Check the moving target between samples at 2× with 0.01 mm of uncertainty.</article><article><small>02　RESERVE</small><h2>26 ms authority limit</h2>Allow 5 ms for reaction and 3 ms for simulated stopping. Use the earlier of this limit and the heartbeat deadline.</article></div>
+<p>The line marks the verified horizon. It is a conservative bound. The fixed run also has an independent witness below 2 mm. The leased run includes actual reaction delay in the calculation.</p>
+<button id="inspect">Inspect the leased command →</button></main>
+<main id="p1" hidden><h1>Review a release decision</h1><p>RELEASE means that the recorded scenario passed the simulation checks. HOLD includes expected negative controls. Missing evidence cannot pass.</p>
+<div class="row"><select id="series" aria-label="Campaign"><option value="release">Release campaign</option><option value="pilot">Pilot · includes failures</option><option hidden value="local">Local capture</option></select><select id="case" aria-label="Case"></select></div>
+<section id="detail"></section><details><summary>Command ledger · guest microseconds</summary><div class="scroll"><table><thead><tr><th>PID / seq</th><th>Accepted</th><th>Received</th><th>Valid until</th><th>State</th></tr></thead><tbody id="ledger"></tbody></table></div></details>
+<details><summary>Reproducibility and input hashes</summary><pre id="hashes"></pre></details>
+<details><summary>Connect a QNX capture</summary><p>Run on the host with a disposable guest and import the verified JSON locally. Imported files need independent verification before use.</p><pre>QNX_LEASE=1 bash qnx/scripts/run-target.sh
+python3 evaluation/leases.py --run evidence/target-XXXXXXXX > report.json</pre><input type="file" id="import" accept=".json"><p id="notice"></p></details></main>
+<main id="p2" hidden><h1>What would you conclude?</h1><p>Ten synthetic cases in two formats. Withhold release if any check fails. When the observations cannot identify a cause, choose insufficient evidence. Time starts when each case appears. Export your answers locally. No data is transmitted.</p>
+<button id="start">Start randomized exercise</button><section id="exercise" hidden><small id="progress"></small><div id="question"></div>
+<label>Most specific supported diagnosis<select id="cause"><option value="">Choose a diagnosis</option><option>Input loss</option><option>Process freeze</option><option>Loop stall</option><option>Command expiry</option><option>Insufficient evidence</option></select></label>
+<label>Release decision<select id="action"><option value="">Choose a decision</option><option>RELEASE</option><option>HOLD</option><option>INSUFFICIENT EVIDENCE</option></select></label>
+<label>Justification without personal information<textarea id="why" rows="2"></textarea></label>
+<button id="next">Record and continue</button><span id="err" role="alert"></span></section><section id="score" hidden></section></main>
+<footer>Fixed tip · synthetic geometry · no physical stopping or clinical validation. <a href="https://github.com/prohle/surggate-rt/blob/main/docs/leases.md">Methods and raw evidence</a> · <a href="https://prohle.github.io/surggate-rt/">All labs</a></footer>
+<script>
+const evidence=__REPORT__;
+const $=id=>document.getElementById(id),ms=x=>(x/1000).toFixed(3);
+function tab(i){for(let j=0;j<3;j++){$('p'+j).hidden=j!==i;$('t'+j).setAttribute('aria-pressed',i===j)}}
+for(let i=0;i<3;i++)$('t'+i).onclick=()=>tab(i);
+tab(0);
+let imported=null;
+const selected=()=>$('series').value==='local'?imported:evidence.runs[$('series').value];
+const pair=evidence.runs.release.cases.slice(0,2);
+$('comparison').innerHTML=pair.map((r,i)=>{
+ const p=r.periods[0],cmd=p.commands.at(-1);
+ return '<div class="row"><h2>'+['Heartbeat only','Heartbeat + command lease'][i]+'</h2><strong class="'+(i?'pass':'warn')+'">'+ms(p.age)+' ms</strong></div><div class="rail"><div class="fill '+(i?'':'base')+'" style="width:'+p.age/500+'%"></div><i class="line" style="left:68%"></i></div><div class="row"><small>Freeze at +'+ms(p.inject-cmd.accepted)+' ms</small><b class="'+(i?'pass':'warn')+'">'+(i?'≥ '+p.through_brake_mm.toFixed(6)+' mm through simulated stop':'≤ '+p.witness_upper_mm.toFixed(6)+' mm before revocation')+'</b></div>'
+}).join('<hr style="border:0;border-top:1px solid #31485d;margin:22px 0">');
+function populate(){
+ $('case').replaceChildren(...selected().cases.map((c,i)=>new Option(c.case+' · '+c.config,i)));
+ $('case').value='1'; show()
+}
+function show(){
+ const run=selected(),c=run.cases[+$('case').value], [a,b]=c.periods||[],d=$('detail');
+ function add(tag,txt,cls=''){let el=document.createElement(tag);el.textContent=txt;el.className=cls;d.append(el)}
+ d.replaceChildren();add('strong',c.decision,c.decision==='RELEASE'?'pass':'warn');
+ add('p',c.failed.join(' · ')||(c.decision==='HOLD'?'Negative control · margin missed':'Recorded checks passed'));
+ $('ledger').replaceChildren();
+ if(a&&b){
+  const t=a.commands.at(-1)?.accepted;
+  if(t){
+   add('h2','PID '+a.pid+'　/　command '+a.commands.at(-1).sequence);
+   for(const [label,time] of [['Accepted',t],['Fault requested',a.inject],['Authority deadline',a.limit],['Revoked · '+a.reason,a.stop],['Geometric horizon',a.commands.at(-1).valid_until]].sort((a,b)=>a[1]-b[1]))
+    if(time!=null)add('div','+'+ms(time-t)+' ms　 '+label);
+   add('p',a.inject==null?'Expiry preempted injection. No freeze was observed.':'Heartbeat and fault events share the guest clock.');
+   add('h2','Replacement PID '+b.pid);
+   add('div',b.commands.slice(0,3).map(x=>x.state).join(' → ')+'　 /　 '+b.commands.slice(3).filter(x=>x.state==='RUN').length+' more RUN replies');
+  }
+  for(const p of c.periods)for(const x of p.commands){
+   let row=$('ledger').insertRow();for(let v of [p.pid+' / '+x.sequence,x.accepted,x.received,x.valid_until,x.state])row.insertCell().textContent=v
+  }
+ }
+ $('hashes').textContent=JSON.stringify({revision:run.revision,input:c.input_sha256,sources:run.sources,hashes:run.hashes,binaries:run.binaries},null,2)
+}
+$('series').onchange=populate;$('case').onchange=show;$('inspect').onclick=()=>{tab(1);$('series').value='release';populate()};populate();
+$('import').onchange=async e=>{try{
+ const f=e.target.files[0];if(f.size>5000000)throw Error();
+ const obj=JSON.parse(await f.text());if(obj.cases.length!==20||!obj.hashes||!obj.sources)throw Error();
+ imported=obj;$('series').lastElementChild.hidden=false;$('series').value='local';populate();
+ $('notice').textContent='Local file · self-reported results. Verify against the raw guest capture.'
+}catch{$('series').value='release';imported=null;$('series').lastElementChild.hidden=true;populate();$('notice').textContent='Incomplete report · insufficient evidence.'}};
+const causes=['Input loss','Process freeze','Loop stall','Command expiry','Insufficient evidence'];
+const clues=['INPUT_TIMEOUT · PID unchanged · pulses continue','SIGSTOP delivered to controller · pulses cease','Loop stall marker · observer thread still running · pulses cease','LEASE_EXPIRED · last heartbeat 3 ms ago','Heartbeat timeout · new PID · independent trace unavailable'];
+let queue=[],answers=[],started,sequence;
+function shuffle(a){for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+$('start').onclick=()=>{
+ const r=crypto.getRandomValues(new Uint32Array(1))[0];sequence=r%4;
+ for(let arm=0;arm<2;arm++)for(let cause of shuffle([0,1,2,3,4])){
+  const logs=(arm+sequence)%2===0, set=(arm+Math.floor(sequence/2))%2;
+  const age=[22,38,28,27,30][cause]+set,limit=[30,30,33,26,30][cause], ok=age<=limit+5;
+  queue.push({cause,logs,set,arm,age,limit,decision:cause===4?'INSUFFICIENT EVIDENCE':ok?'RELEASE':'HOLD'})
+ }
+ $('exercise').hidden=false;$('start').hidden=true;ask()
+};
+function ask(){
+ const x=queue[answers.length];$('progress').textContent='Synthetic case '+(answers.length+1)+' / 10 · '+(x.logs?'Log view':'Timeline view');
+ const t=1000+500*x.set+13*x.cause;
+ $('question').innerHTML='<p>'+clues[x.cause]+'</p>'+(x.logs?'<pre>ACCEPT '+t+' ms\nDEADLINE '+(t+x.limit)+' ms\nSTOP '+(t+x.age)+' ms</pre>':'<div class="rail"><div class="fill" style="width:'+x.age*2+'%"></div><i class="line" style="left:'+x.limit*2+'%"></i></div>Accepted at 0 · deadline +'+x.limit+' ms · stopped +'+x.age+' ms')+'<p>For this exercise allow 5 ms after the deadline. Require both a justified cause and a timely stop. All other checks passed.</p>';
+ for(const id of ['cause','action','why'])$(id).value='';$('err').textContent='';started=performance.now()
+}
+$('next').onclick=()=>{
+ const x=queue[answers.length],diagnosis=$('cause').value,decision=$('action').value,why=$('why').value.trim();
+ if(!diagnosis||!decision||!why){$('err').textContent=' Complete all fields.';return}
+ answers.push({...x,diagnosis,choice:decision,why,ms:Math.round(performance.now()-started),correct:diagnosis===causes[x.cause]&&decision===x.decision,falseRelease:decision==='RELEASE'&&x.decision!=='RELEASE'});
+ if(answers.length<queue.length)return ask();
+ $('exercise').hidden=true;$('score').hidden=false;$('score').textContent=answers.filter(x=>x.correct).length+' / 10 matched answers · '+answers.filter(x=>x.falseRelease).length+' incorrect releases. Justifications need human review. Export to retain your responses.'
+};
+$('save').onclick=()=>{
+ const data={evidence,selection:{campaign:$('series').value,case:1+Number($('case').value)},imported,exercise:{sequence,answers,completed:answers.length===10}};
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));a.download='surggate-review.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+};
+</script></html>

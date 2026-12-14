@@ -4,6 +4,12 @@ Build a two-process fault experiment on QNX 8.0. Use actuator state, heartbeat c
 
 [Watch the experiment](media/surggate-qnx.mp4) · [Review the recorded answers](../evidence/qnx/trials.jsonl) · [Controller](../qnx/src/surggate_rt.c) · [Supervisor](../qnx/src/surggate_supervisor.c)
 
+## When does a fresh heartbeat become insufficient?
+
+[Open the lease lab](https://prohle.github.io/surggate-rt/lease-lab.html) and compare the two stops. Under **Inspect**, choose release case 2. Subtract the fourth acceptance timestamp from its expiry. Deduct 8 ms. Compare your deadline with the recorded revocation time. Which delay must you include when checking clearance? Inspect the 60 replies after rearm. Then open pilot case 8 and explain why the sphere withheld a recovery command.
+
+Export the JSON. From the repository root check it with `python3 evaluation/leases.py --verify ~/Downloads/surggate-review.json`. With the prerequisites below, run `QNX_LEASE=1 bash qnx/scripts/run-target.sh` for a fresh campaign. Load its report through **Inspect → Connect a QNX capture**. This run uses a private QNX channel. Studio is a separate TCP experiment. [Check the worked answer, assumptions and recovery failures](leases.md).
+
 ## First decision in under a minute
 
 [Open the lab in your browser](https://prohle.github.io/surggate-rt/hold-lab.html) or download [hold-lab.html](hold-lab.html) with **Download raw file** and open it locally. Select 35 ms at double speed and predict which configuration clears the 2 mm margin. Inspect the limiting command. Switch to 1× and repeat. Under **Fault timeline**, subtract acceptance from stop, then compare with injection to stop. Explain why one trial could miss the simulated margin even though the stop took less than 30 ms from injection.

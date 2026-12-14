@@ -4,6 +4,10 @@
 
 The last verified command was already 10.628 ms old. In this [QNX 8.0 trace](evidence/timeline/FREEZE.txt), the total hold was 38.509 ms. Replaying the moving target against that fixed point showed a margin miss. SurgGate lets robotics engineers catch this kind of timing error before connecting hardware.
 
+**[Try command leases and export a report](https://prohle.github.io/surggate-rt/lease-lab.html)** · [Math, failure records and reproduction](docs/leases.md)
+
+The QNX supervisor now has a separate command-lease experiment. It revokes simulated authority at the earlier of the heartbeat and geometric deadlines. Two fresh controllers replayed the same four commands. The fixed control stopped at a command age of **42.847 ms** and missed the margin. The lease run stopped at **27.062 ms** and retained at least **2.353510 mm** through the assumed braking interval. This is a measured pair in QEMU. The ordinary Studio demo retains its original watchdog for comparison.
+
 **[Reconstruct the freeze](https://prohle.github.io/surggate-rt/hold-lab.html#timeline)** · [Compare 1,152 poses](https://prohle.github.io/surggate-rt/hold-lab.html#poses) · [Inspect the kernel trace](https://prohle.github.io/surggate-rt/trace-lab.html)
 
 **[Download the offline decision lab](docs/hold-lab.html)** with GitHub’s **Download raw file** button and open it in a browser. Try the 35 ms challenge, inspect the fault timeline or choose **04 Pose explorer**. No SDK or web server is required.

@@ -111,3 +111,10 @@ The [official rules](https://qnx.devpost.com/rules) give four criteria equal wei
 ## Geometric command authority
 
 The [predeclared experiment](docs/lease-protocol.md) compares fixed and leased authority on the same archived joint input. Preserve every attempt and validate the supervisor clock, sequence, geometry, revocation and recovery independently. Keep simulation, hardware and user-study claims separate.
+
+- [x] Record the paired QNX run and all 20 pilot and release cases. Check archived joint reconstruction, per-command expiry, stop timing and sustained recovery. Preserve incomplete pilot denial evidence.
+- [x] Add the hosted [release lab](https://prohle.github.io/surggate-rt/lease-lab.html), offline report export, blind crossover exercise, mutation and sanitizer tests, and a negative Studio actuator-writer check.
+- [x] Produce the Mira-narrated 2:59 4K candidate `local/lease4k/SurgGate-4K-master.mp4`. It replaces the age4k cut and remains local pending review.
+- [ ] Recruit independent engineers with consent and evaluate blinded outcomes. No user benefit numbers are claimed.
+- [ ] Obtain a supported physical board and independent stop instrumentation. The AArch64 cross-build alone cannot validate execution or physical stopping.
+- [ ] Resolve historical unattributed disconnects, exit code 2 and the extra Studio trip if additional diagnostics become available. See [limits and evidence](docs/leases.md).
