@@ -27,3 +27,8 @@ jobs:
         run: python evaluation/check_evidence.py
       - name: Verify offline trace lab against recorded kernel events
         run: python evaluation/build_trace_viewer.py --check
+      - name: Certify continuous held-command clearance and exercise rejection cases
+        run: |
+          python evaluation/certify_commands.py --check
+          python evaluation/certify_commands.py evidence/commands/repeat --check
+          python evaluation/test_certificate.py

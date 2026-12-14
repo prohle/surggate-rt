@@ -1,0 +1,50 @@
+{
+  "csv_sha256": "bbc4cc7cd3d98cee398d5ed8e6616361c73e88bcfa7bcaabd8bcd0321a762106",
+  "double_speed_gain_lower_mm": "1.315877",
+  "control": {
+    "sha256": "02887561631f66d665a6898b77364c0aa7092461eaffbc24d0e50b2a7dab13ba",
+    "results": [
+      {
+        "speed": 1,
+        "accepted": 2998,
+        "holds": 2,
+        "sampled_request_misses": 915,
+        "clearance_upper_mm": "3.749848",
+        "clearance_lower_mm": "3.749847",
+        "limiting_frame_zero_based": 506
+      },
+      {
+        "speed": 2,
+        "accepted": 2998,
+        "holds": 2,
+        "sampled_request_misses": 960,
+        "clearance_upper_mm": "2.17685",
+        "clearance_lower_mm": "2.176849",
+        "limiting_frame_zero_based": 503
+      }
+    ]
+  },
+  "prediction": {
+    "sha256": "d704feb3903f7764b94d0a4ea660920532dfe08597a3ee411ebee85df57e2bff",
+    "results": [
+      {
+        "speed": 1,
+        "accepted": 2998,
+        "holds": 2,
+        "sampled_request_misses": 915,
+        "clearance_upper_mm": "3.749848",
+        "clearance_lower_mm": "3.749847",
+        "limiting_frame_zero_based": 506
+      },
+      {
+        "speed": 2,
+        "accepted": 2998,
+        "holds": 2,
+        "sampled_request_misses": 960,
+        "clearance_upper_mm": "3.492728",
+        "clearance_lower_mm": "3.492727",
+        "limiting_frame_zero_based": 501
+      }
+    ]
+  }
+}

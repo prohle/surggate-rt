@@ -59,6 +59,8 @@ Expect QNX 8.0.0, a controller thread at 62f and supervisor threads at 63f. The 
 
 Start with RUN visible. Choose **Introduce drift**, **Request inflation** and **2× replay**. The orange command approaches the target. Look for a nonzero correction and zero inflation on corrected frames. The yellow-orange and green values are 3D distances to the current target surface. The picture is an X–Z projection. The plotted line is schematic.
 
+Run `python3 evaluation/certify_commands.py --check` offline with Python 3.11+. Find the two double-speed minimum intervals. Subtract the upper control endpoint from the lower prediction endpoint. You should obtain a guaranteed improvement of 1.315877 mm for the fixed-tip model. Run `python3 evaluation/certify_commands.py evidence/commands/repeat --check` to compare the second capture. The log hashes change while the bounds agree.
+
 Even a valid corrected point cannot establish safety along the path between points. Read the [30 ms argument](proof.md) for the assumptions. Read [the paired replay results](../README.md#what-ran-on-qnx) to see which metric changes when prediction is disabled.
 
 ## 4. Diagnose three failures

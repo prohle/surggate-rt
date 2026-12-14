@@ -26,6 +26,8 @@ All ten [process freezes](https://github.com/prohle/surggate-rt/blob/main/eviden
 
 In a [6,000-frame replay](https://github.com/prohle/surggate-rt/blob/main/evidence/qnx/replay.json), 1,875 requests missed the simulated margin. An independent Python checker found zero sampled margin misses among 5,996 accepted commands. Four frames were held. With prediction disabled, the geometric allowance still met the margin. At double speed, prediction increased the minimum sampled clearance from 2.177 to 3.493 mm.
 
+A separate [continuous clearance check](https://github.com/prohle/surggate-rt/blob/main/docs/proof.md#continuous-certificate-for-the-actual-returned-commands) covers all 11,992 RUN replies across two 6,000-frame QNX captures. For a fixed tip over 30 ms on the bundled simulated trajectory, the double-speed minimum improved by at least **1.315877 mm** with prediction. Both modes met the 2 mm requirement. Reproduce the bounds with `python3 evaluation/certify_commands.py --check`.
+
 These measurements cover one repeated synthetic cycle and a simulated actuator. The 30 ms argument covers a held command under stated assumptions. Host scheduling can cause extra watchdog trips. QEMU results establish neither a timing guarantee nor clinical safety.
 
 ## Try it

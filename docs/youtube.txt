@@ -1,17 +1,20 @@
 SurgGate-RT | When the controller freezes on QNX 8.0
 
-Can you tell a missing input stream from a frozen controller? In this live QNX 8.0 experiment, a simulated catheter approaches a moving target. Watch the command correction, the inflation interlock and an independent supervisor that can stop the simulated actuator when the controller goes silent.
+Can you tell a missing input stream from a frozen controller? In these recorded QNX 8.0 experiments, a simulated catheter approaches a moving target. Watch the command correction, the inflation interlock and an independent supervisor that can stop the simulated actuator when the controller goes silent.
 
-The lab runs on QEMU x86_64 with QNX SDP 8.0. The video includes English captions and has no audio track. All anatomy, commands and actuator states are simulated. Timings are guest observations. No clinical or physical-device performance is claimed.
+The lab runs on QEMU x86_64 with QNX SDP 8.0. The video combines guest telemetry, dashboard footage and a separate kernel trace with synthetic Mira narration and English captions. The circulation input comes from ModularCirc 0.3.0. All anatomy, commands and actuator states are simulated. Timings are guest observations. No clinical or physical-device performance is claimed.
 
 00:00 What happens when the controller freezes?
-00:13 Scripted drift and the inflation interlock
-00:30 Inside the QNX guest
-00:41 Pausing input without changing the PID
-00:56 Freezing the process and verifying the replacement
-01:08 Stalling only the command loop
-01:21 Reading the recorded kernel trace
-01:38 Prediction on and off, limitations and reproduction
+00:19 Two QNX processes and a simulated heartbeat
+00:41 Drift, command correction and inflation interlock
+01:00 Pause the input and verify recovery
+01:17 Freeze the whole process
+01:29 Stall only the command loop
+01:40 Read the kernel trace
+01:52 Explore the offline trace viewer
+02:01 Twenty recorded freeze trials
+02:13 Replay and prediction results
+02:34 Proving a bound for the simulated trajectory
 
 Source and instructions
 https://github.com/prohle/surggate-rt

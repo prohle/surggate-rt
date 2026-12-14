@@ -41,6 +41,18 @@ sleep 2
 remote "cat /dev/surggate/arm; cat /dev/surggate/actuator; pidin -F '%a %b %p %J %N' | grep -E 'surggate_rt|urggate_supervisor'" | tee "$out/guest.txt"
 grep -Eq '62f .*surggate_rt' "$out/guest.txt"
 grep -Eq '63f .*urggate_supervisor' "$out/guest.txt"
+if [[ ${QNX_CAPTURE:-0} == 1 ]]; then
+    if ! python3 evaluation/capture_commands.py "$out" | tee "$out/requests.txt"; then
+        remote "cat /dev/surggate/arm; cat /dev/surggate/actuator; cat $dir/session.log" > "$out/interrupted.txt" || true
+        echo "Incomplete recording in $out. No certificate issued." >&2
+        exit 1
+    fi
+    sleep 1
+    remote "cat /dev/surggate/arm; cat /dev/surggate/actuator; cat $dir/session.log" > "$out/after.txt"
+    python3 evaluation/certify_commands.py "$out" | tee "$out/certificate.json"
+    echo "Command capture only. Evidence saved in $out"
+    exit 0
+fi
 python3 -m unittest discover -s tests -v 2>&1 | tee "$out/tests.txt"
 python3 tests/test_edge_cases.py 18944 18950 | tee "$out/edges.txt"
 python3 tests/watchdog.py | tee "$out/trials.jsonl"
