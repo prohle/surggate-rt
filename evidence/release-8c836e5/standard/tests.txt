@@ -1,0 +1,13 @@
+test_displacement_certificate (test_replay.ReplayTests.test_displacement_certificate) ... ok
+test_version_and_target_gate (test_replay.ReplayTests.test_version_and_target_gate) ... ok
+test_wrap_and_rate (test_replay.ReplayTests.test_wrap_and_rate) ... ok
+test_live_virtual_fixture_and_balloon_interlock (test_surggate.TestSurgGateRT.test_live_virtual_fixture_and_balloon_interlock) ... ok
+test_mcsharry_ode_and_hemodynamics (test_surggate.TestSurgGateRT.test_mcsharry_ode_and_hemodynamics) ... ok
+test_openigtlink_v2_binary_frame_and_catheter_plant (test_surggate.TestSurgGateRT.test_openigtlink_v2_binary_frame_and_catheter_plant) ... ok
+test_untrusted_ai_tavr_planner_simplex_modes (test_surggate.TestSurgGateRT.test_untrusted_ai_tavr_planner_simplex_modes) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.314s
+
+OK
+Continuous 60 ms displacement upper bound (mm) 3.62232

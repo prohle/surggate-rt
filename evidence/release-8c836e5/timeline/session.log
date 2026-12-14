@@ -1,0 +1,34 @@
+EVT SUPERVISOR_START mono_ms=13043.532 actuator=ESTOP spawn=posix_spawn
+EVT ACTUATOR_RESMGR_READY device=/dev/surggate/actuator prio=63f mono_ms=13051.267
+EVT PULSE_WATCHDOG_READY chid=2 prio=63f timeout_ms=30.0 mono_ms=13052.783
+EVT CONTROL_PORT_READY port=18950 mono_ms=13054.519
+EVT SPAWNED pid=737300 via=posix_spawn mono_ms=13056.416
+[ctrl] [SurgGate-RT] QNX 8.0 Resource Manager attached at /dev/surggate/arm
+[ctrl] [SurgGate-RT QNX 8.0] Private SG frame Steerable-TAVR Gate listening on :18944
+[ctrl] EVT CONTROLLER_START mono_ms=13070.402
+[ctrl] EVT FIRST_VALID_FRAME mono_ms=15962.256
+[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=15982.547
+EVT FAULT_INJECT=STALL mono_ms=15997.917
+[ctrl] EVT LOOP_STALLED mono_ms=15999.527
+EVT WATCHDOG_TIMEOUT gap_ms=33.413 pulses=240 mono_ms=16018.431
+EVT ACTUATOR_STATE=ESTOP reason=WATCHDOG mono_ms=16020.983
+EVT EXIT_DETECTED sig=9 mono_ms=16026.419
+EVT RESPAWN n=1 mono_ms=16080.592
+EVT SPAWNED pid=806932 via=posix_spawn mono_ms=16094.738
+[ctrl] [SurgGate-RT] QNX 8.0 Resource Manager attached at /dev/surggate/arm
+[ctrl] [SurgGate-RT QNX 8.0] Private SG frame Steerable-TAVR Gate listening on :18944
+[ctrl] EVT CONTROLLER_START mono_ms=16124.310
+[ctrl] EVT FIRST_VALID_FRAME mono_ms=16145.760
+[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=16157.090
+[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=19557.533
+EVT FAULT_INJECT=SIGSTOP sig=19 mono_ms=19574.152
+EVT WATCHDOG_TIMEOUT gap_ms=34.351 pulses=523 mono_ms=19607.145
+EVT ACTUATOR_STATE=ESTOP reason=WATCHDOG mono_ms=19609.694
+EVT EXIT_DETECTED sig=9 mono_ms=19615.676
+EVT RESPAWN n=2 mono_ms=19673.341
+EVT SPAWNED pid=876564 via=posix_spawn mono_ms=19679.996
+[ctrl] [SurgGate-RT] QNX 8.0 Resource Manager attached at /dev/surggate/arm
+[ctrl] [SurgGate-RT QNX 8.0] Private SG frame Steerable-TAVR Gate listening on :18944
+[ctrl] EVT CONTROLLER_START mono_ms=19708.245
+[ctrl] EVT FIRST_VALID_FRAME mono_ms=19728.634
+[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=19740.609

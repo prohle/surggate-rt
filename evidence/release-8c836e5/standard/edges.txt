@@ -1,0 +1,18 @@
+  [PASS] NaN input guard + ESTOP clamp          actuator=ESTOP estop=1
+  [PASS] Inf input guard + ESTOP clamp          actuator=ESTOP estop=1
+  [PASS] dist==0 singularity (+Z retract)       clearance=2.001006485mm post_fault_f1=ESTOP
+  [PASS] Truncated frame survival               frames=10
+  [PASS] Malformed resets verification          two holds then RUN
+  [PASS] Invalid IGTL + 3-frame verified RUN    actuator=RUN frames=13
+  [PASS] Persistent IGTL session (25 frames)    streamed=25/25 on 1 socket
+  [PASS] Arrhythmia 72->165 BPM                 min_clearance=2.001031647mm (>= 2.0)
+  [PASS] Ostium jump (measured binds)           binding=measured dist_to_measured=10.20mm; predicted-only=5.29mm (<6)
+  [PASS] Stale gap resets predictor             stale_resets 7 -> 8
+  [PASS] Verified before deployment             RUN
+  [PASS] Balloon deployment interlock           off_axis=0.0atm (inhibited) coaxial=6.0atm
+  [PASS] Input timeout requires new verification ESTOP
+  [PASS] Fixture off stays observation only     ESTOP
+  [PASS] Replay expires before transport timeout 80 ms gap
+  [PASS] RUN to watchdog stop and verified recovery {'mode': 'FREEZE', 'old_pid': 737300, 'before': 'RUN', 'stopped': 'ESTOP', 'reason': 'WATCHDOG_PULSE_TIMEOUT', 'new_pid': 798740, 'frames': ['ESTOP', 'ESTOP', 'RUN'], 'after': 'RUN', 'trips': 1, 'estop_ms': 29.922}
+
+[18944] 16/16 PASSED

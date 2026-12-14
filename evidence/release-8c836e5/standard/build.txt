@@ -1,0 +1,4 @@
+mkdir -p build/qnx_x86_64
+qcc -Vgcc_ntox86_64 -O2 -Wall -Wextra -o build/qnx_x86_64/surggate_rt src/surggate_rt.c -Vgcc_ntox86_64 -lsocket -lm
+qcc -Vgcc_ntox86_64 -O2 -Wall -Wextra -o build/qnx_x86_64/surggate_supervisor src/surggate_supervisor.c -Vgcc_ntox86_64 -lsocket -lm
+qcc -Vgcc_ntox86_64 -O2 -Wall -Wextra -o build/qnx_x86_64/rt_jitter_bench src/rt_jitter_bench.c -Vgcc_ntox86_64 -lm
