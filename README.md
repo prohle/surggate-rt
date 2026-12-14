@@ -8,6 +8,8 @@ The last verified command was already 10.628 ms old. In this [QNX 8.0 trace](evi
 
 [![Explore the 1,152 QNX requests and compare sphere and capsule decisions](docs/media/pose-explorer.png)](docs/hold-lab.html)
 
+**[From QEMU to a board](docs/hardware.md)** · We cross-compiled the controller and supervisor for 64-bit Arm with QNX SDP 8.0. Raspberry Pi 5 and NXP i.MX 8M Plus EVK are candidates for an isolated replay test. All runtime evidence comes from QEMU. Physical integration remains untested.
+
 ### Which command would you release?
 
 Two optional QNX builds protect a fixed point across the whole simulated beat. A sphere leaves room for motion in every direction. A capsule uses the known line of travel. We sent the same 1,152 different requests to each guest, including an inflation request on every frame.

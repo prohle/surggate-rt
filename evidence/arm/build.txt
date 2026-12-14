@@ -1,0 +1,19 @@
+QNX SDP 8.0 | qcc -Vgcc_ntoaarch64le | compile and ELF checks only
+707f5b8ce27aafd567ef8f43c163c686ff29788ad769ddab8e9b337d4f6800ff  Makefile
+bed9bd689e2594915ae35d98dbc47e16067888220cb2896861ec0d000b88d303  src/rt_jitter_bench.c
+73a819a386b87b4d710ed3897666b762c3a6eb7767ea523216b929e69ecef8a9  src/surggate_rt.c
+cf94f527ad545e7cfc43b8824700a8c898473626bfb0eb9a7788fe13d3eb1653  src/surggate_supervisor.c
+65e05ddf6934cae4dce9d2b53b8a082a5511e5a226a022af8a0bb9ea7c40eebd  cycle.patch
+2f29db4d0b7390f7c7b09d7c0e4578c624a26c63921feddbd50f17fea33ce5c6  capsule.patch
+baseline
+  surggate_rt | AArch64 | /usr/lib/ldqnx-64.so.2 | [libsocket.so.4] [libm.so.3] [libc.so.6] [libgcc_s.so.1]
+  surggate_supervisor | AArch64 | /usr/lib/ldqnx-64.so.2 | [libsocket.so.4] [libm.so.3] [libc.so.6] [libgcc_s.so.1]
+  rt_jitter_bench | AArch64 | /usr/lib/ldqnx-64.so.2 | [libm.so.3] [libc.so.6] [libgcc_s.so.1]
+cycle
+  surggate_rt | AArch64 | /usr/lib/ldqnx-64.so.2 | [libsocket.so.4] [libm.so.3] [libc.so.6] [libgcc_s.so.1]
+  surggate_supervisor | AArch64 | /usr/lib/ldqnx-64.so.2 | [libsocket.so.4] [libm.so.3] [libc.so.6] [libgcc_s.so.1]
+  rt_jitter_bench | AArch64 | /usr/lib/ldqnx-64.so.2 | [libm.so.3] [libc.so.6] [libgcc_s.so.1]
+capsule
+  surggate_rt | AArch64 | /usr/lib/ldqnx-64.so.2 | [libsocket.so.4] [libm.so.3] [libc.so.6] [libgcc_s.so.1]
+  surggate_supervisor | AArch64 | /usr/lib/ldqnx-64.so.2 | [libsocket.so.4] [libm.so.3] [libc.so.6] [libgcc_s.so.1]
+  rt_jitter_bench | AArch64 | /usr/lib/ldqnx-64.so.2 | [libm.so.3] [libc.so.6] [libgcc_s.so.1]

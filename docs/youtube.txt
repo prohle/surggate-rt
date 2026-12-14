@@ -9,13 +9,16 @@ The lab runs on QEMU x86_64 with QNX SDP 8.0. The video combines guest telemetry
 00:37 Correcting drift and blocking inflation
 00:56 Input silence and verified recovery
 01:09 Freezing the process
-01:22 When a second thread keeps running
-01:37 The age of the last command
-01:49 Twenty trials and a follow-up failure
-02:04 The 35 ms challenge
-02:23 Two shapes for a moving target
-02:34 Inspecting 1,152 different poses
-02:44 Correction and clearance tradeoffs
+01:21 When a second thread keeps running
+01:31 The age of the last command
+01:44 Twenty trials and a follow-up failure
+01:59 Two shapes for a moving target
+02:10 Inspecting 1,152 poses and comparing corrections
+02:31 Arm builds and candidate boards
+02:41 First bench test with motion disabled
+
+Hardware requirements and Arm build evidence
+https://github.com/prohle/surggate-rt/blob/main/docs/hardware.md
 
 Pose explorer and paired experiment
 https://github.com/prohle/surggate-rt/blob/main/docs/pose-study.md

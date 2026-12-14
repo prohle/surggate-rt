@@ -78,5 +78,12 @@ The [official rules](https://qnx.devpost.com/rules) give four criteria equal wei
 - [x] Innovation. Compare the two whole-cycle policies with identical 1,152-pose input streams. Separate shared decisions from extra acceptances and account for all holds.
 - [x] Design. Add an offline pose explorer, test all cells at 390 and 1440 px, and display the capsule in Studio.
 - [x] Impact. Provide a repeatable engineering exercise with measured correction and full-cycle clearance. Independent usability, physical testing and clinical validation remain outside these results.
-- [x] Update the 2:59 narration, captions, video, tutorial and submission story. The current local review master is `local/judges4k/SurgGate-4K-master.mp4`. It supersedes both earlier review cuts.
+- [x] Update the 2:59 narration, captions, video, tutorial and submission story. The previous review master was `local/judges4k/SurgGate-4K-master.mp4`. It supersedes both earlier review cuts.
 - [ ] Complete the publication and entrant-controlled release gates above. No competitor scores or reliable win probability are available.
+
+## Hardware readiness in the demo
+
+- [x] Cross-compile the baseline, sphere and capsule versions for QNX 8.0 Arm64. Record [ELF checks](evidence/arm/build.txt) separately from x86-64 QEMU results.
+- [x] Show candidate boards at 2:31 and the isolated bench test at 2:41. Link the [requirements and remaining work](docs/hardware.md) from the submission.
+- [x] Revise the narration, captions and chapters. The current review master is `local/hardware4k/SurgGate-4K-master.mp4`. It supersedes the judges4k cut. Keep it local pending user review.
+- [ ] Future validation requires a physical board and isolated test equipment. No physical performance claim is part of this submission.

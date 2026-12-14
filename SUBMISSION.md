@@ -8,6 +8,8 @@ A robot that stops responding can leave an engineer guessing. Did the input stre
 
 SurgGate-RT gives robotics developers a repeatable way to tell those failures apart before they connect hardware. We chose a simulated catheter and a moving target because a command that looks acceptable now can lose clearance as the target moves.
 
+**[From QEMU to a board](https://github.com/prohle/surggate-rt/blob/main/docs/hardware.md)** · We cross-compiled the controller and supervisor for 64-bit Arm with QNX SDP 8.0. Raspberry Pi 5 and NXP i.MX 8M Plus EVK are candidates for an isolated replay test. All runtime evidence comes from QEMU. Physical integration remains untested.
+
 ## The experiment that changed our design
 
 A [QNX trace](https://github.com/prohle/surggate-rt/blob/main/evidence/timeline/FREEZE.txt) showed a 27.881 ms response to a process freeze. That looked quick enough for our 30 ms geometric calculation until we measured from the last accepted command. It was already 10.628 ms old at injection. At 38.509 ms, holding that point while the simulated target kept moving missed our 2 mm margin.
