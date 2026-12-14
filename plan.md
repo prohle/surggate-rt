@@ -118,3 +118,12 @@ The [predeclared experiment](docs/lease-protocol.md) compares fixed and leased a
 - [ ] Recruit independent engineers with consent and evaluate blinded outcomes. No user benefit numbers are claimed.
 - [ ] Obtain a supported physical board and independent stop instrumentation. The AArch64 cross-build alone cannot validate execution or physical stopping.
 - [ ] Resolve historical unattributed disconnects, exit code 2 and the extra Studio trip if additional diagnostics become available. See [limits and evidence](docs/leases.md).
+
+## Live authority and external evidence
+
+- [x] Move command expiry into the default Studio TCP path. Retain the fixed control for paired experiments. Publish [two clean runs](docs/live.md) of d40d2af, all three pilots, the rejected writer check, socket diagnostics, offline reconstruction and AArch64 cross-build.
+- [x] Exercise a separate project-authored peer and Studio on QNX. Verify withdrawal and 63 post-fault replies after each of eight cases. Preserve the interrupted pilot without changing thresholds.
+- [x] Add [bench and engineer export checks](docs/external-review.md) and tests for invalid or missing records.
+- [ ] Obtain independent controller captures with implementation provenance. A project-authored peer covers the software interface only.
+- [ ] Collect common-clock independent physical motion records. Retain the assumed 5 ms plus 3 ms reserve until a separate physical analysis is justified.
+- [ ] Collect consented independent crossover results. The historical failure investigations above remain open where the original records lack discriminating events.

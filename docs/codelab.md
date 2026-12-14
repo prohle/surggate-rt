@@ -18,7 +18,7 @@ The [worked solution and native build steps](decision-lab.md) show how to reprod
 
 ## Can you release more commands while keeping the margin?
 
-Open **04 Pose explorer** at 0 mm insertion. Find frame 9. Change insertion and choose a cell marked ×. Compare a post-check failure with a rearming hold. Why are there more holds than failed checks? Look at the two frames following a rejection. Use the [worked comparison](pose-study.md) to reproduce both QNX builds, check the returned joints and explore assumptions. For this exercise, the guest command after setup is `QNX_CAPSULE=1 QNX_SWEEP=1 bash qnx/scripts/run-target.sh --studio`.
+Open **04 Pose explorer** at 0 mm insertion. Find frame 9. Change insertion and choose a cell marked ×. Compare a post-check failure with a rearming hold. Why are there more holds than failed checks? Look at the two frames following a rejection. Use the [worked comparison](pose-study.md) to reproduce both QNX builds, check the returned joints and explore assumptions. For this exercise, the guest command after setup is `QNX_CAPSULE=1 QNX_SWEEP=1 bash qnx/scripts/run-target.sh --archive-studio`.
 
 ## Start with a recorded freeze
 
@@ -55,10 +55,10 @@ If you already have a suitable guest, set QNX_IMAGE to its absolute disk path in
 ## 2. Boot, build and collect evidence
 
 ```sh
-QNX_TRACE=1 bash qnx/scripts/run-target.sh --studio
+bash qnx/scripts/run-target.sh --studio
 ```
 
-Studio applies [the signal routing patch](../qnx/studio-v2.patch) to its own build copy. A dedicated thread waits for the loop-stall request so it cannot asynchronously interrupt the resource manager. The original evidence builds are reproducible without `--studio`.
+Studio applies [signal routing](../qnx/studio-v2.patch) and [live leases](live.md) to its own build copy. A dedicated thread waits for the loop-stall request so it cannot asynchronously interrupt the resource manager. The original evidence builds are reproducible without `--studio`.
 
 Wait for the evidence directory and local Studio URL. This runs the destructive fault experiments **only inside a disposable snapshot**. The three forwarded guest ports bind to loopback. Do not expose them to a network. The host sends private test frames to port 18944 and supervisory commands to 18950. The preflight checks that the guest has no existing SurgGate devices.
 
@@ -67,7 +67,8 @@ Open [Replay lab](http://127.0.0.1:8790/). In a second host terminal, inspect th
 ```sh
 out=$(ls -td evidence/target-* | head -1)
 cat "$out/uname.txt" "$out/guest.txt"
-cat "$out/trials.jsonl"
+cat "$out/live-report.json"
+python3 evaluation/check_live.py "$out"
 sha256sum -c "$out/sha256.txt"
 ```
 
@@ -85,15 +86,15 @@ Even a valid corrected point cannot establish safety along the path between poin
 
 Read the controller PID reported by the supervisor and pulse count before each action. Wait for RUN before the next experiment.
 
-1. Choose **Pause input**. The supervisor should show INPUT_TIMEOUT and ESTOP. The PID stays fixed. Pulse counts advance because the control loop still polls for work. Choose **Resume input** and look for ESTOP → ESTOP → RUN.
-2. Choose **Freeze process**. SIGSTOP suspends the entire controller. The supervisor sees a heartbeat gap, asserts ESTOP, terminates the child and spawns a replacement. Look for an incremented trip count and changed PID. PROCESS_EXIT can replace WATCHDOG_PULSE_TIMEOUT after termination. The dashboard keeps input paused for inspection. Resume it.
+1. Choose **Pause input**. Look for ESTOP from INPUT_TIMEOUT or an earlier LEASE_EXPIRED. The PID stays fixed. Pulse counts advance because the control loop still polls for work. Choose **Resume input** and look for ESTOP → ESTOP → RUN.
+2. Choose **Freeze process**. SIGSTOP suspends the entire controller. Check the previous withdrawal reason and sequence. The lease can expire before the heartbeat timeout terminates the child and starts a replacement. Look for an incremented trip count and changed PID. PROCESS_EXIT can replace WATCHDOG_PULSE_TIMEOUT after termination. The dashboard keeps input paused for inspection. Resume it.
 3. Choose **Stall loop**. A demo signal asks only the command loop to pause. The resource manager thread can still run. Because report_progress belongs to the command loop, pulses cease. Confirm another trip and new PID. Resume input.
 
 In the [fault timeline](https://prohle.github.io/surggate-rt/hold-lab.html#timeline), four SG_PROBE markers during a loop stall show another thread ran in that process. A gap in markers alone cannot establish a freeze. The known SIGSTOP injection identifies the recorded freeze. Studio reads the versioned geometry from the controller reply. Unknown policies suppress the motion overlay.
 
 ### Repeat the recovery test on the Studio build
 
-Run these separately with Studio closed. The first uses the interactive controller build without the browser. The second records independent kernel events on a separate instrumented build.
+Run these separately with Studio closed. The first uses the archived heartbeat-only Studio build without the browser. The second records independent kernel events on a separate instrumented build.
 
 ```bash
 QNX_STUDIO=1 QNX_SOAK=replay-v1 bash qnx/scripts/run-target.sh
@@ -127,7 +128,7 @@ The last pulse preceded the injection. The threshold measures silence since that
 
 ## 6. Finish and troubleshoot
 
-Press Ctrl+C in the runner terminal. The guest snapshot is discarded and evidence stays on the host. For a noninteractive run omit --studio. For a guest without instrumented procnto and tracelogger, omit QNX_TRACE=1.
+Press Ctrl+C in the runner terminal. The guest snapshot is discarded and evidence stays on the host. For unattended live verification use `QNX_LIVE=1 bash qnx/scripts/run-target.sh`. For the archived kernel trace use `QNX_TRACE=1 bash qnx/scripts/run-target.sh --archive-studio` on an instrumented guest.
 
 - If the guest exits, check the printed console log and free the loopback ports. If SSH faults on startup, use the default QEMU CPU configuration in [qemu_run.sh](../qnx/scripts/qemu_run.sh). On the tested host, plain max caused an sshd memory fault. The launcher disables SHA-NI, AVX2 and AES exposure. QNX_CPU overrides this choice.
 - For manual diagnosis run `bash qnx/scripts/qemu_run.sh "$QNX_IMAGE" -snapshot -monitor none` in one terminal. In another, export the same image path and run `bash qnx/scripts/verify.sh`. Use a fresh guest each time. If SSH has crashed, the disposable serial shell workaround tested on the original image is `OPENSSL_ia32cap=0:0 /system/bin/sshd -f /system/etc/ssh/sshd_config`. Verify the image key and root login before deployment.

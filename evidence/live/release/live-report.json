@@ -1,0 +1,91 @@
+{
+  "revision": "d40d2afc6d262147b573bb42d3919c234da0b651",
+  "sha256": {
+    "peer.jsonl": "5171f711a9da045a5385531a16face6bfd34dba0580044afe217f2c3cede9c16",
+    "studio.jsonl": "441631991ec067e9aada6f15ce097983686b15f9a14fe152b266a409bb84c80e",
+    "session.log": "533f5765a84994e5f75f3d9586e9602d614eec0d0453e7ec72ad9afd546b6d28",
+    "authorization.json": "e557e590370773beb0cd8b819bbe39b230f0ec64bdafdda56fbf164cc19e8261",
+    "sha256.txt": "d9ce66a7d302f96782935b3acbd310ccbaacfb3d083b33f2fac54fe0dc5e36ed",
+    "instrumented.txt": "808330cadd838493183c8f2c2eeac9aaf6efa2d259929d2a484bfe7478ada948",
+    "revision.txt": "706c4869c32a8c93895c6c92d3f8328230f902f8e34309d2c64f6c3ffa4fe6a5",
+    "uname.txt": "3e8bc0fa599b8429d85767f7c3be306f0dde68b8b9538b35fa168dae5ff0232e",
+    "guest.txt": "3943ada033052b35201504c7e580a0319ba958ff6a66bb92cebb35a432fff6df"
+  },
+  "commands": 636,
+  "min_horizon_clearance_mm": 2.053408,
+  "withdrawals": [
+    {
+      "mode": "FREEZE",
+      "reason": "LEASE_EXPIRED",
+      "pid": 737300,
+      "seq": 4,
+      "age_us": 26632,
+      "horizon_us": 34000,
+      "deadline_delta_us": 632
+    },
+    {
+      "mode": "STALL",
+      "reason": "LEASE_EXPIRED",
+      "pid": 823316,
+      "seq": 67,
+      "age_us": 26410,
+      "horizon_us": 34000,
+      "deadline_delta_us": 410
+    },
+    {
+      "mode": "CRASH",
+      "reason": "PROCESS_EXIT",
+      "pid": 827412,
+      "seq": 67,
+      "age_us": 7358,
+      "horizon_us": 34000,
+      "deadline_delta_us": -18642
+    },
+    {
+      "mode": "SILENCE",
+      "reason": "INPUT_TIMEOUT",
+      "pid": 835604,
+      "seq": 67,
+      "age_us": 26257,
+      "horizon_us": 60000,
+      "deadline_delta_us": -17635
+    },
+    {
+      "mode": "OFF_MODEL",
+      "reason": "LEASE_DENIED",
+      "pid": 835604,
+      "seq": 134,
+      "age_us": 4535,
+      "horizon_us": 60000,
+      "deadline_delta_us": -25506
+    },
+    {
+      "mode": "MALFORMED",
+      "reason": "BAD_FRAME",
+      "pid": 835604,
+      "seq": 201,
+      "age_us": 5670,
+      "horizon_us": 60000,
+      "deadline_delta_us": -24371
+    },
+    {
+      "mode": "DUPLICATE",
+      "reason": "TIME_DISCONTINUITY",
+      "pid": 835604,
+      "seq": 268,
+      "age_us": 5817,
+      "horizon_us": 60000,
+      "deadline_delta_us": -24233
+    },
+    {
+      "mode": "DISCONNECT",
+      "reason": "DISCONNECT",
+      "pid": 835604,
+      "seq": 335,
+      "age_us": 4925,
+      "horizon_us": 60000,
+      "deadline_delta_us": -26492
+    }
+  ],
+  "scope": "QEMU simulated authority only. Assumed 5 ms reaction and 3 ms braking."
+}

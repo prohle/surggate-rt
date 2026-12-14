@@ -1,0 +1,5 @@
+7081f0d69006d5ec9298b05f21ae62ddf516987b
+ M qnx/scripts/run-target.sh
+ M qnx/scripts/verify.sh
+ M studio/lab.html
+ M studio/server.py

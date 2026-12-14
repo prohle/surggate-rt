@@ -41,4 +41,5 @@ jobs:
         run: |
           python3 evaluation/leases.py --check
           python3 evaluation/test_lease.py
+          python3 evaluation/test_live.py
           bash qnx/lease/check-host.sh

@@ -1,0 +1,1 @@
+{"os":"QNX 8.0","device":"/dev/surggate/actuator","prio":"63f","state":"ESTOP","reason":"SUPERVISOR_BOOT","controller_pid":770066,"hb_pulses":193,"watchdog_trips":0,"watchdog_timeout_ms":30.0}

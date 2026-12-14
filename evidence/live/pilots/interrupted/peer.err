@@ -1,0 +1,10 @@
+Traceback (most recent call last):
+  File "evaluation/live_peer.py", line 109, in <module>
+    run()
+  File "evaluation/live_peer.py", line 99, in run
+    stream(s,f,i,63)
+  File "evaluation/live_peer.py", line 49, in stream
+    require(reply['os']=='QNX 8.0' and reply['lease_seq'] and
+  File "evaluation/live_peer.py", line 20, in require
+    raise ValueError(why)
+ValueError: unexpected rearm

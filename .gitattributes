@@ -11,3 +11,5 @@ Makefile text eol=lf
 *.txt text eol=lf
 *.kev binary
 *.patch text eol=lf
+# Preserve fixed-width pidin output byte for byte for the live report hashes.
+evidence/live/**/guest.txt whitespace=-blank-at-eol

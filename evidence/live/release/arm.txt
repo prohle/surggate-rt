@@ -1,0 +1,4 @@
+/tmp/sglive/surggate_rt: ELF 64-bit LSB pie executable, ARM aarch64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2, BuildID[md5/uuid]=6d5f171959e81933ef31772c639713ac, with debug_info, not stripped
+e405c4740bfe5b0a60ef16711172b7ad3d3388a0bfcf13f5dddaaa398ca2a78b  surggate_rt
+/tmp/sglive/surggate_supervisor: ELF 64-bit LSB pie executable, ARM aarch64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2, BuildID[md5/uuid]=f1ef16115d318fb63d1770c944728691, with debug_info, not stripped
+184af26a591a731b227e1d4adc2250f2a057e18bc569801b8fe9edc6a5cbd513  surggate_supervisor

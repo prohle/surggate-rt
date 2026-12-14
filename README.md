@@ -6,7 +6,7 @@ The last verified command was already 10.628 ms old. In this [QNX 8.0 trace](evi
 
 **[Try command leases and export a report](https://prohle.github.io/surggate-rt/lease-lab.html)** · [Math, failure records and reproduction](docs/leases.md)
 
-The QNX supervisor now has a separate command-lease experiment. It revokes simulated authority at the earlier of the heartbeat and geometric deadlines. Two fresh controllers replayed the same four commands. The fixed control stopped at a command age of **42.847 ms** and missed the margin. The lease run stopped at **27.062 ms** and retained at least **2.353510 mm** through the assumed braking interval. This is a measured pair in QEMU. The ordinary Studio demo retains its original watchdog for comparison.
+The QNX supervisor enforces command leases in Studio and in a paired benchmark. It revokes simulated authority at the earlier of the heartbeat and geometric deadlines. Two fresh controllers replayed the same four commands. The fixed control stopped at a command age of **42.847 ms** and missed the margin. The lease run stopped at **27.062 ms** and retained at least **2.353510 mm** through the assumed braking interval. This is a measured pair in QEMU. Two [live TCP runs](docs/live.md) also checked 636 commands each, including recovery after eight faults. The freeze withdrawals came at 26.632 and 26.877 ms of command age.
 
 **[Reconstruct the freeze](https://prohle.github.io/surggate-rt/hold-lab.html#timeline)** · [Compare 1,152 poses](https://prohle.github.io/surggate-rt/hold-lab.html#poses) · [Inspect the kernel trace](https://prohle.github.io/surggate-rt/trace-lab.html)
 
@@ -42,18 +42,18 @@ Download [trace-lab.html](docs/trace-lab.html) with GitHub’s **Download raw fi
 With an activated QNX SDP 8.0, a prepared SSH-enabled x86_64 guest and Python 3.11+ on Ubuntu, run from this repository.
 
 ```sh
-QNX_TRACE=1 bash qnx/scripts/run-target.sh --studio
+bash qnx/scripts/run-target.sh --studio
 ```
 
-Studio applies [the signal routing patch](qnx/studio.patch) to its own build copy. A dedicated thread waits for the loop-stall request so it cannot asynchronously interrupt the resource manager. The original evidence builds are reproducible without `--studio`.
+Studio applies [signal routing](qnx/studio-v2.patch) and [live lease enforcement](qnx/live/studio.patch) to its own build copy. A dedicated thread waits for the loop-stall request so it cannot asynchronously interrupt the resource manager. The original evidence builds are reproducible without `--studio`.
 
-[Set up the image and toolchain](docs/codelab.md) first. The runner starts a disposable QEMU snapshot, builds with `qcc -Vgcc_ntox86_64`, deploys the binaries, verifies them, then serves [the dashboard](http://127.0.0.1:8790/). Keep the terminal open. Ctrl+C closes the snapshot. Omit `--studio` for unattended verification. Omit `QNX_TRACE=1` for guests without kernel instrumentation.
+[Set up the image and toolchain](docs/codelab.md) first. The runner starts a disposable QEMU snapshot, builds with `qcc -Vgcc_ntox86_64`, deploys the binaries, verifies them, then serves [the dashboard](http://127.0.0.1:8790/). Keep the terminal open. Ctrl+C closes the snapshot. Run `QNX_LIVE=1 bash qnx/scripts/run-target.sh` for unattended live verification. Use `QNX_TRACE=1 bash qnx/scripts/run-target.sh --archive-studio` for the earlier trace exercise.
 
 Choose **Introduce drift**, **Request inflation** and **2× replay**. The orange point shows the request. The green point is reconstructed from the output joints. Compare clearances and check that inflation is blocked on correction. The main dashboard needs no external assets. The optional [3D view](http://127.0.0.1:8790/anatomy) loads third-party browser libraries over the internet.
 
 | Experiment from RUN | What the supervisor observes | What to verify |
 |---|---|---|
-| Pause input | Control loop pulses continue, fresh commands stop | INPUT_TIMEOUT, same PID |
+| Pause input | Control loop pulses continue, fresh commands stop | INPUT_TIMEOUT or earlier geometric expiry, same PID |
 | Freeze process | SIGSTOP suspends all controller threads | Watchdog trip, ESTOP, replacement PID |
 | Stall loop | Main loop pauses while other threads can still run | Same watchdog response |
 | Crash in automated suite | Child exits after SIGKILL | ESTOP and replacement without waiting for lost pulses |
@@ -78,7 +78,7 @@ A second run using a [newly built guest](evidence/qnx/fresh-image/) reproduced b
 ## Why QNX
 
 - [Controller](qnx/src/surggate_rt.c) uses FIFO priority 62, ClockCycles and the /dev/surggate/arm resource manager. It corrects the requested tip, solves for joints and reruns forward kinematics before approval. Invalid or unverified inputs cannot authorize RUN. The control loop itself calls MsgSendPulse through report_progress, targeting 10 ms between pulses.
-- [Supervisor](qnx/src/surggate_supervisor.c) runs a separate watchdog thread configured for FIFO 63. MsgReceivePulse receives heartbeats and 5 ms kernel timer pulses. A heartbeat gap above 30 ms triggers a simulated stop and termination. The parent observes exit with waitpid and restarts via posix_spawn. The /dev/surggate/actuator resource manager receives synchronous state writes.
+- [Supervisor](qnx/src/surggate_supervisor.c) runs a separate watchdog thread configured for FIFO 63. In [live Studio](qnx/live/authority.h), MsgReceive accepts synchronous offers, heartbeat pulses and a 1 ms requested timer. A heartbeat gap above 30 ms triggers a simulated stop and termination. The parent observes exit with waitpid and restarts via posix_spawn. In Studio only the supervisor grants RUN. The /dev/surggate/actuator resource manager accepts withdrawal from the controller.
 - [Host](studio/server.py) generates a synthetic target from [ModularCirc](https://github.com/alan-turing-institute/ModularCirc) ventricular volume, sends private 106-byte TRANSFORM-like frames and queries the supervisor separately. The packing is project-specific. The planner uses hand-set rules. There is no learned image model.
 
 ## Limits that matter

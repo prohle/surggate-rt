@@ -24,6 +24,8 @@ make -C qnx ARCH=aarch64le qnx
 
 The script builds each variant in a separate temporary directory and checks the machine and loader in all nine ELF files. The report lists source hashes and direct library dependencies. A different SDP update can change dependencies. The final make command retains the baseline binaries in `qnx/build/qnx_aarch64le/`. The [automated guest runner](../qnx/scripts/run-target.sh) is for x86-64 QEMU.
 
+The [live lease build](live.md) also cross-compiles for Arm. For that build, use the [phase-tagged frame encoder](../evaluation/live_peer.py), then review [independent evidence requirements](external-review.md).
+
 ## First board experiment
 
 1. **Leave motors disconnected.** Boot a matching QNX 8.0 image with TCP/IP, the reported loader and libraries, writable `/tmp` and permissions for process spawning, signals, resource managers, pulses, monotonic timers and FIFO scheduling. Isolate the bench network before launch. TCP 18944 accepts replay inputs. TCP 18950 is an unauthenticated test interface that can interrupt processes. The guest listens on all interfaces.

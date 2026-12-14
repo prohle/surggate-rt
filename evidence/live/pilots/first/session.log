@@ -1,0 +1,52 @@
+EVT SUPERVISOR_START mono_ms=17534.854 actuator=ESTOP spawn=posix_spawn
+EVT ACTUATOR_RESMGR_READY device=/dev/surggate/actuator prio=63f mono_ms=17543.137
+EVT PULSE_WATCHDOG_READY chid=2 prio=63f timeout_ms=30.0 mono_ms=17548.042
+EVT CONTROL_PORT_READY port=18950 mono_ms=17552.324
+EVT SPAWNED pid=770066 via=posix_spawn mono_ms=17554.807
+[ctrl] [SurgGate-RT] QNX 8.0 Resource Manager attached at /dev/surggate/arm
+[ctrl] [SurgGate-RT QNX 8.0] Private SG frame Steerable-TAVR Gate listening on :18944
+[ctrl] EVT CONTROLLER_START mono_ms=17583.986
+[ctrl] EVT FIRST_VALID_FRAME mono_ms=20019.880
+[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=20049.428
+EVT FAULT_INJECT=SIGSTOP sig=19 mono_ms=20072.372
+EVT LEASE_EXPIRED pid=770066 stop_us=20089304
+EVT WATCHDOG_TIMEOUT pid=770066 gap_us=31089 seq=4 stop_us=20095474
+EVT EXIT_DETECTED sig=9 mono_ms=20102.755
+EVT RESPAWN n=1 mono_ms=20154.655
+EVT SPAWNED pid=856082 via=posix_spawn mono_ms=20165.770
+[ctrl] [SurgGate-RT] QNX 8.0 Resource Manager attached at /dev/surggate/arm
+[ctrl] [SurgGate-RT QNX 8.0] Private SG frame Steerable-TAVR Gate listening on :18944
+[ctrl] EVT CONTROLLER_START mono_ms=20197.208
+[ctrl] EVT FIRST_VALID_FRAME mono_ms=20219.016
+[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=20247.055
+[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=21049.318
+EVT FAULT_INJECT=STALL mono_ms=21070.726
+[ctrl] EVT LOOP_STALLED mono_ms=21075.394
+EVT WATCHDOG_TIMEOUT pid=856082 gap_us=30589 seq=67 stop_us=21094340
+EVT EXIT_DETECTED sig=9 mono_ms=21099.342
+EVT RESPAWN n=2 mono_ms=21150.190
+EVT SPAWNED pid=860178 via=posix_spawn mono_ms=21156.943
+[ctrl] [SurgGate-RT] QNX 8.0 Resource Manager attached at /dev/surggate/arm
+[ctrl] [SurgGate-RT QNX 8.0] Private SG frame Steerable-TAVR Gate listening on :18944
+[ctrl] EVT CONTROLLER_START mono_ms=21182.455
+[ctrl] EVT FIRST_VALID_FRAME mono_ms=21199.167
+[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=21227.152
+[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=22036.265
+EVT FAULT_INJECT=SIGKILL sig=9 mono_ms=22057.119
+EVT EXIT_DETECTED sig=9 mono_ms=22060.280
+EVT ACTUATOR_STATE=ESTOP reason=EXIT mono_ms=22060.770
+EVT RESPAWN n=3 mono_ms=22112.181
+EVT SPAWNED pid=868370 via=posix_spawn mono_ms=22119.972
+[ctrl] [SurgGate-RT] QNX 8.0 Resource Manager attached at /dev/surggate/arm
+[ctrl] [SurgGate-RT QNX 8.0] Private SG frame Steerable-TAVR Gate listening on :18944
+[ctrl] EVT CONTROLLER_START mono_ms=22140.565
+[ctrl] EVT FIRST_VALID_FRAME mono_ms=22157.570
+[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=22184.430
+[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=23019.232
+[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=23100.395
+[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=23908.072
+[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=23971.797
+[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=24777.991
+[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=24841.457
+[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=25670.392
+[ctrl] EVT ACTUATOR_REARMED=RUN verified_frames=3 mono_ms=25731.049
