@@ -25,3 +25,5 @@ jobs:
           python evaluation/verify_replay.py 18945 Linux --no-prediction
       - name: Check QNX evidence against tracked sources
         run: python evaluation/check_evidence.py
+      - name: Verify offline trace lab against recorded kernel events
+        run: python evaluation/build_trace_viewer.py --check

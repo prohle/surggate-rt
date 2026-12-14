@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SurgGate-RT | Recorded QNX trace lab</title>
+<style>
+*{box-sizing:border-box}body{color:#edf5fa;background:#07141f;font:16px/1.55 system-ui;margin:auto;max-width:1100px;padding:28px 4vw 56px}
+header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding-bottom:20px;border-bottom:1px solid #2c485b}header b{letter-spacing:-.5px;font-size:20px}span,small,p{color:#aec4d2}h1{font-size:clamp(29px,4vw,47px);line-height:1.1;letter-spacing:-1.5px;margin:28px 0 8px}p{margin:6px 0 20px}
+h2{font-size:21px;margin:0}b,a,output{color:#69efcb}section{background:#102536;border:1px solid #2a465a;border-radius:16px;padding:22px;margin:18px 0}
+button,select{background:#19354a;color:inherit;border:1px solid #436279;border-radius:8px;font:inherit;padding:7px 14px;cursor:pointer}
+button:disabled{opacity:.4;cursor:default}button:hover:not(:disabled),button[aria-pressed=true]{border-color:#64edcb;color:#64edcb}
+input{width:100%;accent-color:#6aebc9;cursor:pointer;margin:14px 0}output{font:bold 25px monospace}
+code{display:block;overflow-wrap:anywhere;color:#cfe9ff;background:#071824;padding:12px;border-radius:8px}
+#marks{display:flex;flex-wrap:wrap;gap:7px;margin:4px 0 19px}#marks button{font-size:14px;padding:5px 10px}
+#meaning{margin-bottom:12px}#bars{display:flex;gap:6px;align-items:end;height:124px;border-bottom:1px solid #708596;padding:0 5px;margin:12px 0}
+#bars button{flex:1;min-width:0;padding:0;font:14px monospace;background:#27576b;border-radius:5px 5px 0 0;color:white}
+#bars button[aria-pressed=true]{background:#6ceaca;color:#052332;font-weight:bold}
+#detail{margin:8px 0;font-family:monospace;color:#ffd099}footer{font-size:14px;color:#adc6d6}
+@media(max-width:650px){section{padding:15px}#bars{gap:3px}#bars button{font-size:12px}button,select{padding:7px 9px}header span{display:block;font-size:14px}}
+</style></head><body>
+<header><div><b>SurgGate-RT</b> &nbsp; <span>Recorded QNX 8.0 events · QEMU · Offline</span></div>
+<label>Capture <select id="capture"><option>Original image</option><option>Fresh image</option></select></label></header>
+<h1>What happened after the freeze?</h1>
+<p>Step through a kernel trace from a simulated robot controller. The supervisor can still command a stop when the controller cannot answer.</p>
+<section aria-label="Kernel trace">
+<div class="row"><h2 id="title"></h2><output id="time"></output></div>
+<input id="step" aria-label="Recorded event" type="range" min="0" max="6" value="3">
+<div id="marks"></div>
+<div aria-live="polite"><p id="meaning"></p><code id="raw"></code></div>
+<div class="row" style="margin-top:14px"><button id="prev">← Previous</button><small>Event order · Time relative to SIGSTOP</small><button id="next">Next →</button></div>
+</section>
+<section>
+<div class="row"><h2>Ten separate freeze trials</h2><b id="median"></b></div>
+<p>Each bar measures injection to logged ESTOP in milliseconds. Select a trial to inspect the process change and first three command responses.</p>
+<div id="bars"></div>
+<div id="detail" aria-live="polite"></div>
+<small>The 30 ms watchdog threshold starts at the last heartbeat. The injection occurs later. Scheduling and timer polling affect when the stop is logged.</small>
+</section>
+<footer>Source revision <span id="rev"></span> · <a id="source">Decoded trace</a> · <a id="trials">Trial records</a> · <a href="https://github.com/prohle/surggate-rt/blob/main/docs/codelab.md">Reproduce on QNX</a><br>Stored observations from a simulated actuator. No hardware timing or clinical guarantee.</footer>
+<script>
+const runs=[{"events": [{"raw": "SURGGATE_RUN pid=864276 verified=3 mono_ms=33656.206", "fields": {"pid": "864276", "verified": "3", "mono_ms": "33656.206"}, "time": 33656206}, {"raw": "EVT FAULT_INJECT=SIGSTOP sig=19 mono_ms=33666.196", "fields": {"FAULT_INJECT": "SIGSTOP", "sig": "19", "mono_ms": "33666.196"}, "time": 33666196}, {"raw": "SURGGATE_WD_TRIP pid=864276 gap_ms=33.53 trips=13 mono_ms=33693.194", "fields": {"pid": "864276", "gap_ms": "33.53", "trips": "13", "mono_ms": "33693.194"}, "time": 33693194}, {"raw": "EVT ACTUATOR_STATE=ESTOP reason=WATCHDOG mono_ms=33695.569", "fields": {"ACTUATOR_STATE": "ESTOP", "reason": "WATCHDOG", "mono_ms": "33695.569"}, "time": 33695569}, {"raw": "EVT RESPAWN n=14 mono_ms=33751.129", "fields": {"n": "14", "mono_ms": "33751.129"}, "time": 33751129}, {"raw": "SURGGATE_FIRST_FRAME pid=925716 prio=62f kin=continuum_tavr mono_ms=33790.583", "fields": {"pid": "925716", "prio": "62f", "kin": "continuum_tavr", "mono_ms": "33790.583"}, "time": 33790583}, {"raw": "SURGGATE_RUN pid=925716 verified=3 mono_ms=33800.579", "fields": {"pid": "925716", "verified": "3", "mono_ms": "33800.579"}, "time": 33800579}], "trials": [{"mode": "SILENCE", "old_pid": 798740, "before": "RUN", "stopped": "ESTOP", "reason": "INPUT_TIMEOUT", "new_pid": 798740, "frames": ["ESTOP", "ESTOP", "RUN"], "after": "RUN", "trips": 0, "estop_ms": null}, {"mode": "KILL", "old_pid": 798740, "before": "RUN", "stopped": "ESTOP", "reason": "PROCESS_EXIT", "new_pid": 802836, "frames": ["ESTOP", "ESTOP", "RUN"], "after": "RUN", "trips": 0, "estop_ms": 3.58}, {"mode": "STALL", "old_pid": 802836, "before": "RUN", "stopped": "ESTOP", "reason": "PROCESS_EXIT", "new_pid": 806932, "frames": ["ESTOP", "ESTOP", "RUN"], "after": "RUN", "trips": 1, "estop_ms": 27.075}, {"mode": "FREEZE", "old_pid": 806932, "before": "RUN", "stopped": "ESTOP", "reason": "WATCHDOG_PULSE_TIMEOUT", "new_pid": 811028, "frames": ["ESTOP", "ESTOP", "RUN"], "after": "RUN", "trips": 1, "estop_ms": 25.895}, {"mode": "FREEZE", "old_pid": 811028, "before": "RUN", "stopped": "ESTOP", "reason": "WATCHDOG_PULSE_TIMEOUT", "new_pid": 815124, "frames": ["ESTOP", "ESTOP", "RUN"], "after": "RUN", "trips": 1, "estop_ms": 28.542}, {"mode": "FREEZE", "old_pid": 815124, "before": "RUN", "stopped": "ESTOP", "reason": "WATCHDOG_PULSE_TIMEOUT", "new_pid": 819220, "frames": ["ESTOP", "ESTOP", "RUN"], "after": "RUN", "trips": 1, "estop_ms": 29.34}, {"mode": "FREEZE", "old_pid": 819220, "before": "RUN", "stopped": "ESTOP", "reason": "WATCHDOG_PULSE_TIMEOUT", "new_pid": 823316, "frames": ["ESTOP", "ESTOP", "RUN"], "after": "RUN", "trips": 1, "estop_ms": 24.306}, {"mode": "FREEZE", "old_pid": 823316, "before": "RUN", "stopped": "ESTOP", "reason": "WATCHDOG_PULSE_TIMEOUT", "new_pid": 827412, "frames": ["ESTOP", "ESTOP", "RUN"], "after": "RUN", "trips": 1, "estop_ms": 31.652}, {"mode": "FREEZE", "old_pid": 827412, "before": "RUN", "stopped": "ESTOP", "reason": "PROCESS_EXIT", "new_pid": 835604, "frames": ["ESTOP", "ESTOP", "RUN"], "after": "RUN", "trips": 1, "estop_ms": 26.908}, {"mode": "FREEZE", "old_pid": 835604, "before": "RUN", "stopped": "ESTOP", "reason": "PROCESS_EXIT", "new_pid": 843799, "frames": ["ESTOP", "ESTOP", "RUN"], "after": "RUN", "trips": 1, "estop_ms": 21.002}, {"mode": "FREEZE", "old_pid": 843799, "before": "RUN", "stopped": "ESTOP", "reason": "WATCHDOG_PULSE_TIMEOUT", "new_pid": 856084, "frames": ["ESTOP", "ESTOP", "RUN"], "after": "RUN", "trips": 1, "estop_ms": 26.265}, {"mode": "FREEZE", "old_pid": 856084, "before": "RUN", "stopped": "ESTOP", "reason": "WATCHDOG_PULSE_TIMEOUT", "new_pid": 860180, "frames": ["ESTOP", "ESTOP", "RUN"], "after": "RUN", "trips": 1, "estop_ms": 21.324}, {"mode": "FREEZE", "old_pid": 860180, "before": "RUN", "stopped": "ESTOP", "reason": "WATCHDOG_PULSE_TIMEOUT", "new_pid": 864276, "frames": ["ESTOP", "ESTOP", "RUN"], "after": "RUN", "trips": 1, "estop_ms": 30.145}], "revision": "18e7769d6585d9832ee89ecaee87856dccc7650c"}, {"events": [{"raw": "SURGGATE_RUN pid=847892 verified=3 mono_ms=39727.545", "fields": {"pid": "847892", "verified": "3", "mono_ms": "39727.545"}, "time": 39727545}, {"raw": "EVT FAULT_INJECT=SIGSTOP sig=19 mono_ms=39741.610", "fields": {"FAULT_INJECT": "SIGSTOP", "sig": "19", "mono_ms": "39741.610"}, "time": 39741610}, {"raw": "SURGGATE_WD_TRIP pid=847892 gap_ms=34.95 trips=13 mono_ms=39766.301", "fields": {"pid": "847892", "gap_ms": "34.95", "trips": "13", "mono_ms": "39766.301"}, "time": 39766301}, {"raw": "EVT ACTUATOR_STATE=ESTOP reason=WATCHDOG mono_ms=39768.717", "fields": {"ACTUATOR_STATE": "ESTOP", "reason": "WATCHDOG", "mono_ms": "39768.717"}, "time": 39768717}, {"raw": "EVT RESPAWN n=14 mono_ms=39824.131", "fields": {"n": "14", "mono_ms": "39824.131"}, "time": 39824131}, {"raw": "SURGGATE_FIRST_FRAME pid=909332 prio=62f kin=continuum_tavr mono_ms=39865.289", "fields": {"pid": "909332", "prio": "62f", "kin": "continuum_tavr", "mono_ms": "39865.289"}, "time": 39865289}, {"raw": "SURGGATE_RUN pid=909332 verified=3 mono_ms=39876.771", "fields": {"pid": "909332", "verified": "3", "mono_ms": "39876.771"}, "time": 39876771}], "trials": [{"mode": "SILENCE", "old_pid": 782356, "before": "RUN", "stopped": "ESTOP", "reason": "INPUT_TIMEOUT", "new_pid": 782356, "frames": ["ESTOP", "ESTOP", "RUN"], "after": "RUN", "trips": 0, "estop_ms": null}, {"mode": "KILL", "old_pid": 782356, "before": "RUN", "stopped": "ESTOP", "reason": "PROCESS_EXIT", "new_pid": 786452, "frames": ["ESTOP", "ESTOP", "RUN"], "after": "RUN", "trips": 0, "estop_ms": 6.737}, {"mode": "STALL", "old_pid": 786452, "before": "RUN", "stopped": "ESTOP", "reason": "WATCHDOG_PULSE_TIMEOUT", "new_pid": 790548, "frames": ["ESTOP", "ESTOP", "RUN"], "after": "RUN", "trips": 1, "estop_ms": 38.365}, {"mode": "FREEZE", "old_pid": 790548, "before": "RUN", "stopped": "ESTOP", "reason": "WATCHDOG_PULSE_TIMEOUT", "new_pid": 794644, "frames": ["ESTOP", "ESTOP", "RUN"], "after": "RUN", "trips": 1, "estop_ms": 26.158}, {"mode": "FREEZE", "old_pid": 794644, "before": "RUN", "stopped": "ESTOP", "reason": "PROCESS_EXIT", "new_pid": 802836, "frames": ["ESTOP", "ESTOP", "RUN"], "after": "RUN", "trips": 1, "estop_ms": 26.996}, {"mode": "FREEZE", "old_pid": 802836, "before": "RUN", "stopped": "ESTOP", "reason": "PROCESS_EXIT", "new_pid": 811028, "frames": ["ESTOP", "ESTOP", "RUN"], "after": "RUN", "trips": 1, "estop_ms": 29.568}, {"mode": "FREEZE", "old_pid": 811028, "before": "RUN", "stopped": "ESTOP", "reason": "WATCHDOG_PULSE_TIMEOUT", "new_pid": 823316, "frames": ["ESTOP", "ESTOP", "RUN"], "after": "RUN", "trips": 1, "estop_ms": 22.18}, {"mode": "FREEZE", "old_pid": 823316, "before": "RUN", "stopped": "ESTOP", "reason": "PROCESS_EXIT", "new_pid": 827412, "frames": ["ESTOP", "ESTOP", "RUN"], "after": "RUN", "trips": 1, "estop_ms": 24.659}, {"mode": "FREEZE", "old_pid": 827412, "before": "RUN", "stopped": "ESTOP", "reason": "PROCESS_EXIT", "new_pid": 831508, "frames": ["ESTOP", "ESTOP", "RUN"], "after": "RUN", "trips": 1, "estop_ms": 30.215}, {"mode": "FREEZE", "old_pid": 831508, "before": "RUN", "stopped": "ESTOP", "reason": "WATCHDOG_PULSE_TIMEOUT", "new_pid": 835604, "frames": ["ESTOP", "ESTOP", "RUN"], "after": "RUN", "trips": 1, "estop_ms": 25.167}, {"mode": "FREEZE", "old_pid": 835604, "before": "RUN", "stopped": "ESTOP", "reason": "PROCESS_EXIT", "new_pid": 839700, "frames": ["ESTOP", "ESTOP", "RUN"], "after": "RUN", "trips": 1, "estop_ms": 28.399}, {"mode": "FREEZE", "old_pid": 839700, "before": "RUN", "stopped": "ESTOP", "reason": "WATCHDOG_PULSE_TIMEOUT", "new_pid": 843796, "frames": ["ESTOP", "ESTOP", "RUN"], "after": "RUN", "trips": 1, "estop_ms": 29.922}, {"mode": "FREEZE", "old_pid": 843796, "before": "RUN", "stopped": "ESTOP", "reason": "WATCHDOG_PULSE_TIMEOUT", "new_pid": 847892, "frames": ["ESTOP", "ESTOP", "RUN"], "after": "RUN", "trips": 1, "estop_ms": 29.996}], "revision": "18e7769d6585d9832ee89ecaee87856dccc7650c"}];
+const $=id=>document.getElementById(id);
+const labels=['RUN','Freeze','Trip','ESTOP','Respawn','First frame','Rearm'];
+const titles=['Controller active','Process suspended','Heartbeat missing','Simulated actuator stopped','Replacement requested','First valid command','Third command verified'];
+function show(index){
+ const e=runs[$('capture').selectedIndex].events, active=e[index];
+ const messages=[
+  'PID '+e[0].fields.pid+' has verified three frames. Its control loop sends pulses to a separate supervisor.',
+  'The supervisor injects SIGSTOP. The old controller cannot serve requests or renew its heartbeat.',
+  'The supervisor records a heartbeat gap of '+e[2].fields.gap_ms+' ms. Compare this with the shorter interval since injection.',
+  'The supervisor logs ESTOP before replacing PID '+e[0].fields.pid+'. This timestamp comes from the guest.',
+  'After the child exits and a deliberate settling period elapses, the supervisor requests a new process.',
+  'PID '+e[5].fields.pid+' is receiving frames. One valid frame is insufficient to restore RUN.',
+  'PID '+e[6].fields.pid+' reports RUN after three verified commands. The elapsed time includes host input timing.'
+ ];
+ $('step').value=index;$('step').setAttribute('aria-valuetext',titles[index]);$('title').textContent=titles[index];
+ $('time').textContent=((active.time-e[1].time)/1000).toFixed(3)+' ms';
+ $('raw').textContent=active.raw;$('meaning').textContent=messages[index];
+ $('prev').disabled=index===0;$('next').disabled=index===6;
+ Array.from($('marks').children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));
+}
+function button(text,action){
+ const b=document.createElement('button');b.textContent=text;b.onclick=action;return b
+}
+function load(){
+ const id=$('capture').selectedIndex,run=runs[id],rows=run.trials.filter(r=>r.mode==='FREEZE');
+ const base='https://github.com/prohle/surggate-rt/blob/main/evidence/qnx/'+(id?'fresh-image/':'');
+ $('source').href=base+'trace.txt';$('trials').href=base+'trials.jsonl';$('rev').textContent=run.revision.slice(0,7);
+ const times=rows.map(r=>r.estop_ms).sort((a,b)=>a-b);
+ $('median').textContent='Median '+((times[4]+times[5])/2).toFixed(2)+' ms';
+ $('bars').replaceChildren(...rows.map((r,i)=>{
+  const b=button(r.estop_ms.toFixed(1),()=>{
+   for(const node of $('bars').children)node.setAttribute('aria-pressed',String(node===b));
+   $('detail').textContent='Trial '+(i+1)+' · '+r.estop_ms.toFixed(3)+' ms · PID '+r.old_pid+' → '+r.new_pid+' · '+r.frames.join(' → ');
+  });
+  b.style.height=r.estop_ms/40*100+'%';b.setAttribute('aria-label','Trial '+(i+1)+', '+r.estop_ms+' ms');return b
+ }));
+ $('bars').firstChild.click();show(+$('step').value)
+}
+$('marks').append(...labels.map((label,i)=>button(label,()=>show(i))));
+$('step').oninput=()=>show(+$('step').value);
+$('prev').onclick=()=>show(+$('step').value-1);$('next').onclick=()=>show(+$('step').value+1);
+$('capture').onchange=load;load();
+</script></body></html>

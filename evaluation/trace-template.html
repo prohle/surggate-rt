@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SurgGate-RT | Recorded QNX trace lab</title>
+<style>
+*{box-sizing:border-box}body{color:#edf5fa;background:#07141f;font:16px/1.55 system-ui;margin:auto;max-width:1100px;padding:28px 4vw 56px}
+header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding-bottom:20px;border-bottom:1px solid #2c485b}header b{letter-spacing:-.5px;font-size:20px}span,small,p{color:#aec4d2}h1{font-size:clamp(29px,4vw,47px);line-height:1.1;letter-spacing:-1.5px;margin:28px 0 8px}p{margin:6px 0 20px}
+h2{font-size:21px;margin:0}b,a,output{color:#69efcb}section{background:#102536;border:1px solid #2a465a;border-radius:16px;padding:22px;margin:18px 0}
+button,select{background:#19354a;color:inherit;border:1px solid #436279;border-radius:8px;font:inherit;padding:7px 14px;cursor:pointer}
+button:disabled{opacity:.4;cursor:default}button:hover:not(:disabled),button[aria-pressed=true]{border-color:#64edcb;color:#64edcb}
+input{width:100%;accent-color:#6aebc9;cursor:pointer;margin:14px 0}output{font:bold 25px monospace}
+code{display:block;overflow-wrap:anywhere;color:#cfe9ff;background:#071824;padding:12px;border-radius:8px}
+#marks{display:flex;flex-wrap:wrap;gap:7px;margin:4px 0 19px}#marks button{font-size:14px;padding:5px 10px}
+#meaning{margin-bottom:12px}#bars{display:flex;gap:6px;align-items:end;height:124px;border-bottom:1px solid #708596;padding:0 5px;margin:12px 0}
+#bars button{flex:1;min-width:0;padding:0;font:14px monospace;background:#27576b;border-radius:5px 5px 0 0;color:white}
+#bars button[aria-pressed=true]{background:#6ceaca;color:#052332;font-weight:bold}
+#detail{margin:8px 0;font-family:monospace;color:#ffd099}footer{font-size:14px;color:#adc6d6}
+@media(max-width:650px){section{padding:15px}#bars{gap:3px}#bars button{font-size:12px}button,select{padding:7px 9px}header span{display:block;font-size:14px}}
+</style></head><body>
+<header><div><b>SurgGate-RT</b> &nbsp; <span>Recorded QNX 8.0 events · QEMU · Offline</span></div>
+<label>Capture <select id="capture"><option>Original image</option><option>Fresh image</option></select></label></header>
+<h1>What happened after the freeze?</h1>
+<p>Step through a kernel trace from a simulated robot controller. The supervisor can still command a stop when the controller cannot answer.</p>
+<section aria-label="Kernel trace">
+<div class="row"><h2 id="title"></h2><output id="time"></output></div>
+<input id="step" aria-label="Recorded event" type="range" min="0" max="6" value="3">
+<div id="marks"></div>
+<div aria-live="polite"><p id="meaning"></p><code id="raw"></code></div>
+<div class="row" style="margin-top:14px"><button id="prev">← Previous</button><small>Event order · Time relative to SIGSTOP</small><button id="next">Next →</button></div>
+</section>
+<section>
+<div class="row"><h2>Ten separate freeze trials</h2><b id="median"></b></div>
+<p>Each bar measures injection to logged ESTOP in milliseconds. Select a trial to inspect the process change and first three command responses.</p>
+<div id="bars"></div>
+<div id="detail" aria-live="polite"></div>
+<small>The 30 ms watchdog threshold starts at the last heartbeat. The injection occurs later. Scheduling and timer polling affect when the stop is logged.</small>
+</section>
+<footer>Source revision <span id="rev"></span> · <a id="source">Decoded trace</a> · <a id="trials">Trial records</a> · <a href="https://github.com/prohle/surggate-rt/blob/main/docs/codelab.md">Reproduce on QNX</a><br>Stored observations from a simulated actuator. No hardware timing or clinical guarantee.</footer>
+<script>
+const runs=/*RECORDS*/;
+const $=id=>document.getElementById(id);
+const labels=['RUN','Freeze','Trip','ESTOP','Respawn','First frame','Rearm'];
+const titles=['Controller active','Process suspended','Heartbeat missing','Simulated actuator stopped','Replacement requested','First valid command','Third command verified'];
+function show(index){
+ const e=runs[$('capture').selectedIndex].events, active=e[index];
+ const messages=[
+  'PID '+e[0].fields.pid+' has verified three frames. Its control loop sends pulses to a separate supervisor.',
+  'The supervisor injects SIGSTOP. The old controller cannot serve requests or renew its heartbeat.',
+  'The supervisor records a heartbeat gap of '+e[2].fields.gap_ms+' ms. Compare this with the shorter interval since injection.',
+  'The supervisor logs ESTOP before replacing PID '+e[0].fields.pid+'. This timestamp comes from the guest.',
+  'After the child exits and a deliberate settling period elapses, the supervisor requests a new process.',
+  'PID '+e[5].fields.pid+' is receiving frames. One valid frame is insufficient to restore RUN.',
+  'PID '+e[6].fields.pid+' reports RUN after three verified commands. The elapsed time includes host input timing.'
+ ];
+ $('step').value=index;$('step').setAttribute('aria-valuetext',titles[index]);$('title').textContent=titles[index];
+ $('time').textContent=((active.time-e[1].time)/1000).toFixed(3)+' ms';
+ $('raw').textContent=active.raw;$('meaning').textContent=messages[index];
+ $('prev').disabled=index===0;$('next').disabled=index===6;
+ Array.from($('marks').children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));
+}
+function button(text,action){
+ const b=document.createElement('button');b.textContent=text;b.onclick=action;return b
+}
+function load(){
+ const id=$('capture').selectedIndex,run=runs[id],rows=run.trials.filter(r=>r.mode==='FREEZE');
+ const base='https://github.com/prohle/surggate-rt/blob/main/evidence/qnx/'+(id?'fresh-image/':'');
+ $('source').href=base+'trace.txt';$('trials').href=base+'trials.jsonl';$('rev').textContent=run.revision.slice(0,7);
+ const times=rows.map(r=>r.estop_ms).sort((a,b)=>a-b);
+ $('median').textContent='Median '+((times[4]+times[5])/2).toFixed(2)+' ms';
+ $('bars').replaceChildren(...rows.map((r,i)=>{
+  const b=button(r.estop_ms.toFixed(1),()=>{
+   for(const node of $('bars').children)node.setAttribute('aria-pressed',String(node===b));
+   $('detail').textContent='Trial '+(i+1)+' · '+r.estop_ms.toFixed(3)+' ms · PID '+r.old_pid+' → '+r.new_pid+' · '+r.frames.join(' → ');
+  });
+  b.style.height=r.estop_ms/40*100+'%';b.setAttribute('aria-label','Trial '+(i+1)+', '+r.estop_ms+' ms');return b
+ }));
+ $('bars').firstChild.click();show(+$('step').value)
+}
+$('marks').append(...labels.map((label,i)=>button(label,()=>show(i))));
+$('step').oninput=()=>show(+$('step').value);
+$('prev').onclick=()=>show(+$('step').value-1);$('next').onclick=()=>show(+$('step').value+1);
+$('capture').onchange=load;load();
+</script></body></html>

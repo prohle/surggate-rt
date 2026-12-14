@@ -27,6 +27,12 @@ The [first clean checkout](evidence/qnx/revision.txt) and [newly built image](ev
 
 The new codelab replaces the host-specific WSL invocation. The tested QEMU CPU configuration resolved the SSH startup fault on both images. No login key, SDK or guest image is included. The [demo](docs/demo_script_2m50s.md) uses only the project's live interface, English captions and target evidence, with no music. The optional 3D view uses internet-hosted Three.js, OrbitControls, Tailwind and fonts. The [model license](cardiac/ModularCirc-LICENSE) is included. Independent entrant review of rights and eligibility remains necessary.
 
+## Judge access without a guest
+
+- [x] Add a [self-contained trace viewer](docs/trace-lab.html) for the two instrumented captures and 20 separate freeze trials. Verify the recorded PIDs and injection-to-stop times. Test the event and trial selectors offline at widths of 390 and 1440 pixels.
+- [x] Include the trace exercise in the codelab and check the generated file against the evidence in CI.
+- [x] Prepare [YouTube metadata and chapters](docs/youtube.txt), remove the local-only link from Devpost copy and fill the repository About description and topics.
+
 ## Release gates
 
 - [x] Check tracked evidence for personal paths and credentials, confirm local source hashes, review the captioned video and retain the original license notice.

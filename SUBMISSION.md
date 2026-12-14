@@ -30,4 +30,4 @@ These measurements cover one repeated synthetic cycle and a simulated actuator. 
 
 ## Try it
 
-[Build and run the QNX fault lab](https://github.com/prohle/surggate-rt/blob/main/docs/codelab.md) · [Repository](https://github.com/prohle/surggate-rt) · [Captioned demo](docs/media/surggate-qnx.mp4)
+[Build and run the QNX fault lab](https://github.com/prohle/surggate-rt/blob/main/docs/codelab.md) · [Repository](https://github.com/prohle/surggate-rt)

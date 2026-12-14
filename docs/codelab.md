@@ -4,6 +4,10 @@ Build a two-process fault experiment on QNX 8.0. By the end you will be able to 
 
 [Watch the experiment](media/surggate-qnx.mp4) · [Review the recorded answers](../evidence/qnx/trials.jsonl) · [Controller](../qnx/src/surggate_rt.c) · [Supervisor](../qnx/src/surggate_supervisor.c)
 
+## Start with a recorded freeze
+
+Download [trace-lab.html](trace-lab.html) using **Download raw file** and open it locally. No SDK is needed for this exercise. Choose **Original image** and step from **Freeze** to **Trip** to **ESTOP**. Why is the time at ESTOP below 30 ms when the heartbeat gap exceeds 30 ms? Find the first frame from a different PID. Switch to **Fresh image** and check whether the same sequence holds. The ten bars under each trace are separate trials. Section 5 explains the timing difference.
+
 ## 1. Prepare a disposable guest
 
 Use Ubuntu 24.04 or Ubuntu under WSL2 with an activated [QNX SDP 8.0](https://www.qnx.com/products/everywhere/) Linux installation. The tested variant is gcc_ntox86_64. Install Git, Python 3.11+, GNU make, QEMU x86 and the OpenSSH client. Use a local shell in the cloned repository. Keep ports 2222, 18944, 18950 and 8790 free. The SDK, VM and credentials stay on your machine.

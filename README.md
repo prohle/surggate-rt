@@ -8,6 +8,10 @@ SurgGate lets robotics engineers reproduce both failures on **QNX 8.0** before c
 
 ![Live QNX replay with the requested point inside the moving target, a corrected command and inflation blocked](docs/media/qnx-lab.png)
 
+## Inspect a freeze without installing QNX
+
+Download [trace-lab.html](docs/trace-lab.html) with GitHub’s **Download raw file** button and open it in a browser. The file works offline. Step through the recorded events, switch guest images and inspect the 20 individual freeze trials. The two instrumented traces are separate from those trials. To verify the embedded records, run `python3 evaluation/build_trace_viewer.py --check`.
+
 ## Try the failure experiment
 
 With an activated QNX SDP 8.0, a prepared SSH-enabled x86_64 guest and Python 3.11+ on Ubuntu, run from this repository.
