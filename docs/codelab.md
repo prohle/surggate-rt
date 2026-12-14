@@ -1,6 +1,6 @@
 # Did the stream stop or did the robot controller freeze?
 
-Build a two-process fault experiment on QNX 8.0. By the end you will be able to diagnose three failures from the actuator state, heartbeat counter and controller process ID. No robot or patient data is involved.
+Build a two-process fault experiment on QNX 8.0. Use actuator state, heartbeat count and controller PID to distinguish lost input from lost control-loop progress. A freeze and a stalled loop can produce identical watchdog symptoms. Use independent thread or kernel events to tell them apart. Without that evidence, report **insufficient evidence**. No robot or patient data is involved.
 
 [Watch the experiment](media/surggate-qnx.mp4) · [Review the recorded answers](../evidence/qnx/trials.jsonl) · [Controller](../qnx/src/surggate_rt.c) · [Supervisor](../qnx/src/surggate_supervisor.c)
 
@@ -75,13 +75,26 @@ Run `python3 evaluation/certify_commands.py --check` offline with Python 3.11+. 
 
 Even a valid corrected point cannot establish safety along the path between points. Read the [30 ms argument](proof.md) for the assumptions. Read [the paired replay results](../README.md#what-ran-on-qnx) to see which metric changes when prediction is disabled.
 
-## 4. Diagnose three failures
+## 4. Compare three known injections
 
-Read the supervisor PID and pulse count before each action. Wait for RUN before the next experiment.
+Read the controller PID reported by the supervisor and pulse count before each action. Wait for RUN before the next experiment.
 
 1. Choose **Pause input**. The supervisor should show INPUT_TIMEOUT and ESTOP. The PID stays fixed. Pulse counts advance because the control loop still polls for work. Choose **Resume input** and look for ESTOP → ESTOP → RUN.
 2. Choose **Freeze process**. SIGSTOP suspends the entire controller. The supervisor sees a heartbeat gap, asserts ESTOP, terminates the child and spawns a replacement. Look for an incremented trip count and changed PID. PROCESS_EXIT can replace WATCHDOG_PULSE_TIMEOUT after termination. The dashboard keeps input paused for inspection. Resume it.
 3. Choose **Stall loop**. A demo signal asks only the command loop to pause. The resource manager thread can still run. Because report_progress belongs to the command loop, pulses cease. Confirm another trip and new PID. Resume input.
+
+In the [fault timeline](https://prohle.github.io/surggate-rt/hold-lab.html#timeline), four SG_PROBE markers during a loop stall show another thread ran in that process. A gap in markers alone cannot establish a freeze. The known SIGSTOP injection identifies the recorded freeze. Studio reads the versioned geometry from the controller reply. Unknown policies suppress the motion overlay.
+
+### Repeat the recovery test on the Studio build
+
+Run these separately with Studio closed. The first uses the interactive controller build without the browser. The second records independent kernel events on a separate instrumented build.
+
+```bash
+QNX_STUDIO=1 QNX_SOAK=replay-v1 bash qnx/scripts/run-target.sh
+QNX_TIMELINE=1 bash qnx/scripts/run-target.sh
+```
+
+The [soak](../evaluation/soak.py) repeats silence, kill, stall and freeze three times each. Every recovery must pass the original watchdog checks and then return 500 consecutive RUN replies at a requested 100 Hz, with the expected guest policy, continuous frame counts, unchanged PID and no extra watchdog trip. Each attempt writes its own evidence directory, including partial results on failure. A finite run cannot prove future reliability.
 
 For direct inspection while Studio is running, use the QEMU serial shell in the manual workflow below, or a verified SSH session to root@127.0.0.1 on port 2222. Run these commands inside QNX.
 

@@ -110,7 +110,7 @@ function draw(q,c){
     g.save();g.translate(X([-11,0,10]),Y([-11,0,10]));g.rotate(Math.atan2(-.6,-.8));
     g.beginPath();g.roundRect(-16*(2.976+6.1),-16*6.1,16*(2.976+2.717+12.2),16*12.2,16*6.1);
     g.strokeStyle='#72edd1';g.stroke();g.restore();
-  }else ring(m,(6+last.allowance_mm)*16,'#d292a6');
+  }else if(Number.isFinite(last.allowance_mm)) ring(m,(6+last.allowance_mm)*16,'#d292a6');
   g.setLineDash([]);
   g.fillStyle='#fff';g.font='16px system-ui';g.fillText('Target',X(m)-25,Y(m)+6);
   for(const [tip,color] of [[q.tip,orange],[q.safe_tip,green]]){
@@ -124,7 +124,7 @@ function draw(q,c){
 }
 function hold(reason){
   el('state').textContent=reason;
-  for(const id of ['raw','out','vol','pres','timing','rtt','result'])el(id).textContent='—';
+  for(const id of ['raw','out','vol','pres','timing','rtt','result','geometry'])el(id).textContent='—';
   el('message').textContent='No accepted command';
   g.clearRect(0,0,640,430);h.clearRect(0,0,560,142);historySamples=[]
 }
@@ -147,7 +147,8 @@ async function poll(){
     el('result').textContent='Correction '+q.corr_mm.toFixed(2)+' mm   /   Inflation '+q.balloon_safe_atm.toFixed(1)+' atm';
     el('rtt').textContent=d.round_trip_ms+' ms round trip';
     el('timing').textContent='Compute '+q.latency_us+' µs   /   Host releases skipped '+d.skipped;
-    el('geometry').textContent=d.capsule?'Dashed capsule · 6.10 mm radius along the full path.':
+    el('geometry').textContent=d.capsule?'capsule-v1 · 6.10 mm radius along the full path.':
+      !Number.isFinite(d.allowance_mm)?'Policy unavailable · motion overlay hidden':q.policy+' · '+
       'Dashed ring includes '+d.allowance_mm.toFixed(2)+' mm motion allowance.';
     draw(q,c)
   }catch{last=null;reconcile();hold('OFFLINE')}finally{setTimeout(poll,32)}

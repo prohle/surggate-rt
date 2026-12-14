@@ -100,3 +100,10 @@ The [official rules](https://qnx.devpost.com/rules) give four criteria equal wei
 - [x] Lead with command age, independent reconstruction and paired decisions. Provide [direct lab access](https://prohle.github.io/surggate-rt/) and keep both standalone downloads.
 - Retain every new target attempt by commit, including failures. Check the standard build, sustained recovery with both faults and paired geometry sweeps. Keep the original traces behind the demo separate.
 - Confirm anonymous clone, live Pages and CI on the same revision before linking the submission. Video approval and entrant attestations remain separate release gates.
+
+## Final engineering review
+
+- [x] Distinguish missing input from lost control progress. Require independent evidence before attributing an unknown watchdog trip to a process freeze or loop stall.
+- [x] Read the versioned geometry policy from Studio guest replies and hide the motion overlay for missing or unknown policies. Build variants remain separate.
+- [x] Add a 12-fault Studio soak with 500 consecutive RUN replies after every recovery. Preserve failures separately from archived measurements.
+- Review the revised local candidate `local/age4k/SurgGate-4K-master.mp4`. It supersedes dot4k and closes on command age, recorded recovery and frame 9.

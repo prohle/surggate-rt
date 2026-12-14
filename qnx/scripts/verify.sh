@@ -37,6 +37,10 @@ if [[ ${QNX_CAPSULE:-0} == 1 || ${QNX_TIMELINE:-0} == 1 || ${QNX_CYCLE:-0} == 1 
     for change in "${patches[@]}"; do
         patch --batch --fuzz=0 -d "$out/src" -p0 < "$change"
     done
+    if [[ ${QNX_STUDIO:-0} == 1 ]]; then
+        python3 qnx/scripts/studio_policy.py "$out/src/surggate_rt.c"
+        patches+=(qnx/scripts/studio_policy.py)
+    fi
     make --no-print-directory -C "$out" -f "$PWD/qnx/Makefile" qnx 2>&1 | tee "$out/build.txt"
     bin=$out/build/qnx_x86_64
     (cd "$out" && sha256sum src/*.c build/qnx_x86_64/surggate_{rt,supervisor}) > "$out/instrumented.txt"
@@ -76,6 +80,16 @@ sleep 2
 remote "cat /dev/surggate/arm; cat /dev/surggate/actuator; pidin -F '%a %b %p %J %N' | grep -E 'surggate_rt|urggate_supervisor'" | tee "$out/guest.txt"
 grep -Eq '62f .*surggate_rt' "$out/guest.txt"
 grep -Eq '63f .*urggate_supervisor' "$out/guest.txt"
+if [[ -n ${QNX_SOAK:-} ]]; then
+    [[ ${QNX_STUDIO:-0} == 1 ]] || { echo "Use QNX_STUDIO=1 for soak"; exit 1; }
+    sha256sum evaluation/soak.py tests/watchdog.py >> "$out/sha256.txt"
+    result=0
+    python3 evaluation/soak.py "$QNX_SOAK" > "$out/soak.jsonl" 2> "$out/soak.err" || result=$?
+    remote "cat $dir/session.log" > "$out/session.log"
+    tail -1 "$out/soak.jsonl"
+    cat "$out/soak.err" >&2
+    exit "$result"
+fi
 if [[ ${QNX_TIMELINE:-0} == 1 ]]; then
     failed=0
     for mode in STALL FREEZE; do

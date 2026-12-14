@@ -8,18 +8,16 @@ The lab runs on QEMU x86_64 with QNX SDP 8.0. The video combines guest telemetry
 
 00:00 Requested and corrected catheter tips
 00:17 Inside QNX and the circulation model
-00:38 Correcting drift and blocking inflation
-00:57 Input silence and verified recovery
-01:10 Freezing the process
-01:22 The stalled loop and the age of the last command
-01:44 Twenty trials and a follow-up failure
-01:59 Two shapes for a moving target
-02:10 Inspecting 1,152 poses and comparing corrections
-02:31 Arm builds and candidate boards
-02:41 First bench test with motion disabled
-
-Hardware requirements and Arm build evidence
-https://github.com/prohle/surggate-rt/blob/main/docs/hardware.md
+00:42 Correcting drift and blocking inflation
+01:01 Input silence and verified recovery
+01:14 Freezing the process
+01:26 A stalled loop and an independent observer
+01:36 Measuring the age of a command
+01:48 Twenty trials and a follow-up failure
+02:03 Two shapes for a moving target
+02:14 Inspecting 1,152 paired requests
+02:25 Reconstructing the tip from returned joints
+02:40 Command age, recovery and frame nine
 
 Interactive decision lab and offline downloads
 https://prohle.github.io/surggate-rt/
