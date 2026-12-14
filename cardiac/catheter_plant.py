@@ -27,13 +27,13 @@ def continuum_fk_mm(pitch_deg: float, yaw_deg: float, insert_mm: float) -> list[
     py = math.radians(yaw_deg)
     theta = math.hypot(px, py)
     if theta < 1e-6:
-        return [0.0, 0.0, round(SHEATH_EXIT_Z_MM - (CATH_FLEX_LEN_MM + insert_mm), 2)]
+        return [0.0, 0.0, SHEATH_EXIT_Z_MM - (CATH_FLEX_LEN_MM + insert_mm)]
     ux, uy = px / theta, py / theta
     arc_r = (CATH_FLEX_LEN_MM / theta) * (1.0 - math.cos(theta))
     arc_z = (CATH_FLEX_LEN_MM / theta) * math.sin(theta)
     rho = arc_r + insert_mm * math.sin(theta)
     z_drop = arc_z + insert_mm * math.cos(theta)
-    return [round(rho * ux, 2), round(rho * uy, 2), round(SHEATH_EXIT_Z_MM - z_drop, 2)]
+    return [rho * ux, rho * uy, SHEATH_EXIT_Z_MM - z_drop]
 
 
 @dataclass

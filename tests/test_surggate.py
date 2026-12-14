@@ -56,6 +56,7 @@ class TestSurgGateRT(unittest.TestCase):
     def test_live_virtual_fixture_and_balloon_interlock(self) -> None:
         q_col = (-34.0, 3.5, 0.5)
         tip_col = continuum_fk_mm(*q_col)
+        tested = False
         for port in (18944, 18945):
             try:
                 def send(x, y, z, ts, q=q_col, bal=6.0):
@@ -81,8 +82,12 @@ class TestSurgGateRT(unittest.TestCase):
                 r_coax = send(-11.0, 0.0, 10.0, 500.16, q=(0.0, 0.0, 6.0), bal=6.0)
                 self.assertEqual(r_coax["balloon_inhibited"], 0)
                 self.assertAlmostEqual(r_coax["balloon_safe_atm"], 6.0, places=2)
+                tested = True
             except OSError:
                 continue
+
+        if not tested:
+            self.skipTest("No live controller reachable")
 
     def test_untrusted_ai_tavr_planner_simplex_modes(self) -> None:
         planner = UntrustedAITAVRPlanner()

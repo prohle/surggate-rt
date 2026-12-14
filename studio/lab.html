@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SurgGate / Replay lab</title>
+<style>
+*{box-sizing:border-box}body{background:#081520;color:#f0f7fd;font:16px system-ui;margin:0 auto;padding:4vh 4vw;max-width:1500px}
+header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid #284051;padding-bottom:20px}h1{font-size:1.4rem;margin:0}h2{font-size:clamp(24px,3vw,44px);letter-spacing:-1px;margin:26px 0 4px}
+p,small,footer{color:#a4bccc;line-height:1.6}p{margin:0 0 18px}b,a{color:#63e1c2}button{cursor:pointer;border:1px solid #456174;border-radius:7px;background:#142c40;color:inherit;font:inherit;padding:11px 18px}
+button[aria-pressed=true]{background:#67efd0;color:#042c30}main{display:grid;grid-template-columns:1.15fr 1fr;gap:22px;margin:24px 0}
+article{border-radius:14px;background:#102333;padding:22px;border:1px solid #253f51}canvas{display:block;width:100%;height:auto}strong{font-size:clamp(25px,3vw,40px);font-variant-numeric:tabular-nums}
+.orange{color:#ffab74}.green{color:#63e1c2}aside{display:grid;gap:16px}.row{margin:8px 0}footer{font-size:14px}#state{font:bold 14px monospace}#message{color:#ffc884}
+@media(max-width:800px){main{grid-template-columns:1fr}body{padding:18px}article{padding:14px}}
+</style>
+<header><h1><b>SG</b> &nbsp; SurgGate-RT &nbsp; / &nbsp; Replay lab</h1><span id="state">CONNECTING</span></header>
+<h2>Can the command clear a moving target?</h2>
+<p>ModularCirc &nbsp; / &nbsp; Naghavi ventricular replay &nbsp; / &nbsp; Synthetic motion &nbsp; / &nbsp; Simulation only</p>
+<nav><div class="row"><button id="probe">Request collision</button> <button id="speed">2× replay</button> <button id="deploy">Request inflation</button></div><b id="message"></b></nav>
+<main>
+<article><div class="row"><b>Catheter tip</b><small>X–Z projection · mm</small></div>
+<canvas id="field" width="640" height="430"></canvas>
+<div class="row"><span class="orange">● Requested</span><span class="green">● Gate output</span><span>◯ 6 mm exclusion</span></div>
+<small>Distances use all three axes. The dashed ring adds the replay motion allowance.</small></article>
+<aside><article><b>Current surface clearance</b>
+<div class="row"><strong class="orange" id="raw">—</strong><span>→</span><strong class="green" id="out">—</strong></div>
+<small id="result">Awaiting output</small></article>
+<article><div class="row"><b>Left ventricle</b><span id="vol"></span></div>
+<canvas id="trace" width="560" height="142"></canvas>
+<div class="row"><small>Pressure · last 4 simulation seconds</small><span id="pres"></span></div></article>
+<article><div class="row"><b>Transport</b><span id="rtt">—</span></div><small id="timing"></small></article></aside>
+</main>
+<footer>Target timing and host round trip are separate measurements. The corrected point represents a command, not the lagged plant. &nbsp; <a href="/evidence/replay-windows.json">6,000-frame Windows reference</a></footer>
+<script>
+const el=id=>document.getElementById(id), g=el('field').getContext('2d'), h=el('trace').getContext('2d');
+const orange='#ffab74',green='#63e1c2';
+let last,historySamples=[];
+async function command(path,body={}){
+  const r=await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(!r.ok)el('message').textContent='Control unavailable';
+}
+el('probe').onclick=()=>command('collision',{on:!last?.collision});
+el('speed').onclick=()=>command('arrhythmia');
+el('deploy').onclick=()=>command('balloon');
+function draw(q,c){
+  g.clearRect(0,0,640,430);
+  const X=p=>436+p[0]*16,Y=p=>330-p[2]*16;
+  g.strokeStyle='#203b4a';g.lineWidth=1;
+  for(let i=0;i<640;i+=40){g.beginPath();g.moveTo(i,0);g.lineTo(i,430);g.moveTo(0,i);g.lineTo(640,i);g.stroke()}
+  function ring(p,r,color,fill=false){
+    g.beginPath();g.arc(X(p),Y(p),r,0,Math.PI*2);g.strokeStyle=g.fillStyle=color;g.lineWidth=2;fill?g.fill():g.stroke()
+  }
+  const m=q.meas_vessel;
+  ring(m,64,'#7d3349',true);ring(m,96,'#fd829e');g.setLineDash([6,6]);ring(m,9.63*16,'#d292a6');g.setLineDash([]);
+  g.fillStyle='#fff';g.font='16px system-ui';g.fillText('Target',X(m)-25,Y(m)+6);
+  for(const [tip,color] of [[q.tip,orange],[q.safe_tip,green]]){
+    g.beginPath();g.moveTo(436,0);g.lineTo(X(tip),Y(tip));g.strokeStyle=color;g.lineWidth=2;g.stroke();
+    ring(tip,color===orange?11:7,color,true);
+  }
+  historySamples=historySamples.filter(a=>a.t_sec>=c.t_sec-4&&a.t_sec<c.t_sec);historySamples.push(c);
+  h.clearRect(0,0,560,142);h.strokeStyle=green;h.lineWidth=3;h.beginPath();
+  for(const a of historySamples)h.lineTo(559-(c.t_sec-a.t_sec)*139,138-a.lv_pressure_mmhg*.93);
+  h.stroke()
+}
+function hold(reason){
+  el('state').textContent=reason;
+  for(const id of ['raw','out','vol','pres','timing','rtt','result'])el(id).textContent='—';
+  el('message').textContent='No accepted command';
+  g.clearRect(0,0,640,430);h.clearRect(0,0,560,142);historySamples=[]
+}
+async function poll(){
+  try{
+    const d=await(await fetch('/api/tick',{cache:'no-store',signal:AbortSignal.timeout(500)})).json();
+    const q=d.qnx,c=d.cardiac;last=d;
+    if(q.error||q.actuator!=='RUN')return hold(q.error?'OFFLINE':q.os+' / ESTOP');
+    el('state').textContent=q.os+' / RUN / '+q.frames;
+    for(const [id,val] of [['probe',d.collision],['speed',c.arrhythmia],['deploy',d.balloon_cmd_atm>0]])
+      el(id).setAttribute('aria-pressed',String(val));
+    const gap=p=>Math.hypot(...p.map((x,i)=>x-q.meas_vessel[i]))-4;
+    el('raw').textContent=gap(q.tip).toFixed(2)+' mm';el('out').textContent=gap(q.safe_tip).toFixed(2)+' mm';
+    el('vol').textContent=c.lv_volume_ml.toFixed(1)+' mL';el('pres').textContent=c.lv_pressure_mmhg.toFixed(1)+' mmHg';
+    el('message').textContent=q.balloon_inhibited?'Inflation blocked':q.deflected?'Command corrected':'Tracking';
+    el('result').textContent='Correction '+q.corr_mm.toFixed(2)+' mm   /   Inflation '+q.balloon_safe_atm.toFixed(1)+' atm';
+    el('rtt').textContent=d.round_trip_ms+' ms round trip';
+    el('timing').textContent='Compute '+q.latency_us+' µs   /   Host releases skipped '+d.skipped;
+    draw(q,c)
+  }catch{hold('OFFLINE')}finally{setTimeout(poll,32)}
+}
+poll()
+</script></html>

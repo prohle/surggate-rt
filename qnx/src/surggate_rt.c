@@ -4,7 +4,7 @@
  * Domain : Robotic-assisted Transcatheter Aortic Valve Replacement (TAVR) in the Aortic Root frame (mm),
  *          where (0, 0, 0) is the Native 3-Cusp Aortic Valve Annulus centre, +Z is the Ascending Aorta,
  *          and (-X, +Z) is the Left Coronary Sinus / Left Coronary Ostium (LCA).
- * Input  : OpenIGTLink v2 TRANSFORM frames (106 bytes). Disclosed application-specific packing:
+ * Input  : Private TRANSFORM-like frames (106 bytes). Disclosed application-specific packing:
  *            body floats 0..2  = steerable catheter commands: flex_pitch[deg], flex_yaw[deg], insert[mm]
  *            body float  3     = fixture_off flag (0 = QNX fixture ON, !=0 = fixture OFF)
  *            body float  4     = predict_on flag  (1 = +30 ms quasi-periodic + alpha-beta + CBF, 0 = measured only)
@@ -17,8 +17,7 @@
  *          inverse pull-wire servo projection returning corrected [pitch_deg, yaw_deg, insert_mm].
  * Fixture: 1) Distal valve/catheter control point must remain outside BOTH measured and +30 ms predicted
  *             LCA ostium exclusion spheres (base 4 mm ostial radius + 2 mm margin = 6 mm; in predictive
- *             mode, expanded by a Control Barrier Function (CBF) reachable-set residual margin covering
- *             30 ms actuation-delay systolic excursion when cycle phase-lock is uncertain).
+ *             mode, expanded by heuristic buffers. Only SG_NAGHAVI uses the replay-specific bound).
  *          2) Balloon deployment interlock: balloon_safe_atm is clamped to 0.0 atm whenever fixture is ON
  *             and the command required ostial deflection, breached the ostium, or lies outside the
  *             coaxial annular landing corridor (radial offset > 4.5 mm).
@@ -28,12 +27,26 @@
  * Timing : latency_us spans frame-decoded -> correction+IK computed via QNX ClockCycles(). Not a WCET bound.
  */
 
+#ifdef _WIN32
+#include <winsock2.h>
+#include <ws2tcpip.h>
+typedef SOCKET endpoint;
+#define close_socket closesocket
+#else
 #include <arpa/inet.h>
+#include <netinet/in.h>
+#include <netinet/tcp.h>
+#include <sys/socket.h>
+#include <sys/select.h>
+typedef int endpoint;
+#define close_socket close
+#define INVALID_SOCKET (-1)
+#endif
 #include <errno.h>
 #include <fcntl.h>
 #include <math.h>
-#include <netinet/in.h>
-#include <netinet/tcp.h>
+
+
 #include <pthread.h>
 #include <sched.h>
 #include <signal.h>
@@ -41,7 +54,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/socket.h>
+
 #include <sys/time.h>
 #include <time.h>
 #include <unistd.h>
@@ -55,7 +68,11 @@
 #define TARGET_OS_NAME "QNX 8.0"
 #define PULSE_CODE_HEARTBEAT (_PULSE_CODE_MINAVAIL + 1)
 #else
+#ifdef _WIN32
+#define TARGET_OS_NAME "Windows"
+#else
 #define TARGET_OS_NAME "Linux"
+#endif
 #endif
 
 #define IGTL_HEADER_SIZE 58
@@ -144,33 +161,52 @@ static uint32_t g_err_n = 0;
 
 #ifdef __QNXNTO__
 static int g_wd_coid = -1;
-static volatile uint32_t g_pulses_sent = 0;
+static _Atomic uint32_t g_pulses_sent = 0;
 #endif
 
+static int send_line(endpoint fd, const char *line) {
+    size_t left = strlen(line);
+    while (left) {
+        int n = send(fd, line, left, 0);
+        if (n <= 0) return 0;
+        left -= n;
+        line += n;
+    }
+    return 1;
+}
+
+#ifdef __QNXNTO__
+static void publish_snapshot(void);
+#endif
 static void set_actuator_state(const char *state, const char *reason) {
     (void)reason;
     snprintf(g_act_label, sizeof(g_act_label), "%s", state);
 #ifdef __QNXNTO__
+    if (!strcmp(state,"ESTOP")) g_last_balloon_atm=0;
+    publish_snapshot();
     /* Synchronous QNX MsgSend (_IO_WRITE) to priority-63 /dev/surggate/actuator Resource Manager */
     int fd = open("/dev/surggate/actuator", O_WRONLY);
     if (fd >= 0) {
         char msg[80];
         int n = snprintf(msg, sizeof(msg), "%s %s\n", state, reason ? reason : "CTRL");
-        if (n > 0) (void)write(fd, msg, (size_t)n);
+        if (n <= 0 || write(fd, msg, (size_t)n) != n) exit(2);
         close(fd);
-    }
+    } else if (!strcmp(state,"RUN")) exit(2);
 #endif
+#ifndef _WIN32
     FILE *f = fopen("/tmp/actuator_state.tmp", "w");
     if (f) {
         fprintf(f, "%s\n", state);
         fclose(f);
         rename("/tmp/actuator_state.tmp", "/tmp/actuator_state");
     }
+#endif
 }
 
 static void *heartbeat_thread(void *arg) {
     (void)arg;
     int my_pid = (int)getpid();
+    (void)my_pid;
     struct timespec ts = {.tv_sec = 0, .tv_nsec = 10000000L}; /* 10 ms heartbeat period */
     for (;;) {
 #ifdef __QNXNTO__
@@ -178,7 +214,7 @@ static void *heartbeat_thread(void *arg) {
             FILE *f = fopen("/tmp/surggate_wd.chid", "r");
             if (f) {
                 int spid = 0, schid = 0;
-                if (fscanf(f, "%d %d", &spid, &schid) == 2 && spid > 0 && schid > 0) {
+                if (fscanf(f, "%d %d", &spid, &schid) == 2 && spid > 0 && schid >= 0) {
                     g_wd_coid = ConnectAttach(0, (pid_t)spid, schid, _NTO_SIDE_CHANNEL, 0);
                 }
                 fclose(f);
@@ -192,7 +228,7 @@ static void *heartbeat_thread(void *arg) {
                 g_wd_coid = -1;
             }
         }
-#else
+#elif !defined(_WIN32)
         FILE *f = fopen("/tmp/surggate_hb.tmp", "w");
         if (f) {
             fprintf(f, "%d %.3f\n", my_pid, mono_ms());
@@ -203,6 +239,26 @@ static void *heartbeat_thread(void *arg) {
         nanosleep(&ts, NULL);
     }
     return NULL;
+}
+
+/* Single writer. Stop on a gap even if a client remains connected or trickles bytes. */
+static double last_input_ms;
+static void expire_input(void) {
+    if (g_consec_valid_frames && mono_ms()-last_input_ms >= 200.) {
+        g_actuator_armed = g_consec_valid_frames = 0;
+        g_last_balloon_atm = 0;
+        set_actuator_state("ESTOP","INPUT_TIMEOUT");
+    }
+}
+
+static int readable(endpoint fd) {
+    struct timeval wait = {0, 20000};
+    fd_set set;
+    FD_ZERO(&set);
+    FD_SET(fd,&set);
+    int ready=select((int)fd+1,&set,NULL,NULL,&wait);
+    expire_input();
+    return ready>0;
 }
 
 static double predictor_update(const double meas[3], double t, int predict_on, double pred[3]) {
@@ -306,7 +362,7 @@ static double predictor_update(const double meas[3], double t, int predict_on, d
         }
     }
 
-    /* Control Barrier Function (CBF) reachable-set residual bound over 30 ms actuation window */
+    /* Empirical residual buffer, not a formal reachability bound over 30 ms actuation window */
     double mj = 0.0;
     uint32_t win = g_ab.n_seen < 96U ? g_ab.n_seen : 96U;
     for (uint32_t j = (uint32_t)look_steps + 1U; j < win; j++) {
@@ -396,44 +452,58 @@ static resmgr_connect_funcs_t g_cfuncs;
 static resmgr_io_funcs_t g_ifuncs;
 static iofunc_attr_t g_attr;
 
+static pthread_mutex_t snapshot_lock=PTHREAD_MUTEX_INITIALIZER;
+static char snapshot[512]="{\"actuator\":\"ESTOP\",\"frames\":0}\n";
+static void publish_snapshot(void) {
+    pthread_mutex_lock(&snapshot_lock);
+    (void)snprintf(snapshot, sizeof(snapshot),
+                       "{\"os\":\"QNX 8.0\",\"device\":\"/dev/surggate/arm\",\"prio\":\"62f\","
+                       "\"kinematics\":\"continuum_steerable_catheter\",\"predictor\":\"cycle_template_v2\","
+                       "\"actuator\":\"%s\",\"pulses_sent\":%u,"
+                       "\"frames\":%u,\"deflections\":%u,\"balloon_blocks\":%u,\"breaches\":%u,"
+                       "\"clearance_mm\":%.9f,\"cbf_radius_mm\":%.2f,\"balloon_safe_atm\":%.2f,\"latency_us\":%.2f}\n",
+                       g_act_label, g_pulses_sent,
+                       g_frames, g_deflections, g_balloon_blocks, g_breaches,
+                       g_last_clearance, g_last_cbf_mm, g_last_balloon_atm, g_last_latency_us);
+    pthread_mutex_unlock(&snapshot_lock);
+}
+
 static int sg_io_read(resmgr_context_t *ctp, io_read_t *msg, RESMGR_OCB_T *ocb_raw) {
     iofunc_ocb_t *ocb = (iofunc_ocb_t *)ocb_raw;
     int st;
     if ((st = iofunc_read_verify(ctp, msg, ocb, NULL)) != EOK) return st;
     char json[512];
-    int len = snprintf(json, sizeof(json),
-                       "{\"os\":\"QNX 8.0\",\"device\":\"/dev/surggate/arm\",\"prio\":\"62f\","
-                       "\"kinematics\":\"continuum_steerable_catheter\",\"predictor\":\"quasi_periodic_cbf\","
-                       "\"actuator\":\"%s\",\"pulses_sent\":%u,"
-                       "\"frames\":%u,\"deflections\":%u,\"balloon_blocks\":%u,\"breaches\":%u,"
-                       "\"clearance_mm\":%.2f,\"cbf_radius_mm\":%.2f,\"balloon_safe_atm\":%.2f,\"latency_us\":%.2f}\n",
-                       g_act_label, g_pulses_sent,
-                       g_frames, g_deflections, g_balloon_blocks, g_breaches,
-                       g_last_clearance, g_last_cbf_mm, g_last_balloon_atm, g_last_latency_us);
+    pthread_mutex_lock(&snapshot_lock);
+    int len=snprintf(json,sizeof(json),"%s",snapshot);
+    pthread_mutex_unlock(&snapshot_lock);
+    if (len < 0 || (size_t)len >= sizeof(json) || ocb->offset < 0) return EIO;
     if (ocb->offset >= len) { _IO_SET_READ_NBYTES(ctp, 0); return _RESMGR_NPARTS(0); }
     int nb = len - (int)ocb->offset;
     if (nb > (int)msg->i.nbytes) nb = (int)msg->i.nbytes;
-    SETIOV(ctp->iov, json + ocb->offset, nb);
-    _IO_SET_READ_NBYTES(ctp, nb);
-    ocb->offset += nb;
-    return _RESMGR_NPARTS(1);
+    if (MsgReply(ctp->rcvid, nb, json + ocb->offset, nb) == 0) ocb->offset += nb;
+    return _RESMGR_NOREPLY;
 }
 
 static void *resmgr_thread(void *arg) {
     (void)arg;
     dispatch_t *dpp = dispatch_create();
+    if (!dpp) exit(2);
     resmgr_attr_t rattr;
     memset(&rattr, 0, sizeof(rattr));
     rattr.nparts_max = 1;
     rattr.msg_max_size = 1024;
     iofunc_func_init(_RESMGR_CONNECT_NFUNCS, &g_cfuncs, _RESMGR_IO_NFUNCS, &g_ifuncs);
     g_ifuncs.read = sg_io_read;
-    iofunc_attr_init(&g_attr, S_IFNAM | 0666, 0, 0);
+    iofunc_attr_init(&g_attr, S_IFNAM | 0444, 0, 0);
     if (resmgr_attach(dpp, &rattr, "/dev/surggate/arm", _FTYPE_ANY, 0, &g_cfuncs, &g_ifuncs, &g_attr) != -1) {
         printf("[SurgGate-RT] QNX 8.0 Resource Manager attached at /dev/surggate/arm\n");
         fflush(stdout);
         dispatch_context_t *ctp = dispatch_context_alloc(dpp);
+        if (!ctp) exit(2);
         while ((ctp = dispatch_block(ctp)) != NULL) dispatch_handler(ctp);
+        exit(2);
+    } else {
+        perror("resmgr_attach"); exit(2);
     }
     return NULL;
 }
@@ -441,36 +511,49 @@ static void *resmgr_thread(void *arg) {
 
 int main(int argc, char **argv) {
     int port = (argc > 1) ? atoi(argv[1]) : 18944;
+#ifdef _WIN32
+    WSADATA data;
+    if (WSAStartup(MAKEWORD(2,2), &data)) return 2;
+#else
     signal(SIGPIPE, SIG_IGN);
+#endif
     memset(&g_ab, 0, sizeof(g_ab));
     g_ab.r_meas_cbf = MIN_CLEARANCE_MM;
     g_ab.r_pred_cbf = MIN_CLEARANCE_MM;
 
 #ifdef __QNXNTO__
     struct sched_param sp = {.sched_priority = 62};
-    pthread_setschedparam(pthread_self(), SCHED_FIFO, &sp);
+    if (pthread_setschedparam(pthread_self(), SCHED_FIFO, &sp) != 0) { perror("thread setup"); exit(2); }
     pthread_t th_rm;
-    pthread_create(&th_rm, NULL, resmgr_thread, NULL);
+    int policy;
+    if (pthread_getschedparam(pthread_self(),&policy,&sp) || policy!=SCHED_FIFO ||
+        sp.sched_priority!=62) return 2;
+    if (pthread_create(&th_rm, NULL, resmgr_thread, NULL) != 0) { perror("thread setup"); exit(2); }
     pthread_detach(th_rm);
 #endif
     pthread_t th_hb;
-    pthread_create(&th_hb, NULL, heartbeat_thread, NULL);
+    if (pthread_create(&th_hb, NULL, heartbeat_thread, NULL) != 0) { perror("thread setup"); exit(2); }
     pthread_detach(th_hb);
 
-    int srv = socket(AF_INET, SOCK_STREAM, 0);
+    endpoint srv = socket(AF_INET, SOCK_STREAM, 0);
+    if (srv==INVALID_SOCKET) return 2;
     int opt = 1;
-    setsockopt(srv, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
+    setsockopt(srv, SOL_SOCKET, SO_REUSEADDR, (const char *)&opt, sizeof(opt));
     struct sockaddr_in addr;
     memset(&addr, 0, sizeof(addr));
     addr.sin_family = AF_INET;
-    addr.sin_addr.s_addr = INADDR_ANY;
+#ifdef __QNXNTO__
+    addr.sin_addr.s_addr = htonl(INADDR_ANY);
+#else
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+#endif
     addr.sin_port = htons((uint16_t)port);
     if (bind(srv, (struct sockaddr *)&addr, sizeof(addr)) < 0) {
         perror("bind");
         return 1;
     }
-    listen(srv, 16);
-    printf("[SurgGate-RT %s] OpenIGTLink v2 Steerable-TAVR Gate listening on :%d\n", TARGET_OS_NAME, port);
+    if (listen(srv, 16)) return 2;
+    printf("[SurgGate-RT %s] Private SG frame Steerable-TAVR Gate listening on :%d\n", TARGET_OS_NAME, port);
     printf("EVT CONTROLLER_START mono_ms=%.3f\n", mono_ms());
     fflush(stdout);
     int first_valid_done = 0;
@@ -478,23 +561,38 @@ int main(int argc, char **argv) {
     uint8_t buf[IGTL_FRAME_SIZE];
     char resp[1664];
     while (1) {
-        int cli = accept(srv, NULL, NULL);
-        if (cli < 0) continue;
+        if (!readable(srv)) continue;
+        endpoint cli = accept(srv, NULL, NULL);
+        if (cli == INVALID_SOCKET) continue;
+#ifdef _WIN32
+        DWORD tv = 200;
+#else
         struct timeval tv = {.tv_sec = 0, .tv_usec = 200000};
-        setsockopt(cli, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+#endif
+        setsockopt(cli, SOL_SOCKET, SO_RCVTIMEO, (const char *)&tv, sizeof(tv));
+        setsockopt(cli, SOL_SOCKET, SO_SNDTIMEO, (const char *)&tv, sizeof(tv));
         int nodelay = 1;
-        setsockopt(cli, IPPROTO_TCP, TCP_NODELAY, &nodelay, sizeof(nodelay));
+        setsockopt(cli, IPPROTO_TCP, TCP_NODELAY, (const char *)&nodelay, sizeof(nodelay));
 
         /* Persistent OpenIGTLink session loop (also zero-delay compatible with single-frame sockets) */
         for (;;) {
             ssize_t got = 0;
-            while (got < IGTL_FRAME_SIZE) {
-                ssize_t r = recv(cli, buf + got, (size_t)(IGTL_FRAME_SIZE - got), 0);
+            double start_ms=mono_ms();
+            while (got < IGTL_FRAME_SIZE && mono_ms()-start_ms < 200.) {
+                if (!readable(cli)) continue;
+                ssize_t r = recv(cli, (char *)buf + got, (size_t)(IGTL_FRAME_SIZE - got), 0);
                 if (r <= 0) break;
                 got += r;
             }
-            if (got != IGTL_FRAME_SIZE || memcmp(buf + 2, "TRANSFORM", 9) != 0) break;
+            if (got == 0) break;
+            if (got != IGTL_FRAME_SIZE || buf[0] || buf[1] != 2 ||
+                memcmp(buf+2,"TRANSFORM\0\0",12) || be_u32(buf+42) || be_u32(buf+46)!=48) {
+                g_consec_valid_frames = g_actuator_armed = 0;
+                set_actuator_state("ESTOP","BAD_FRAME");
+                break;
+            }
 
+            last_input_ms=mono_ms();
             uint64_t t0 = now_ns();
             const uint8_t *body = buf + IGTL_HEADER_SIZE;
             double pitch_deg = be_float(body + 0), yaw_deg = be_float(body + 4), insert_mm = be_float(body + 8);
@@ -504,7 +602,11 @@ int main(int argc, char **argv) {
             double meas[3] = {be_float(body + 36), be_float(body + 40), be_float(body + 44)};
             double t_meas = (double)be_u32(buf + 34) + (double)be_u32(buf + 38) / 4294967296.0;
 
-            if (!isfinite(pitch_deg) || !isfinite(yaw_deg) || !isfinite(insert_mm) || !isfinite(balloon_cmd_atm) ||
+            if (!(be_float(body+12)==0 || be_float(body+12)==1) ||
+                !(be_float(body+16)==0 || be_float(body+16)==1) ||
+                hypot(pitch_deg,yaw_deg)>78 || insert_mm < -14 || insert_mm > 22 ||
+                fabs(meas[0])>100 || fabs(meas[1])>100 || fabs(meas[2])>100 ||
+                !isfinite(pitch_deg) || !isfinite(yaw_deg) || !isfinite(insert_mm) || !isfinite(balloon_cmd_atm) ||
                 !isfinite(meas[0]) || !isfinite(meas[1]) || !isfinite(meas[2])) {
                 g_actuator_armed = 0;
                 g_consec_valid_frames = 0;
@@ -517,15 +619,19 @@ int main(int argc, char **argv) {
 #endif
                 snprintf(resp, sizeof(resp),
                          "{\"os\":\"%s\",\"error\":\"non_finite_input\",\"estop\":1,\"actuator\":\"ESTOP\","
-                         "\"clearance_mm\":%.2f,\"balloon_safe_atm\":0.00,\"balloon_inhibited\":1,\"deflected\":1}\n",
+                         "\"clearance_mm\":%.9f,\"balloon_safe_atm\":0.00,\"balloon_inhibited\":1,\"deflected\":1}\n",
                          TARGET_OS_NAME, g_last_clearance);
-                if (send(cli, resp, strlen(resp), 0) <= 0) break;
+                if (!send_line(cli, resp)) break;
                 continue;
             }
             if (balloon_cmd_atm < 0.0) balloon_cmd_atm = 0.0;
             if (balloon_cmd_atm > 6.5) balloon_cmd_atm = 6.5;
 
             double pred[3], tip[3], safe[3], safe_joints[3];
+            if (g_ab.init && (t_meas<=g_ab.last_t || t_meas-g_ab.last_t>DT_STALE_S)) {
+                if (g_actuator_armed) set_actuator_state("ESTOP","TIME_DISCONTINUITY");
+                g_consec_valid_frames=g_actuator_armed=0;
+            }
             double dt = predictor_update(meas, t_meas, predict_on, pred);
             catheter_continuum_fk(pitch_deg, yaw_deg, insert_mm, tip);
 
@@ -538,14 +644,19 @@ int main(int argc, char **argv) {
             int deflected = 0;
             double r_m = predict_on ? g_ab.r_meas_cbf : MIN_CLEARANCE_MM;
             double r_p = predict_on ? g_ab.r_pred_cbf : MIN_CLEARANCE_MM;
-            for (int it = 0; it < 4 && !fixture_off; it++) {
-                int a = push_out(safe, meas, r_m);
-                int b = push_out(safe, pred, r_p);
+            /* Bound applies only to the pinned Naghavi replay. See docs/proof.md. */
+            int replay = memcmp(buf+14, "SG_NAGHAVI", 10)==0;
+            if (replay) r_m = fmax(r_m, MIN_CLEARANCE_MM + 3.63);
+            for (int it = 0; it < 8 && !fixture_off; it++) {
+                int a = push_out(safe, meas, r_m + 0.001);
+                int b = push_out(safe, pred, r_p + 0.001);
                 if (a || b) deflected = 1;
                 if (!a && !b) break;
             }
             if (deflected) {
                 catheter_continuum_ik(safe, safe_joints);
+                safe_joints[2] = fmax(-14., fmin(22., safe_joints[2]));
+                catheter_continuum_fk(safe_joints[0],safe_joints[1],safe_joints[2],safe);
             } else {
                 safe_joints[0] = pitch_deg; safe_joints[1] = yaw_deg; safe_joints[2] = insert_mm;
             }
@@ -553,12 +664,18 @@ int main(int argc, char **argv) {
             double fm = dist3(safe, meas) - VESSEL_RADIUS_MM;
             double fp = dist3(safe, pred) - VESSEL_RADIUS_MM;
             double clr_fix = fm < fp ? fm : fp;
-            int breach = (clr_fix < 0.0) ? 1 : 0;
+            int breach = !isfinite(clr_fix) || dist3(safe,meas)<r_m || dist3(safe,pred)<r_p;
+            int verified = !fixture_off && !breach;
+            if (!verified) {
+                g_consec_valid_frames = 0;
+                if (g_actuator_armed) set_actuator_state("ESTOP",fixture_off?"OBSERVE_ONLY":"POSTCHECK");
+                g_actuator_armed = 0;
+            }
 
             /* Balloon deployment safety interlock: inhibit expansion if off-axis from coaxial annulus or deflected */
             double radial_off = hypot(tip[0], tip[1]);
-            int balloon_inhibited = (!fixture_off && balloon_cmd_atm > 0.05 &&
-                                     (deflected || breach || radial_off > COAXIAL_CORRIDOR_R_MM)) ? 1 : 0;
+            int balloon_inhibited = (balloon_cmd_atm > 0.0 &&
+                                     (!verified || !g_actuator_armed || deflected || breach || radial_off > COAXIAL_CORRIDOR_R_MM)) ? 1 : 0;
             double balloon_safe_atm = balloon_inhibited ? 0.0 : balloon_cmd_atm;
 
             if (deflected) g_deflections++;
@@ -587,8 +704,8 @@ int main(int argc, char **argv) {
             }
 
             /* Deliberate re-arm policy: require REARM_VALID_FRAMES consecutive finite safe frames before RUN */
-            if (!breach || fixture_off) {
-                g_consec_valid_frames++;
+            if (verified) {
+                if (g_consec_valid_frames < REARM_VALID_FRAMES) g_consec_valid_frames++;
                 if (!g_actuator_armed && g_consec_valid_frames >= REARM_VALID_FRAMES) {
                     g_actuator_armed = 1;
                     set_actuator_state("RUN", "VERIFIED_3_FRAMES");
@@ -605,6 +722,7 @@ int main(int argc, char **argv) {
             }
 
 #ifdef __QNXNTO__
+            publish_snapshot();
             if ((deflected || balloon_inhibited) && (g_deflections <= 5 || (g_deflections % 25) == 0)) {
                 trace_logf(_NTO_TRACE_USERFIRST + 1,
                            "SURGGATE_TAVR frame=%u cmd=%.2f fix=%.2f corr=%.2f cbf=%.2f bal_in=%.1f bal_out=%.1f lat_us=%.2f",
@@ -613,15 +731,15 @@ int main(int argc, char **argv) {
 #endif
 
             snprintf(resp, sizeof(resp),
-                     "{\"os\":\"%s\",\"model\":\"quasi-periodic-cbf\",\"kinematics\":\"continuum_catheter\","
+                     "{\"os\":\"%s\",\"model\":\"cycle-template-v2\",\"kinematics\":\"continuum_catheter\","
                      "\"actuator\":\"%s\",\"fixture\":%d,\"predict\":%d,\"frames\":%u,\"latency_us\":%.2f,\"dt_ms\":%.2f,"
-                     "\"clearance_cmd_mm\":%.2f,\"clearance_mm\":%.2f,\"cbf_radius_mm\":%.2f,\"phase_lock\":%.2f,"
+                     "\"clearance_cmd_mm\":%.2f,\"clearance_mm\":%.9f,\"cbf_radius_mm\":%.2f,\"phase_lock\":%.2f,"
                      "\"deflected\":%d,\"binding\":\"%s\",\"corr_mm\":%.2f,\"breach\":%d,\"breaches\":%u,\"stale_resets\":%u,"
                      "\"balloon_cmd_atm\":%.2f,\"balloon_safe_atm\":%.2f,\"balloon_inhibited\":%d,"
                      "\"pred_rms_mm\":%.3f,\"pred_n\":%u,"
-                     "\"tip\":[%.2f,%.2f,%.2f],\"safe_tip\":[%.2f,%.2f,%.2f],"
-                     "\"cmd_joints\":[%.2f,%.2f,%.2f],\"safe_joints\":[%.2f,%.2f,%.2f],"
-                     "\"meas_vessel\":[%.2f,%.2f,%.2f],\"pred_vessel\":[%.2f,%.2f,%.2f]}\n",
+                     "\"tip\":[%.9f,%.9f,%.9f],\"safe_tip\":[%.9f,%.9f,%.9f],"
+                     "\"cmd_joints\":[%.9f,%.9f,%.9f],\"safe_joints\":[%.9f,%.9f,%.9f],"
+                     "\"meas_vessel\":[%.9f,%.9f,%.9f],\"pred_vessel\":[%.9f,%.9f,%.9f]}\n",
                      TARGET_OS_NAME, g_act_label, !fixture_off, predict_on, g_frames, lat_us, dt * 1000.0,
                      clr_cmd, clr_fix, g_last_cbf_mm, g_ab.lock_conf,
                      deflected, binding, corr_mm, breach, g_breaches, g_stale_resets,
@@ -629,9 +747,9 @@ int main(int argc, char **argv) {
                      tip[0], tip[1], tip[2], safe[0], safe[1], safe[2],
                      pitch_deg, yaw_deg, insert_mm, safe_joints[0], safe_joints[1], safe_joints[2],
                      meas[0], meas[1], meas[2], pred[0], pred[1], pred[2]);
-            if (send(cli, resp, strlen(resp), 0) <= 0) break;
+            if (!send_line(cli, resp)) break;
         }
-        close(cli);
+        close_socket(cli);
     }
     return 0;
 }

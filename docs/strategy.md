@@ -1,3 +1,5 @@
+> **Archived before the ModularCirc revision.** See [current submission and demo](../SUBMISSION.md) and [reproduction instructions](../README.md). Earlier measurements do not validate this revision.
+
 # SurgGate-RT — Judging Strategy & Rubric Alignment
 
 **Competition:** QNX Global Hackathon (<https://qnx.devpost.com/>, rules verified 2026-12-06 EST at <https://qnx.devpost.com/rules>)  

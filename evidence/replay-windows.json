@@ -1,0 +1,34 @@
+{
+  "endpoint_os": "Windows",
+  "max_60ms_displacement_mm": 3.617642265334532,
+  "source_sha256": {
+    "cardiac/naghavi.csv": "bbc4cc7cd3d98cee398d5ed8e6616361c73e88bcfa7bcaabd8bcd0321a762106",
+    "qnx/src/surggate_rt.c": "7ad1d99ebf9ace75d7ea5268046be1d5845a75de18cb189cfa6a81a56a269bb0",
+    "cardiac/replay.py": "e9b69ff26b12eed82b72f7edabbd04cf8fab9d34a8474a52c662bdc27a2e460a",
+    "evaluation/verify_replay.py": "2cadf45a5d52237063913f1473ec1acce440602fde5650ce88b47e2d1527f427"
+  },
+  "1x": {
+    "frames": 3000,
+    "run": 2998,
+    "estop": 2,
+    "rejected": 0,
+    "raw_margin_violations": 915,
+    "blocked": 1503,
+    "run_margin_violations": 0,
+    "min_run_knot_clearance_mm": 3.749847723484436,
+    "prediction_rms_mm": 0.20263658685825203,
+    "hold_last_rms_mm": 0.6027577486702955
+  },
+  "2x": {
+    "frames": 3000,
+    "run": 2998,
+    "estop": 2,
+    "rejected": 0,
+    "raw_margin_violations": 960,
+    "blocked": 1503,
+    "run_margin_violations": 0,
+    "min_run_knot_clearance_mm": 3.4927276987308202,
+    "prediction_rms_mm": 0.17840757197880489,
+    "hold_last_rms_mm": 1.144676686315346
+  }
+}

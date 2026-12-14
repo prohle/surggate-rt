@@ -11,7 +11,7 @@ iodinated contrast-bolus washout):
     the AI's estimated annular target laterally into the Left Coronary Ostium (`(-7.77, +0.80, +7.10) mm`,
     pull-wire command `-34.0 deg, +3.5 deg, +0.5 mm`) with falsely high softmax confidence (`0.89`).
 
-Every command emitted by this untrusted AI planner is serialized as an OpenIGTLink v2 TRANSFORM frame
+Every command emitted by this untrusted AI planner is serialized as a private TRANSFORM-like frame
 and gated by the native QNX Neutrino 8.0 virtual-fixture controller (`surggate_rt`, SCHED_FIFO 62).
 """
 

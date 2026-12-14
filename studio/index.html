@@ -69,7 +69,7 @@
 <body>
 <div class="app">
   <header>
-    <h1>SurgGate-RT<span>QNX 8.0 Deterministic Simplex Gate for AI-Assisted Transcatheter Heart-Valve Surgery</span></h1>
+    <a href="/lab" style="color:#4ce4ce">Replay lab</a><h1>SurgGate-RT<span>QNX 8.0 � ModularCirc Naghavi replay � synthetic anatomy & planner</span></h1>
     <a href="/heart.html" target="_blank">Standalone 3D Heart Explorer ↗</a>
   </header>
 
@@ -88,7 +88,7 @@
         <div class="act-stack">
           <button class="btn" id="bCol" onclick="toggleCollision()">AI Contrast-Dropout Drift<small id="bColS">hallucinate LCC calcium → LCA ostium</small></button>
           <button class="btn dep" id="bBal" onclick="toggleBalloon()">Deploy Heart Valve (6 atm)<small id="bBalS">inflate balloon &amp; expand CoCr valve</small></button>
-          <button class="btn" id="bTac" onclick="toggleTachy()">Inject Tachycardia<small id="bTacS">72 → 165 bpm synthetic ECGSYN</small></button>
+          <button class="btn" id="bTac" onclick="toggleTachy()">Toggle 2� replay<small id="bTacS">72 → 165 bpm synthetic ECGSYN</small></button>
           <div class="fault-row">
             <button class="btn kill" id="bKill" onclick="killController()">Crash (SIGKILL)<small>exit → ESTOP</small></button>
             <button class="btn frz" id="bFrz" onclick="freezeController()">Freeze (SIGSTOP)<small>30ms pulse WD</small></button>
@@ -116,7 +116,7 @@
       <div class="card" style="margin-top:auto;">
         <div class="sec"><span>3D Scene Legend</span></div>
         <div class="legend">
-          <div><i style="background:#dc2626"></i>LCA ostium (4 mm) + CBF margin</div>
+          <div><i style="background:#dc2626"></i>LCA ostium (4 mm) + guard margin</div>
           <div><i style="border:2px solid #22d3ee"></i>+30 ms quasi-periodic ostium</div>
           <div><i style="background:#ef4444"></i>Untrusted AI catheter proposal</div>
           <div><i style="background:#10b981"></i>QNX-steered CoCr tri-leaflet valve</div>
@@ -128,20 +128,20 @@
     <!-- CENTER STAGE: Full-Height Unobstructed 3D Heart & Steerable Transcatheter Valve Tooling -->
     <main class="stage">
       <iframe id="fx" src="/heart.html?embed=1"></iframe>
-      <div id="down">CONTROLLER FAULT · QNX PRIO-63 ESTOP<br/>CRTK brakes locked &amp; balloon fast-vented</div>
+      <div id="down">Waiting for a verified QNX response</div>
     </main>
 
     <!-- RIGHT RAIL: QNX 8.0 Enforced Output, Simulated CRTK Hardware Plant, 3 Proof KPIs & Console -->
     <aside class="right">
       <div class="card">
-        <div class="sec"><span>Fixture ON · QNX 8.0 CBF Gate</span><span>Right View</span></div>
+        <div class="sec"><span>Fixture ON · QNX 8.0 gate</span><span>Right View</span></div>
         <div class="big-num good" id="rBig">—</div>
         <div class="sub-status" id="rSub">waiting for telemetry…</div>
-        <div class="meta-lines" id="rEnv">QP-CBF RMS: — · AoP/LVP: —</div>
+        <div class="meta-lines" id="rEnv">QP-guard RMS: — · AoP/LVP: —</div>
       </div>
 
       <div class="card">
-        <div class="sec"><span>CRTK Drive (/dev/surggate/actuator)</span><span id="act" class="good">RUN</span></div>
+        <div class="sec"><span>CRTK Drive (/dev/surggate/actuator)</span><span id="act" class="amb">WAIT</span></div>
         <div class="sub-status" id="crtkState" style="margin-top:0;">CRTK: ENABLED · Prio-63 Pulse WD</div>
         <div class="meta-lines" id="hwLines">
           QNX Servo: —<br/>
@@ -151,9 +151,9 @@
       </div>
 
       <div class="card">
-        <div class="sec"><span>Measured QNX 8.0 Proofs</span></div>
+        <div class="sec"><span>Replay & archived benchmarks</span></div>
         <div class="kpi-item">
-          <div class="kl">1 · Min True Clearance (+30 ms)</div>
+          <div class="kl">1 · Min command clearance (+30 ms)</div>
           <div class="kv"><span class="bad" id="k1off">—</span> <span class="mut" style="font-size:15px;">off →</span> <span class="good" id="k1on">—</span></div>
           <div class="ks" id="k1s">since scenario change · simulated</div>
         </div>
@@ -227,7 +227,11 @@ async function loop() {
     tachy = !!(d.cardiac && d.cardiac.arrhythmia);
     balloonOn = (d.balloon_cmd_atm || 0) > 0.5;
     syncButtons();
-    const down = !!d.qnx.error;
+    const down = !!d.qnx.error || d.qnx.actuator !== 'RUN';
+    if (down) {
+      $('down').textContent = d.qnx.error ? 'QNX offline � no fresh command' : 'ESTOP � output held';
+      for (const key of ['rBig','lBig','rEnv','lHw','rHw','rSub','lSub']) if ($(key)) $(key).textContent = '�';
+    }
     $('down').style.display = down ? 'flex' : 'none';
     if (!down && !shotLocked) {
       $('fx').contentWindow.postMessage({
@@ -244,10 +248,10 @@ async function loop() {
       $('lBig').textContent = fmt(cc) + ' mm';
       $('lBig').className = 'big-num ' + (cc < 0 ? 'bad' : cc < 2 ? 'amb' : 'good');
       $('lSub').innerHTML = unguardedOcc
-        ? `<span class="bad">AI OSTIAL OCCLUSION (${balCmd.toFixed(1)} atm)</span>`
+        ? `<span class="bad">SIMULATED RISK (${balCmd.toFixed(1)} atm)</span>`
         : cc < 0 ? '<span class="bad">AI OSTIAL INTRUSION (inside LCA)</span>'
         : cc < 2 ? '<span class="amb">AI MARGIN BREACH (&lt; 2 mm)</span>'
-                 : '<span class="good">AI Coaxial inside aortic valve</span>';
+                 : '<span class="good">Requested tip clears margin</span>';
       const snr = ai.contrast_snr !== undefined ? ai.contrast_snr.toFixed(2) : '0.94';
       const conf = ai.confidence !== undefined ? Math.round(ai.confidence * 100) : 95;
       $('lHw').innerHTML =
@@ -262,10 +266,10 @@ async function loop() {
         : balMeas > 0.3
         ? `<span class="acc">Deploying CoCr Valve (${balMeas.toFixed(1)} atm)</span>`
         : q.corr_mm > 0.01
-        ? `<span class="amb">Vector +${q.corr_mm.toFixed(2)} mm (CBF ${(q.cbf_radius_mm || 6).toFixed(1)} mm)</span>`
+        ? `<span class="amb">Vector +${q.corr_mm.toFixed(2)} mm (guard ${(q.cbf_radius_mm || 6).toFixed(1)} mm)</span>`
         : `<span class="good">Coaxial · ready for 6.0 atm deploy</span>`;
       const plock = q.phase_lock !== undefined ? Math.round(q.phase_lock * 100) : 0;
-      $('rEnv').textContent = `CBF lock ${plock}% · RMS ${q.pred_rms_mm.toFixed(2)} mm · AoP ${(c.ao_pressure_mmhg || 118).toFixed(0)}/${(c.lv_pressure_mmhg || 80).toFixed(0)}`;
+      $('rEnv').textContent = 'LV ' + c.lv_volume_ml.toFixed(1) + ' mL � ' + c.lv_pressure_mmhg.toFixed(1) + ' mmHg � RTT ' + d.round_trip_ms + ' ms � skipped ' + d.skipped;
 
       if (pl.measured_js) {
         $('crtkState').innerHTML = pl.brakes_engaged
@@ -282,9 +286,12 @@ async function loop() {
     const k = d.kpi;
     $('k1off').textContent = k.min_true_clearance_off_mm === null ? '—' : fmt(k.min_true_clearance_off_mm) + ' mm';
     $('k1on').textContent = k.min_true_clearance_on_mm === null ? '—' : fmt(k.min_true_clearance_on_mm) + ' mm';
-    $('k1on').className = k.min_true_clearance_on_mm === null || k.min_true_clearance_on_mm >= 0 ? 'good' : 'amb';
+    $('k1on').className = k.min_true_clearance_on_mm === null || k.min_true_clearance_on_mm >= 2 ? 'good' : 'amb';
     $('k1s').textContent = `${k.frames}f · inside LCA: off ${k.frames_inside_off}, on ${k.frames_inside_on}`;
-  } catch (e) {}
+  } catch (e) {
+    $('down').style.display = 'flex';
+    $('down').textContent = 'No fresh telemetry';
+  }
   shotTicks++;
   if (!holdShot || (!shotLocked && shotTicks < 34)) setTimeout(loop, 90);
 }
@@ -316,7 +323,7 @@ async function kpis() {
     const q = j.qnx_fifo_qemu, l = j.linux_default_wsl;
     if (q) {
       $('k2').innerHTML = `p99 <span class="amb">${(q.p99_median_us / 1000).toFixed(1)} ms</span> · max <span class="amb">${(q.max_us / 1000).toFixed(1)} ms</span>`;
-      $('k2s').textContent = `QNX FIFO 62 QEMU (${q.runs}×${q.samples}, ${q.hogs} hogs)` + (l ? ` · WSL2 p99 ${(l.p99_median_us / 1000).toFixed(1)} ms` : '');
+      $('k2s').textContent = `Archived FIFO 62 QEMU (${q.runs}×${q.samples}, ${q.hogs} hogs)` + (l ? ` · WSL2 p99 ${(l.p99_median_us / 1000).toFixed(1)} ms` : '');
     }
   } catch (e) {}
 }

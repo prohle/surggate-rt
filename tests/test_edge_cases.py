@@ -69,14 +69,16 @@ def main() -> int:
     # 4. Truncated frame survival (frame 2 valid after recovery)
     send_raw(b"\x00\x02TRANSFORM" + b"\x00" * 10)
     r = json.loads(send_raw(frame(-11.0, 0.0, 10.0, 12.0)))
-    check("Truncated frame survival", r.get("os") in ("QNX 8.0", "Linux"), f"frames={r.get('frames')}")
+    check("Truncated frame survival", r.get("os") in ("QNX 8.0", "Linux", "Windows"), f"frames={r.get('frames')}")
 
     # 5. Invalid message type survival + 3rd consecutive valid frame re-arms actuator to RUN
     bad = struct.pack(">H12s20sIIQQ", 2, b"INVALID_MSG\x00", b"BAD".ljust(20, b"\x00"), 0, 0, 48, 0) + b"\x00" * 48
     send_raw(bad)
-    r = json.loads(send_raw(frame(-11.0, 0.0, 10.0, 13.0)))
+    series = [json.loads(send_raw(frame(-11.,0.,10.,13.+i*.01))) for i in range(3)]
+    r = series[-1]
+    check("Malformed resets verification", [x["actuator"] for x in series] == ["ESTOP","ESTOP","RUN"], "two holds then RUN")
     check("Invalid IGTL + 3-frame verified RUN",
-          r.get("os") in ("QNX 8.0", "Linux") and r.get("actuator") == "RUN",
+          r.get("os") in ("QNX 8.0", "Linux", "Windows") and r.get("actuator") == "RUN",
           f"actuator={r.get('actuator')} frames={r.get('frames')}")
 
     # 6. Persistent multi-frame OpenIGTLink TCP session (25 frames over 1 socket)
@@ -123,11 +125,24 @@ def main() -> int:
 
     # 10. Balloon deployment interlock: blocks 6.0 atm off-axis near LCA ostium, permits 6.0 atm coaxially
     rb_blk = json.loads(send_raw(frame(TIP_COL[0], TIP_COL[1], TIP_COL[2], 310.0, q=Q_COL, bal=6.0)))
-    rb_ok = json.loads(send_raw(frame(-11.0, 0.0, 10.0, 310.02, q=(0.0, 0.0, 6.0), bal=6.0)))
+    for i in range(1,4):
+        warm = json.loads(send_raw(frame(-11.,0.,10.,310.+i*.01,q=(0.,0.,6.),bal=0.)))
+    check("Verified before deployment", warm["actuator"]=="RUN", warm["actuator"])
+    rb_ok = json.loads(send_raw(frame(-11.0, 0.0, 10.0, 310.04, q=(0.0, 0.0, 6.0), bal=6.0)))
     check("Balloon deployment interlock",
           rb_blk.get("balloon_inhibited") == 1 and rb_blk.get("balloon_safe_atm") == 0.0
           and rb_ok.get("balloon_inhibited") == 0 and rb_ok.get("balloon_safe_atm") == 6.0,
           f"off_axis={rb_blk.get('balloon_safe_atm')}atm (inhibited) coaxial={rb_ok.get('balloon_safe_atm')}atm")
+
+    time.sleep(.27)
+    resumed = json.loads(send_raw(frame(-11.,0.,10.,310.05,q=(0.,0.,6.),bal=6.)))
+    check("Input timeout requires new verification", resumed["actuator"]=="ESTOP" and
+          resumed["balloon_safe_atm"]==0, resumed["actuator"])
+    off = pack_openigtlink_transform("SG_NAGHAVI",-11.,0.,10.,0.,0.,6.,ts=310.06,
+                                    fixture_enabled=False,balloon_cmd_atm=6.)
+    observed = json.loads(send_raw(off))
+    check("Fixture off stays observation only", observed["actuator"]=="ESTOP" and
+          observed["balloon_safe_atm"]==0, observed["actuator"])
 
     # 11. When QNX priority-63 supervisor is attached (port 18944 -> supervisor 18950): test SIGSTOP freeze pulse watchdog
     if PORT == 18944:

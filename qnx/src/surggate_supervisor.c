@@ -60,14 +60,14 @@ static char g_ring[RING][LINE];
 static int g_ring_n = 0;
 static pthread_mutex_t g_mx = PTHREAD_MUTEX_INITIALIZER;
 static pthread_mutex_t g_act_mx = PTHREAD_MUTEX_INITIALIZER;
-static volatile pid_t g_child = 0;
+static _Atomic pid_t g_child = 0;
 static char g_act_state[24] = "ESTOP";
 static char g_act_reason[48] = "SUPERVISOR_BOOT";
 static char g_last_fault_mode[24] = "NONE";
-static volatile uint32_t g_hb_pulses = 0;
-static volatile uint32_t g_wd_trips = 0;
-static volatile int g_hb_armed = 0;
-static volatile double g_last_hb_ms = 0.0;
+static _Atomic uint32_t g_hb_pulses = 0;
+static _Atomic uint32_t g_wd_trips = 0;
+static _Atomic int g_hb_armed = 0;
+static _Atomic double g_last_hb_ms = 0.0;
 static double g_t_inject = -1, g_t_detect = -1, g_t_estop = -1, g_t_respawn = -1;
 static double g_t_first_valid = -1, g_t_ready = -1, g_t_rearm = -1;
 
@@ -131,13 +131,12 @@ static int act_io_read(resmgr_context_t *ctp, io_read_t *msg, RESMGR_OCB_T *ocb_
                        g_act_state, g_act_reason, (int)g_child,
                        g_hb_pulses, g_wd_trips, WATCHDOG_TIMEOUT_MS);
     pthread_mutex_unlock(&g_act_mx);
+    if (len < 0 || (size_t)len >= sizeof(json) || ocb->offset < 0) return EIO;
     if (ocb->offset >= len) { _IO_SET_READ_NBYTES(ctp, 0); return _RESMGR_NPARTS(0); }
     int nb = len - (int)ocb->offset;
     if (nb > (int)msg->i.nbytes) nb = (int)msg->i.nbytes;
-    SETIOV(ctp->iov, json + ocb->offset, nb);
-    _IO_SET_READ_NBYTES(ctp, nb);
-    ocb->offset += nb;
-    return _RESMGR_NPARTS(1);
+    if (MsgReply(ctp->rcvid, nb, json + ocb->offset, nb) == 0) ocb->offset += nb;
+    return _RESMGR_NOREPLY;
 }
 
 static int act_io_write(resmgr_context_t *ctp, io_write_t *msg, RESMGR_OCB_T *ocb_raw) {
@@ -149,13 +148,16 @@ static int act_io_write(resmgr_context_t *ctp, io_write_t *msg, RESMGR_OCB_T *oc
     char cmd[96];
     int cp = nb < (int)(sizeof(cmd) - 1) ? nb : (int)(sizeof(cmd) - 1);
     if (cp > 0) {
-        resmgr_msgread(ctp, cmd, (size_t)cp, sizeof(msg->i));
+        if (cp != nb || resmgr_msgread(ctp, cmd, (size_t)cp, sizeof(msg->i)) != cp) return EINVAL;
         cmd[cp] = '\0';
         for (int i = 0; cmd[i]; i++) {
             if (cmd[i] == '\n' || cmd[i] == '\r') { cmd[i] = '\0'; break; }
         }
         char st_tok[24] = {0}, rsn_tok[48] = "IPC_MSGSEND";
         if (sscanf(cmd, "%23s %47s", st_tok, rsn_tok) >= 1) {
+            if (strcmp(st_tok,"RUN") && strcmp(st_tok,"ESTOP")) return EINVAL;
+            if (!strcmp(st_tok,"RUN") && (!g_hb_armed || g_child<=0 ||
+                mono_ms()-g_last_hb_ms>WATCHDOG_TIMEOUT_MS)) return EAGAIN;
             set_actuator(st_tok, rsn_tok);
         }
     }
@@ -166,8 +168,9 @@ static int act_io_write(resmgr_context_t *ctp, io_write_t *msg, RESMGR_OCB_T *oc
 static void *actuator_resmgr_thread(void *arg) {
     (void)arg;
     struct sched_param sp = {.sched_priority = 63};
-    pthread_setschedparam(pthread_self(), SCHED_FIFO, &sp);
+    if (pthread_setschedparam(pthread_self(), SCHED_FIFO, &sp) != 0) { perror("thread setup"); exit(2); }
     dispatch_t *dpp = dispatch_create();
+    if (!dpp) exit(2);
     resmgr_attr_t rattr;
     memset(&rattr, 0, sizeof(rattr));
     rattr.nparts_max = 1;
@@ -175,12 +178,16 @@ static void *actuator_resmgr_thread(void *arg) {
     iofunc_func_init(_RESMGR_CONNECT_NFUNCS, &g_act_cfuncs, _RESMGR_IO_NFUNCS, &g_act_ifuncs);
     g_act_ifuncs.read = act_io_read;
     g_act_ifuncs.write = act_io_write;
-    iofunc_attr_init(&g_act_attr, S_IFNAM | 0666, 0, 0);
+    iofunc_attr_init(&g_act_attr, S_IFNAM | 0600, 0, 0);
     if (resmgr_attach(dpp, &rattr, "/dev/surggate/actuator", _FTYPE_ANY, 0,
                       &g_act_cfuncs, &g_act_ifuncs, &g_act_attr) != -1) {
         slog("EVT ACTUATOR_RESMGR_READY device=/dev/surggate/actuator prio=63f mono_ms=%.3f", mono_ms());
         dispatch_context_t *ctp = dispatch_context_alloc(dpp);
+        if (!ctp) exit(2);
         while ((ctp = dispatch_block(ctp)) != NULL) dispatch_handler(ctp);
+        exit(2);
+    } else {
+        perror("resmgr_attach"); exit(2);
     }
     return NULL;
 }
@@ -188,18 +195,19 @@ static void *actuator_resmgr_thread(void *arg) {
 static void *pulse_watchdog_thread(void *arg) {
     (void)arg;
     struct sched_param sp = {.sched_priority = 63};
-    pthread_setschedparam(pthread_self(), SCHED_FIFO, &sp);
+    if (pthread_setschedparam(pthread_self(), SCHED_FIFO, &sp) != 0) { perror("thread setup"); exit(2); }
 
     int chid = ChannelCreate(0);
-    if (chid < 0) return NULL;
+    if (chid < 0) exit(2);
     FILE *f = fopen("/tmp/surggate_wd.chid.tmp", "w");
     if (f) {
         fprintf(f, "%d %d\n", (int)getpid(), chid);
         fclose(f);
-        rename("/tmp/surggate_wd.chid.tmp", "/tmp/surggate_wd.chid");
-    }
+        if (rename("/tmp/surggate_wd.chid.tmp", "/tmp/surggate_wd.chid")) exit(2);
+    } else exit(2);
 
     int self_coid = ConnectAttach(0, 0, chid, _NTO_SIDE_CHANNEL, 0);
+    if (self_coid < 0) exit(2);
     struct sigevent ev;
     SIGEV_PULSE_INIT(&ev, self_coid, 63, PULSE_CODE_WD_TICK, 0);
     timer_t tmr;
@@ -209,8 +217,8 @@ static void *pulse_watchdog_thread(void *arg) {
         its.it_value.tv_nsec = 5000000L;    /* 5 ms initial */
         its.it_interval.tv_sec = 0;
         its.it_interval.tv_nsec = 5000000L; /* 5 ms periodic kernel timer pulse */
-        timer_settime(tmr, 0, &its, NULL);
-    }
+        if (timer_settime(tmr, 0, &its, NULL)) exit(2);
+    } else exit(2);
     slog("EVT PULSE_WATCHDOG_READY chid=%d prio=63f timeout_ms=%.1f mono_ms=%.3f",
          chid, WATCHDOG_TIMEOUT_MS, mono_ms());
 
@@ -436,20 +444,20 @@ int main(int argc, char **argv) {
 
 #ifdef __QNXNTO__
     struct sched_param sp = {.sched_priority = 63};
-    pthread_setschedparam(pthread_self(), SCHED_FIFO, &sp);
+    if (pthread_setschedparam(pthread_self(), SCHED_FIFO, &sp) != 0) { perror("thread setup"); exit(2); }
     pthread_t th_act, th_wd;
-    pthread_create(&th_act, NULL, actuator_resmgr_thread, NULL);
+    if (pthread_create(&th_act, NULL, actuator_resmgr_thread, NULL) != 0) { perror("thread setup"); exit(2); }
     pthread_detach(th_act);
-    pthread_create(&th_wd, NULL, pulse_watchdog_thread, NULL);
+    if (pthread_create(&th_wd, NULL, pulse_watchdog_thread, NULL) != 0) { perror("thread setup"); exit(2); }
     pthread_detach(th_wd);
 #else
     pthread_t th_wd;
-    pthread_create(&th_wd, NULL, posix_watchdog_thread, NULL);
+    if (pthread_create(&th_wd, NULL, posix_watchdog_thread, NULL) != 0) { perror("thread setup"); exit(2); }
     pthread_detach(th_wd);
 #endif
 
     pthread_t th_ctl;
-    pthread_create(&th_ctl, NULL, control_thread, (void *)(long)ctl_port);
+    if (pthread_create(&th_ctl, NULL, control_thread, (void *)(long)ctl_port) != 0) { perror("thread setup"); exit(2); }
     pthread_detach(th_ctl);
 
     for (;;) {
@@ -477,9 +485,10 @@ int main(int argc, char **argv) {
             continue;
         }
 
+        /* Only an actual heartbeat arms the watchdog and permits RUN. */
         g_child = pid;
         pthread_t rd;
-        pthread_create(&rd, NULL, reader_thread, (void *)(long)fds[0]);
+        if (pthread_create(&rd, NULL, reader_thread, (void *)(long)fds[0]) != 0) { perror("thread setup"); exit(2); }
         pthread_detach(rd);
         slog("EVT SPAWNED pid=%d via=posix_spawn mono_ms=%.3f", (int)pid, mono_ms());
 
@@ -491,7 +500,8 @@ int main(int argc, char **argv) {
         double t_detect = mono_ms();
         int already_clamped = (g_t_inject > 0 && g_t_estop > 0);
         if (g_t_inject > 0 && g_t_detect < 0) g_t_detect = t_detect;
-        if (!already_clamped) set_actuator("ESTOP", "PROCESS_EXIT");
+        /* An earlier injection timestamp must never suppress a later exit clamp. */
+        set_actuator("ESTOP", "PROCESS_EXIT");
         restarts++;
         if (WIFSIGNALED(status))
             slog("EVT EXIT_DETECTED sig=%d mono_ms=%.3f", WTERMSIG(status), t_detect);

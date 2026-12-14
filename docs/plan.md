@@ -1,3 +1,5 @@
+> **Archived before the ModularCirc revision.** See [current submission and demo](../SUBMISSION.md) and [reproduction instructions](../README.md). Earlier measurements do not validate this revision.
+
 # SurgGate-RT — Execution & Submission Schedule
 
 **Hard Submission Deadline:** **2026-12-15 2:00 pm EST** (**11:00 am PST**)  

@@ -1,3 +1,5 @@
+> **Archived before the ModularCirc revision.** See [current submission and demo](../SUBMISSION.md) and [reproduction instructions](../README.md). Earlier measurements do not validate this revision.
+
 # SurgGate-RT — Devpost Submission Copy
 
 **Competition:** QNX Global Hackathon (<https://qnx.devpost.com/>)  

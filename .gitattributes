@@ -2,3 +2,5 @@
 Makefile text eol=lf
 *.c text eol=lf
 *.h text eol=lf
+*.csv text eol=lf
+*.mp4 binary

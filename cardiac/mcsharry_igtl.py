@@ -6,7 +6,7 @@ Left Coronary Ostium (LCA) displacement and aortic-valve hemodynamic phase below
 hand-tuned test signal in the human aortic-root frame (origin (0,0,0) = Aortic Valve Annulus centre, mm),
 NOT a clinically validated biomechanical heart model.
 
-Frames are OpenIGTLink v2 TRANSFORM messages (58-byte header + 48-byte body = 106 bytes) using the
+Frames use a private TRANSFORM-like layout (58-byte header + 48-byte body = 106 bytes) using the
 disclosed application-specific packing described in pack_openigtlink_transform().
 """
 
@@ -123,7 +123,7 @@ def pack_openigtlink_transform(
     predict: bool = True,
     balloon_cmd_atm: float = 0.0,
 ) -> bytes:
-    """Encode an OpenIGTLink v2 TRANSFORM message (58-byte header + 48-byte body = 106 bytes).
+    """Encode a private simulator frame (58-byte header + 48-byte body = 106 bytes).
 
     DISCLOSED APPLICATION-SPECIFIC PACKING:
       - floats 0..2 : steerable catheter commands (flex_pitch_deg, flex_yaw_deg, insert_mm)

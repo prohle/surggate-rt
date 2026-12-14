@@ -1,3 +1,5 @@
+> **Archived before the ModularCirc revision.** See [current submission and demo](../SUBMISSION.md) and [reproduction instructions](../README.md). Earlier measurements do not validate this revision.
+
 # SurgGate-RT — 2:50 Demonstration Video Script
 
 **Target Duration:** **2:50** (strictly under the **3:00** official rule limit)  
