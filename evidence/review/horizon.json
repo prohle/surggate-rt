@@ -1,0 +1,30 @@
+{
+  "control": [
+    {
+      "all_clear_through_us": 61368,
+      "miss_by_us": 61369,
+      "witness_frame_zero_based": 505,
+      "unique_phase_command_pairs": 200
+    },
+    {
+      "all_clear_through_us": 32258,
+      "miss_by_us": 32259,
+      "witness_frame_zero_based": 503,
+      "unique_phase_command_pairs": 100
+    }
+  ],
+  "prediction": [
+    {
+      "all_clear_through_us": 61368,
+      "miss_by_us": 61369,
+      "witness_frame_zero_based": 505,
+      "unique_phase_command_pairs": 200
+    },
+    {
+      "all_clear_through_us": 42784,
+      "miss_by_us": 42785,
+      "witness_frame_zero_based": 501,
+      "unique_phase_command_pairs": 100
+    }
+  ]
+}

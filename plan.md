@@ -51,3 +51,12 @@ The new codelab replaces the host-specific WSL invocation. The tested QEMU CPU c
 - [x] Prepare the [project story](SUBMISSION.md), dashboard screenshot, technology tags, repository URL, build instructions, QNX explanation and AI disclosure. Select Robotics & Medical and enter the codelab in its dedicated field in the draft.
 - [ ] Save and reopen Project details and Additional info to verify all entries, including the public YouTube URL and [codelab link](docs/devpost_submission.md).
 - [ ] Verify the repository, video and tutorial links logged out, then confirm Devpost submission before the deadline.
+
+## Competitive audit of 3b379bd
+
+See [review findings and evidence](docs/competition-audit.md) for scope and acceptance criteria.
+
+- [x] Reproduce the QNX suite, preserve a repeat watchdog trip and the successful fresh run, and bracket the first modeled margin miss on both command recordings.
+- [ ] Instrument guest command age at stop and measure sustained recovery under continued input, retaining every failed attempt.
+- [ ] Show the difference between process health and control-loop progress, label stale dashboard samples and add the 35 ms offline challenge.
+- [ ] Obtain a timed independent diagnosis exercise before claiming developer time savings.
