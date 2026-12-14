@@ -74,6 +74,13 @@ grep -Eq '^QNX .* 8\.0' "$out/uname.txt"
 remote 'test ! -e /dev/surggate/arm && test ! -e /dev/surggate/actuator'
 dir=/tmp/sg-$(basename "$out")
 remote "mkdir $dir"
+if [[ ${QNX_LEASE:-0} == 1 ]]; then
+    bash qnx/lease/build.sh "$out"
+    scp "${opts[@]}" -O -P "$port" "$out"/{sg,cases.txt} qnx/lease/guest.sh "$guest:$dir/"
+    remote "chmod 755 $dir/sg && sh $dir/guest.sh $dir" >"$out/events.txt" 2>"$out/guest.err"
+    grep -E '^(CONFIG|RESULT)' "$out/events.txt"
+    exit 0
+fi
 scp "${opts[@]}" -O -P "$port" "$bin"/surggate_{rt,supervisor} "$guest:$dir/"
 remote "chmod 755 $dir/surggate_*; $dir/surggate_supervisor $dir/surggate_rt 18944 18950 </dev/null >$dir/session.log 2>&1 &"
 sleep 2

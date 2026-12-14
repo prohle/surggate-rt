@@ -1,0 +1,2 @@
+bf5a5dce7a30816f0a6469849284dabe307faf27
+ M qnx/scripts/verify.sh
