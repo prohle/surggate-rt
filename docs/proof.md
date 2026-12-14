@@ -2,6 +2,8 @@
 
 **Scope.** A point held fixed at a verified catheter command in the bundled replay. We do not certify a moving catheter, a swept tool, tissue deformation, clinical accuracy, actuator tracking, clock synchronization or a deadline. A stalled stream can exceed the 30 ms horizon before its separate timeout. The replay result is conditional on the actual input following this model. A device name cannot establish that condition.
 
+For the separate whole-cycle policy, the extended hold calculation and an actual short-history counterexample to extrapolating a 30 ms calculation, see [the decision lab methods](decision-lab.md).
+
 ## Source and assumptions
 
 [ModularCirc 0.3.0](https://pypi.org/project/ModularCirc/0.3.0/) from the [Alan Turing Institute](https://github.com/alan-turing-institute/ModularCirc) supplies the Naghavi 0D circulation model. See [upstream MIT notice](../cardiac/ModularCirc-LICENSE). Generate on Python 3.11 in an isolated environment with `pip install -r cardiac/requirements.txt` and `python cardiac/generate.py`. The shipped CSV is the evidence input. Recheck the certificate after regeneration, as numerical solvers can differ.

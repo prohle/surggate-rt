@@ -28,28 +28,37 @@ button{font-size:15px;padding:10px 14px}button:hover{border-color:#63e1c2}button
 <article><div class="row"><b>Catheter tip</b><small>X–Z projection · mm</small></div>
 <canvas id="field" width="640" height="430"></canvas>
 <div class="row"><span class="orange">● Requested</span><span class="green">● Corrected command</span><span>◯ 6 mm exclusion</span></div>
-<small>Distances use all three axes. Dashed ring includes 3.63 mm motion allowance.</small>
+<small>Distances use all three axes. Dashed ring includes <span id="allowance">—</span> mm motion allowance.</small>
 <div class="row"><small id="timing"></small><small id="rtt"></small></div></article>
 <aside><article><b>Current surface clearance</b>
 <div class="row"><strong class="orange" id="raw">—</strong><span>→</span><strong class="green" id="out">—</strong></div>
 <small id="result">Awaiting output</small></article>
 <article id="super">
-<div class="row"><b>Independent supervisor</b><span id="supState">Connecting</span></div>
+<div class="row"><b>Supervisor · actuator authority</b><span id="supState">Connecting</span></div>
 <div id="detail">Waiting for supervisor</div>
 <div id="phase"></div>
 <div class="row"><button id="freeze" disabled>Freeze process</button><button id="stall" disabled>Stall loop</button><button id="hold">Pause input</button></div>
-<div id="handoff">Awaiting verified frames</div>
+<div role="status" id="agreement"></div><div id="handoff">Awaiting verified frames</div>
 </article>
 <article><div class="row"><b>Left ventricle</b><span id="vol"></span></div>
 <canvas id="trace" width="560" height="142"></canvas>
 <div class="row"><small>Pressure · last 4 simulation seconds</small><span id="pres"></span></div></article>
 </aside>
 </main>
-<footer>Displays commands only. The simulated plant can lag behind. &nbsp; <a href="/evidence/replay-qnx.json">QNX replay report</a> &nbsp; <a href="/anatomy" id="anatomy">3D view ↗</a></footer>
+<footer><a href="/challenge">Try the 35 ms challenge →</a> &nbsp; Displays commands only. The simulated plant can lag behind. &nbsp; <a href="/evidence/replay-qnx.json">QNX replay report</a> &nbsp; <a href="/anatomy" id="anatomy">3D view ↗</a></footer>
 <script>
 const el=id=>document.getElementById(id), g=el('field').getContext('2d'), h=el('trace').getContext('2d');
 const orange='#ffab74',green='#63e1c2';
-let last,historySamples=[];
+let last,historySamples=[],authority=null;
+function reconcile(){
+  const cmd=last?.qnx?.actuator;
+  const mismatch=cmd && authority && cmd!==authority;
+  const note=el('agreement');
+  note.textContent=last?.target!=='QNX 8.0'?'':!authority?'Actuator status unavailable':
+    mismatch?'Different samples · supervisor reports '+authority:
+    cmd?'Last reply '+cmd+' · host cache '+last.cache_age_ms+' ms':'No recent controller reply';
+  note.style.color=(!authority||mismatch)?orange:green;
+}
 async function command(path,body={}){
   const r=await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   const result=await r.json();
@@ -71,6 +80,7 @@ async function supervisor(){
   try{
     const s=await(await fetch('/api/qnx_status',{signal:AbortSignal.timeout(800)})).json();
     if(s.error||!s.actuator)throw Error();
+    authority=s.actuator;reconcile();
     el('supState').textContent=s.actuator;
     el('supState').style.color=s.actuator==='RUN'?green:orange;
     const changed=oldPid && s.pid && s.pid!==oldPid;
@@ -79,6 +89,7 @@ async function supervisor(){
     el('phase').textContent=s.actuator_reason+(f?.estop_ms>0?' · Last '+f.mode+' → stop '+f.estop_ms.toFixed(1)+' ms':'');
     for(const id of ['stall','freeze'])el(id).disabled=last?.paused||s.actuator!=='RUN';
   }catch{
+    authority=null;reconcile();
     el('supState').textContent='Unavailable';
     for(const id of ['detail','phase'])el(id).textContent='';
     for(const id of ['stall','freeze'])el(id).disabled=true;
@@ -94,7 +105,7 @@ function draw(q,c){
     g.beginPath();g.arc(X(p),Y(p),r,0,Math.PI*2);g.strokeStyle=g.fillStyle=color;g.lineWidth=2;fill?g.fill():g.stroke()
   }
   const m=q.meas_vessel;
-  ring(m,64,'#7d3349',true);ring(m,96,'#fd829e');g.setLineDash([6,6]);ring(m,9.63*16,'#d292a6');g.setLineDash([]);
+  ring(m,64,'#7d3349',true);ring(m,96,'#fd829e');g.setLineDash([6,6]);ring(m,(6+last.allowance_mm)*16,'#d292a6');g.setLineDash([]);
   g.fillStyle='#fff';g.font='16px system-ui';g.fillText('Target',X(m)-25,Y(m)+6);
   for(const [tip,color] of [[q.tip,orange],[q.safe_tip,green]]){
     g.beginPath();g.moveTo(436,0);g.lineTo(X(tip),Y(tip));g.strokeStyle=color;g.lineWidth=2;g.stroke();
@@ -114,13 +125,13 @@ function hold(reason){
 async function poll(){
   try{
     const d=await(await fetch('/api/tick',{cache:'no-store',signal:AbortSignal.timeout(500)})).json();
-    const q=d.qnx,c=d.cardiac;last=d;
+    const q=d.qnx,c=d.cardiac;last=d;reconcile();
     el('hold').textContent=d.paused?'Resume input':'Pause input';
     el('anatomy').hidden=d.target!=='QNX 8.0';
     el('handoff').textContent=d.paused?'Input paused · Resume to reverify':d.recovery?.length?'First frames   '+d.recovery.join(' → '):'Waiting for frames';
     if(d.paused)return hold('INPUT PAUSED');
     if(q.error||q.actuator!=='RUN')return hold(q.error?'OFFLINE':q.os+' / ESTOP');
-    el('state').textContent=q.os+'   /   RUN   /   Frame '+q.frames;
+    el('state').textContent=q.os+'   /   Last reply RUN   /   Frame '+q.frames;
     for(const [id,val] of [['probe',d.collision],['speed',c.arrhythmia],['deploy',d.balloon_cmd_atm>0]])
       el(id).setAttribute('aria-pressed',String(val));
     const gap=p=>Math.hypot(...p.map((x,i)=>x-q.meas_vessel[i]))-4;
@@ -130,8 +141,9 @@ async function poll(){
     el('result').textContent='Correction '+q.corr_mm.toFixed(2)+' mm   /   Inflation '+q.balloon_safe_atm.toFixed(1)+' atm';
     el('rtt').textContent=d.round_trip_ms+' ms round trip';
     el('timing').textContent='Compute '+q.latency_us+' µs   /   Host releases skipped '+d.skipped;
+    el('allowance').textContent=d.allowance_mm.toFixed(2);
     draw(q,c)
-  }catch{hold('OFFLINE')}finally{setTimeout(poll,32)}
+  }catch{last=null;reconcile();hold('OFFLINE')}finally{setTimeout(poll,32)}
 }
 poll()
 </script></html>

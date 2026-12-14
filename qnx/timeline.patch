@@ -1,0 +1,41 @@
+--- surggate_rt.c
++++ surggate_rt.c
+@@ -208,2 +208,12 @@
+ static volatile sig_atomic_t stall_loop;
++/* Observation only. This thread cannot renew the watchdog. */
++static void *thread_probe(void *unused) {
++    (void)unused;
++    for (;;) {
++        usleep(5000);
++        trace_logf(_NTO_TRACE_USERFIRST + 4, "SG_PROBE pid=%d mono_ms=%.3f",
++                   (int)getpid(), mono_ms());
++    }
++    return NULL;
++}
+ static void request_stall(int sig) { (void)sig; stall_loop = 1; }
+@@ -214,2 +224,4 @@
+     if (stall_loop) {
++        trace_logf(_NTO_TRACE_USERFIRST + 4, "SG_STALL pid=%d mono_ms=%.3f",
++                   (int)getpid(), mono_ms());
+         printf("EVT LOOP_STALLED mono_ms=%.3f\n", mono_ms());
+@@ -547,2 +559,5 @@
+     pthread_detach(th_rm);
++    pthread_t probe;
++    if (pthread_create(&probe, NULL, thread_probe, NULL)) return 2;
++    pthread_detach(probe);
+     if (signal(SIGUSR1, request_stall) == SIG_ERR) return 2;
+@@ -745,2 +760,6 @@
+ #ifdef __QNXNTO__
++            if (verified && g_actuator_armed)
++                trace_logf(_NTO_TRACE_USERFIRST + 4,
++                           "SG_ACCEPT pid=%d frame=%u mono_ms=%.3f",
++                           (int)getpid(), g_frames, mono_ms());
+             publish_snapshot();
+--- surggate_supervisor.c
++++ surggate_supervisor.c
+@@ -83,2 +83,5 @@
+     if (reason && reason[0]) snprintf(g_act_reason, sizeof(g_act_reason), "%s", reason);
++    if (!strcmp(s, "ESTOP"))
++        trace_logf(_NTO_TRACE_USERFIRST + 4, "SG_STOP pid=%d reason=%s mono_ms=%.3f",
++                   (int)g_child, g_act_reason, mono_ms());
+     FILE *f = fopen("/tmp/actuator_state.tmp", "w");

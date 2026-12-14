@@ -1,0 +1,7 @@
+--- surggate_rt.c
++++ surggate_rt.c
+@@ -670,1 +670,3 @@
+-            if (replay) r_m = fmax(r_m, MIN_CLEARANCE_MM + 3.63);
++            /* Whole-cycle mode for the bundled replay. 5.70 mm encloses the
++             * full center excursion with room for reconstruction error. */
++            if (replay) r_m = fmax(r_m, MIN_CLEARANCE_MM + 5.70);

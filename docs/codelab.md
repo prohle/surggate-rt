@@ -4,6 +4,12 @@ Build a two-process fault experiment on QNX 8.0. By the end you will be able to 
 
 [Watch the experiment](media/surggate-qnx.mp4) · [Review the recorded answers](../evidence/qnx/trials.jsonl) · [Controller](../qnx/src/surggate_rt.c) · [Supervisor](../qnx/src/surggate_supervisor.c)
 
+## First decision in under a minute
+
+Download [hold-lab.html](hold-lab.html) with **Download raw file** and open it locally. Select 35 ms at double speed and predict which configuration clears the 2 mm margin. Inspect the limiting command. Switch to 1× and repeat. Under **Fault timeline**, subtract acceptance from stop, then compare with injection to stop. Explain why one trial could miss the simulated margin even though the stop took less than 30 ms from injection.
+
+The [worked solution and native build steps](decision-lab.md) show how to reproduce each observation. Install GNU patch for Studio and the additional experiments with `sudo apt-get install patch`. Studio also serves the lab at [/challenge](http://127.0.0.1:8790/challenge). The host reuses a single stream connection, displays the age of the cached reply and flags disagreement with the separately polled supervisor. Age is measured since host cache insertion. The supervisor owns the simulated actuator.
+
 ## Start with a recorded freeze
 
 Download [trace-lab.html](trace-lab.html) using **Download raw file** and open it locally. No SDK is needed for this exercise. Choose **Original image** and step from **Freeze** to **Trip** to **ESTOP**. Why is the time at ESTOP below 30 ms when the heartbeat gap exceeds 30 ms? Find the first frame from a different PID. Switch to **Fresh image** and check whether the same sequence holds. The ten bars under each trace are separate trials. Section 5 explains the timing difference.
@@ -13,7 +19,7 @@ Download [trace-lab.html](trace-lab.html) using **Download raw file** and open i
 Use Ubuntu 24.04 or Ubuntu under WSL2 with an activated [QNX SDP 8.0](https://www.qnx.com/products/everywhere/) Linux installation. The tested variant is gcc_ntox86_64. Install Git, Python 3.11+, GNU make, QEMU x86 and the OpenSSH client. Use a local shell in the cloned repository. Keep ports 2222, 18944, 18950 and 8790 free. The SDK, VM and credentials stay on your machine.
 
 ```sh
-sudo apt-get install git python3 make qemu-system-x86 openssh-client
+sudo apt-get install git python3 make patch qemu-system-x86 openssh-client
 export QNX_SDP_ENV="$HOME/qnx800/qnxsdp-env.sh"
 source "$QNX_SDP_ENV"
 command -v qcc mkqnximage traceprinter
@@ -41,6 +47,8 @@ If you already have a suitable guest, set QNX_IMAGE to its absolute disk path in
 ```sh
 QNX_TRACE=1 bash qnx/scripts/run-target.sh --studio
 ```
+
+Studio applies [the signal routing patch](../qnx/studio.patch) to its own build copy. A dedicated thread waits for the loop-stall request so it cannot asynchronously interrupt the resource manager. The original evidence builds are reproducible without `--studio`.
 
 Wait for the evidence directory and local Studio URL. This runs the destructive fault experiments **only inside a disposable snapshot**. The three forwarded guest ports bind to loopback. Do not expose them to a network. The host sends private test frames to port 18944 and supervisory commands to 18950. The preflight checks that the guest has no existing SurgGate devices.
 

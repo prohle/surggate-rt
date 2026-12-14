@@ -4,17 +4,20 @@ Can you tell a missing input stream from a frozen controller? In these recorded 
 
 The lab runs on QEMU x86_64 with QNX SDP 8.0. The video combines guest telemetry, dashboard footage and a separate kernel trace with synthetic Mira narration and English captions. The circulation input comes from ModularCirc 0.3.0. All anatomy, commands and actuator states are simulated. Timings are guest observations. No clinical or physical-device performance is claimed.
 
-00:00 What happens when the controller freezes?
-00:19 Two QNX processes and a simulated heartbeat
-00:41 Drift, command correction and inflation interlock
-01:00 Pause the input and verify recovery
-01:17 Freeze the whole process
-01:29 Stall only the command loop
-01:40 Read the kernel trace
-01:52 Explore the offline trace viewer
-02:01 Twenty recorded freeze trials
-02:13 Replay and prediction results
-02:34 Proving a bound for the simulated trajectory
+00:00 Could a live process hide a stalled control loop?
+00:16 Inside QNX and the circulation model
+00:37 Correcting drift and blocking inflation
+00:56 Input silence and verified recovery
+01:09 Freezing the process
+01:22 When a second thread keeps running
+01:37 The age of the last command
+01:49 Twenty trials and a follow-up failure
+02:04 Checking the replay
+02:18 The 35 ms challenge
+02:37 Reserving space for the entire beat
+
+Offline challenge and methods
+https://github.com/prohle/surggate-rt/blob/main/docs/decision-lab.md
 
 Source and instructions
 https://github.com/prohle/surggate-rt

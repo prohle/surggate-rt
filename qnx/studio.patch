@@ -1,0 +1,27 @@
+--- surggate_rt.c
++++ surggate_rt.c
+@@ -208 +208 @@
+-static volatile sig_atomic_t stall_loop;
++static _Atomic int stall_loop;
+@@ -209 +209,10 @@
+-static void request_stall(int sig) { (void)sig; stall_loop = 1; }
++/* The Studio injection must not interrupt dispatch_block or actuator IPC. */
++static sigset_t stall_set;
++static void *wait_stall(void *unused) {
++    (void)unused;
++    int sig;
++    int status = sigwait(&stall_set, &sig);
++    if (status != 0 || sig != SIGUSR1) exit(2);
++    stall_loop = 1;
++    return NULL;
++}
+@@ -546 +555,7 @@
++    sigemptyset(&stall_set);
++    sigaddset(&stall_set, SIGUSR1);
++    if (pthread_sigmask(SIG_BLOCK, &stall_set, NULL) != 0) return 2;
++    pthread_t waiter;
++    if (pthread_create(&waiter, NULL, wait_stall, NULL)) return 2;
++    pthread_detach(waiter);
+     if (pthread_create(&th_rm, NULL, resmgr_thread, NULL) != 0) { perror("thread setup"); exit(2); }
+@@ -548 +562,0 @@
+-    if (signal(SIGUSR1, request_stall) == SIG_ERR) return 2;

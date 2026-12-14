@@ -4,6 +4,10 @@
 
 SurgGate lets robotics engineers reproduce both failures on **QNX 8.0** before connecting hardware. A scripted planner steers a simulated catheter toward a moving exclusion zone. A controller checks the proposed command. An independent supervisor owns the simulated actuator state and can stop it even when the controller cannot respond.
 
+**Try the [35 ms challenge](docs/hold-lab.html)** with GitHub’s **Download raw file** button. Open the file in a browser, predict which command clears the margin, then inspect the limiting frames. The lab works offline. [See the method and limits](docs/decision-lab.md).
+
+One QNX freeze took **27.881 ms** from injection to simulated stop. The last command was already 10.628 ms old. At the resulting **38.509 ms** hold, the short trial missed the modeled margin. We built an optional whole-cycle mode and checked every accepted point against every phase of the simulated beat. The minimum clearance bound was **2.094718 mm** across 11,992 accepted commands. Mean correction increased from 2.382 to 3.375 mm at double speed with prediction enabled.
+
 [Watch the captioned QNX demo](docs/media/surggate-qnx.mp4) · [Run the codelab](docs/codelab.md) · [Inspect the kernel trace](evidence/qnx/trace.txt) · [Read the assumptions](docs/proof.md)
 
 ![Live QNX replay with the requested point inside the moving target, a corrected command and inflation blocked](docs/media/qnx-lab.png)
@@ -19,6 +23,8 @@ With an activated QNX SDP 8.0, a prepared SSH-enabled x86_64 guest and Python 3.
 ```sh
 QNX_TRACE=1 bash qnx/scripts/run-target.sh --studio
 ```
+
+Studio applies [the signal routing patch](qnx/studio.patch) to its own build copy. A dedicated thread waits for the loop-stall request so it cannot asynchronously interrupt the resource manager. The original evidence builds are reproducible without `--studio`.
 
 [Set up the image and toolchain](docs/codelab.md) first. The runner starts a disposable QEMU snapshot, builds with `qcc -Vgcc_ntox86_64`, deploys the binaries, verifies them, then serves [the dashboard](http://127.0.0.1:8790/). Keep the terminal open. Ctrl+C closes the snapshot. Omit `--studio` for unattended verification. Omit `QNX_TRACE=1` for guests without kernel instrumentation.
 

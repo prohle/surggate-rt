@@ -1,0 +1,9 @@
+{"actuator":"ESTOP","frames":0}
+{"os":"QNX 8.0","device":"/dev/surggate/actuator","prio":"63f","state":"ESTOP","reason":"SUPERVISOR_BOOT","controller_pid":720916,"hb_pulses":179,"watchdog_trips":0,"watchdog_timeout_ms":30.0}
+  712725   1  63f REPLY          urggate_supervisor
+  712725   2  10f RECEIVE        urggate_supervisor
+  712725   3  63f RECEIVE        urggate_supervisor
+  712725   4  63f REPLY          urggate_supervisor
+  712725   5  63f REPLY          urggate_supervisor
+  720916   1  62f SIGWAITINFO    surggate_rt
+  720916   2  10f RECEIVE        surggate_rt

@@ -43,6 +43,7 @@ else:
     sys.exit(f"No guest SSH banner after 120 s. Check {log} and guest sshd.")
 PY
 kill -0 "$pid"
+if [[ "${1:-}" == --studio ]]; then export QNX_STUDIO=1; fi
 bash qnx/scripts/verify.sh
 if [[ "${1:-}" == --studio ]]; then python3 studio/server.py; fi
 echo "Target verification passed. Closing disposable guest."

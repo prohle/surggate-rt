@@ -137,12 +137,26 @@ def _kpis() -> dict:
 QNX_LATS = deque(maxlen=200)
 
 
+_stream_socket = None
+
+
+def _disconnect():
+    global _stream_socket
+    if _stream_socket is not None:
+        _stream_socket.close()
+        _stream_socket = None
+
+
 def _send_igtl(addr: tuple[str, int], frame: bytes) -> dict:
+    global _stream_socket
     try:
-        with socket.create_connection(addr, timeout=0.12) as s:
-            s.sendall(frame)
-            return json.loads(_recv_line(s))
+        if _stream_socket is None:
+            _stream_socket = socket.create_connection(addr, timeout=0.12)
+            _stream_socket.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        _stream_socket.sendall(frame)
+        return json.loads(_recv_line(_stream_socket))
     except Exception as exc:
+        _disconnect()  # Never retry a stale frame. Reconnect on the next release.
         return {"error": str(exc), "latency_us": 0.0, "clearance_mm": 0.0, "deflected": 0, "breaches": 0}
 
 
@@ -243,7 +257,8 @@ def stream():
                         recovery.clear()
                     if len(recovery) < 3 and state:
                         recovery.append(state)
-                payload.update(paused=paused, recovery=recovery, target=EXPECTED)
+                payload.update(paused=paused, recovery=recovery, target=EXPECTED,
+                               allowance_mm=5.70 if os.getenv("QNX_CYCLE")=="1" else 3.63)
                 payload.update(skipped=skipped, release_late_ms=round(late*1000,3))
                 latest = time.monotonic(), json.dumps(payload, allow_nan=False).encode()
         except Exception as exc:
@@ -269,6 +284,9 @@ class SurgGateHandler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         if path in ("/lab", "/", "/index.html"):
             self._send(200, (STUDIO_DIR / "lab.html").read_bytes(), "text/html; charset=utf-8")
+            return
+        if path == "/challenge":
+            self._send(200, (STUDIO_DIR.parent/"docs/hold-lab.html").read_bytes(), "text/html; charset=utf-8")
             return
         if path == "/anatomy":
             self._send(200, (STUDIO_DIR / "index.html").read_bytes(), "text/html; charset=utf-8")
@@ -308,10 +326,13 @@ class SurgGateHandler(BaseHTTPRequestHandler):
                 return
         if path == "/api/tick":
             cached = latest
-            if cached is None or time.monotonic()-cached[0] > .25:
+            age = (time.monotonic()-cached[0])*1000 if cached else float("inf")
+            if age > 50:
                 self._send(503, b'{"qnx":{"error":"No fresh sample"}}')
             else:
-                self._send(200, cached[1])
+                payload = json.loads(cached[1])
+                payload['cache_age_ms'] = round(age, 1)
+                self._send(200, json.dumps(payload).encode())
             return
         self._send(404, b'{"error":"not found"}')
 
@@ -329,6 +350,8 @@ class SurgGateHandler(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(n).decode("utf-8") or "{}")
         if path == "/api/stream":
             paused = bool(body["paused"])
+            if paused:
+                _disconnect()
             recovery.clear()
             self._send(200, json.dumps({"paused": paused}).encode())
             return
@@ -343,6 +366,7 @@ class SurgGateHandler(BaseHTTPRequestHandler):
                 return
             result = _supervisor(fault)
             if result.get("ok"):
+                _disconnect()
                 paused = True
                 recovery.clear()
             result["old_pid"] = before["pid"]
@@ -395,6 +419,7 @@ class SurgGateHandler(BaseHTTPRequestHandler):
             self._send(200, json.dumps(JOINTS).encode("utf-8"))
             return
         if path == "/api/edge_cases":
+            _disconnect()
             import struct
             def raw_qnx(data: bytes) -> str:
                 with socket.create_connection(QNX_ADDR, timeout=1.5) as s:

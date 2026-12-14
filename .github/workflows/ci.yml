@@ -32,3 +32,7 @@ jobs:
           python evaluation/certify_commands.py --check
           python evaluation/certify_commands.py evidence/commands/repeat --check
           python evaluation/test_certificate.py
+      - name: Reconstruct probe builds and check the offline decision lab
+        run: |
+          python evaluation/test_timeline.py
+          python evaluation/build_hold_lab.py --check

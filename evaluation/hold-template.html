@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SurgGate-RT · How long can the last command hold?</title>
+<style>
+*{box-sizing:border-box}body{background:#07121e;color:#eef7ff;margin:auto;max-width:1160px;padding:24px 4%;font:17px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{border-bottom:1px solid #244055;padding-bottom:15px}
+b,a,output,.pass{color:#72edd1}small,p,footer{color:#b7cddf}h1{font-size:clamp(32px,4.3vw,55px);line-height:1.08;letter-spacing:-.04em;margin:30px 0 12px}h2{font-size:24px;margin:8px 0}p{margin:8px 0 18px}section{background:#102333;border:1px solid #284456;border-radius:18px;padding:clamp(16px,2.2vw,30px);margin:18px 0}
+nav{justify-content:flex-start;margin-top:18px}button,select{border:1px solid #436275;background:#153249;color:inherit;border-radius:10px;font:inherit;padding:9px 15px;cursor:pointer}button:hover,button[aria-pressed=true]{background:#72edd1;color:#082333}input{width:100%;accent-color:#72edd1;cursor:pointer}output{font-size:38px;font-weight:700}.track{height:15px;background:#25445a;border-radius:6px;position:relative;margin:12px 0 6px}.fill{height:100%;background:#63debf;border-radius:6px}.fail{color:#ffb07b}.marker{position:absolute;top:-5px;height:25px;width:3px;background:white}
+.panel{padding:18px 0;border-top:1px solid #2a495e}summary{cursor:pointer;color:#bfdbef}details{margin-top:10px;font-size:15px}code{overflow-wrap:anywhere}footer{font-size:14px;margin:24px 0}strong{font-size:20px}.big{font-weight:700;font-size:clamp(28px,4vw,40px);line-height:1.25}button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #ffd081}#result{border-left:4px solid #6ee5da;padding-left:16px}
+</style>
+<header><b>SurgGate-RT &nbsp; / &nbsp; Decision lab</b><small>Recorded QNX 8.0 · QEMU · Simulation</small></header>
+<nav><button id="tab0" aria-pressed="true">01 &nbsp; Hold challenge</button><button id="tab1" aria-pressed="false">02 &nbsp; Fault timeline</button><button id="tab2" aria-pressed="false">03 &nbsp; Diagnosis test</button></nav>
+<main id="p0">
+<h1>How long can the last command hold?</h1>
+<p>Freeze each accepted tip in place. The simulated target keeps moving. Which setting keeps every tip at least 2 mm from the target surface for the entire delay?</p>
+<section>
+<div class="row"><label for="duration">Hold duration</label><output id="delay" for="duration">35 ms</output><select id="rate" aria-label="Replay speed"><option value="1">2× speed</option><option value="0">1× speed</option></select></div>
+<input type="range" id="duration" min="0" max="75" step="1" value="35">
+<div class="row"><small>0 ms</small><small>White mark = selected delay</small><small>75 ms</small></div>
+<div id="guess"><h2>Make a prediction</h2><nav><button>Both pass</button><button>Only prediction on</button><button>Neither passes</button></nav></div>
+<div hidden id="answer"><p id="feedback"></p><div aria-live="polite" id="bars"></div><p id="explain"></p><button id="reset">Reset challenge</button></div>
+</section>
+<section><b>ALTERNATIVE BUILD</b><h2>What if the delay is unknown?</h2><div id="cycle"></div><p>Whole-cycle mode reserves 5.70 mm for motion. Its bound covers every phase of one repeated beat for a stationary point. Larger corrections move farther from the requested tip.</p></section>
+<small>Each speed and setting has 2,998 accepted commands. Bars end at the last certified duration. A witness misses by the next microsecond. These are arithmetic bounds on the recorded replay. They do not measure hardware timing.</small>
+</main>
+<main id="p1" hidden><h1>When did the clock start?</h1><p>Compare age since command acceptance with time since fault injection. Both use the guest monotonic clock. These short trials have different command histories from the 6,000-frame replay.</p>
+<section><div class="row"><select id="mode" aria-label="Fault type"><option value="1">Process freeze</option><option value="0">Loop stall</option></select><select id="build" aria-label="Build"><option value="0">Standard margin</option><option value="1">Whole-cycle margin</option></select></div><div id="timing" aria-live="polite"></div></section>
+<p>Orange shows time before injection. Green shows time until simulated ESTOP. The model advances at 2× from the logged phase. A separate observer thread emits trace markers but cannot keep the watchdog alive. Probe counts alone cannot diagnose every failure.</p></main>
+<main id="p2" hidden><h1>Can you diagnose the stop?</h1><p>Three recorded cases in random order. Choose the best diagnosis using only the clues shown. Timing starts when you press Start. Results stay in this page.</p>
+<section><button id="start">Start exercise</button><div id="quiz" hidden><b id="count"></b><h2 id="case"></h2><nav id="choices"><button>Input silence</button><button>Loop stall</button><button>Process freeze</button></nav></div><div id="score" aria-live="polite"></div></section></main>
+<footer>Open-source ModularCirc volume curve · Synthetic motion · No patient data or physical safety claim. Reproduce with <code>python3 evaluation/build_hold_lab.py --check</code>. See <a href="https://github.com/prohle/surggate-rt/blob/main/docs/proof.md">methods and limitations</a>.</footer>
+<script>
+const data=__DATA__, $=id=>document.getElementById(id), ms=u=>(u/1000).toFixed(3);
+for(let i=0;i<3;i++)$('tab'+i).onclick=()=>{for(let j=0;j<3;j++){$('p'+j).hidden=i!==j;$('tab'+j).setAttribute('aria-pressed',i===j)}};
+function render(guess){
+ const r=+$('rate').value,t=+$('duration').value, pair=[data.h.control[r],data.h.prediction[r]],c=data.cycle[r];
+ $('delay').textContent=t+' ms';
+ const missed=pair.map(x=>1000*t>=x.miss_by_us),total=missed.filter(Boolean).length;
+ $('feedback').textContent=guess===undefined?'':guess===total?'Correct. Here is the evidence.':'Here is what the guest commands show.';
+ $('bars').innerHTML=pair.map((x,i)=>`<div class="panel"><div class="row"><strong>Prediction ${i?'on':'off'}</strong><strong class="${missed[i]?'fail':'pass'}">${missed[i]?'Margin missed':'All clear'}</strong></div>
+ <div class="track"><div class="fill" style="width:${x.all_clear_through_us/750}%;background:${missed[i]?'#ffb07b':'#63debf'}"></div><div class="marker" style="left:${t/75*100}%"></div></div>
+ <small>Clear through ${ms(x.all_clear_through_us)} ms · First miss by ${ms(x.miss_by_us)} ms</small>
+ <details><summary>Inspect limiting command · frame ${x.witness_frame_zero_based}</summary>Zero-based index within speed · guest frame ${x.guest}<br>Pitch ${x.joints[0]}° · yaw ${x.joints[1]}° · insertion ${x.joints[2]} mm<br>${x.unique_phase_command_pairs} unique phase and joint combinations</details></div>`).join('');
+ $('explain').textContent=r?'At 2×, prediction adds at least 10.525 ms before the first modeled miss.':'At 1× the two bounds coincide. No gain was demonstrated.';
+ $('cycle').innerHTML=`<div class="row"><div><small>Full-cycle minimum bound</small><div class="big pass">≥ ${c.cycle_clearance_lower_mm} mm</div></div><div><small>Mean correction · prediction on</small><div class="big">${pair[1].mean.toFixed(3)} → ${c.mean_reported_correction_mm.toFixed(3)} mm</div></div></div>`;
+}
+$('duration').oninput=$('rate').onchange=()=>render();
+[...$('guess').querySelectorAll('button')].forEach((b,i)=>b.onclick=()=>{$('guess').hidden=true;$('answer').hidden=false;render(i)});
+$('reset').onclick=()=>{$('answer').hidden=true;$('guess').hidden=false;$('rate').value=1;$('duration').value=35;render()};
+function timeline(){
+ const x=data.traces[+$('build').value][+$('mode').value],pre=x.inject_us-x.accept_us;
+ $('timing').innerHTML=`<p>Controller ${x.pid} · frame ${x.frame} → replacement ${x.replacement_pid}</p>
+ <div class="row"><strong>Accepted</strong><strong>Injected at +${ms(pre)} ms</strong><strong>Stopped</strong></div>
+ <div class="track" style="background:#72edd1"><div class="fill" style="background:#ffb07b;width:${100*pre/x.age_us}%"></div></div>
+ <p>Already ${ms(pre)} ms old + ${ms(x.injection_to_stop_us)} ms to stop</p>
+ <div class="big">${ms(x.age_us)} ms command age</div>
+ <p class="${x.endpoint_upper_at_age_minus_1us_mm<2?'fail':'pass'}">${x.endpoint_upper_at_age_minus_1us_mm<2?'Modeled miss · clearance ≤ '+x.endpoint_upper_at_age_minus_1us_mm+' mm one microsecond before the recorded stop':'Modeled clearance ≥ '+x.modeled_clearance_lower_mm+' mm through the stop'}</p>
+ <div id="result">${x.observer_ticks} observer ticks during the fault · two holds, then RUN<br>60 more RUN replies · ${ms(x.rearmed_span_us)} ms observed after rearm</div>`;
+}
+$('mode').onchange=$('build').onchange=timeline;timeline();render();
+let cases,begin,results;
+const clues=['The input times out. The same controller PID continues sending pulses.','Control pulses cease. The loop stall marker appears. A separate thread in the same process keeps ticking.','A process-wide SIGSTOP is logged. Both the loop and the observer stop reporting.'];
+function ask(){begin=performance.now();$('case').textContent=clues[cases[results.length]];$('count').textContent='Case '+(results.length+1)+' of 3'}
+$('start').onclick=()=>{cases=[0,1,2];for(let i=2;i>0;i--){let j=Math.floor(Math.random()*(i+1));[cases[i],cases[j]]=[cases[j],cases[i]]}results=[];$('score').textContent='';$('quiz').hidden=false;$('start').hidden=true;ask()};
+[...$('choices').children].forEach((b,i)=>b.onclick=()=>{results.push({correct:i===cases[results.length],s:((performance.now()-begin)/1000).toFixed(1)});if(results.length<3)return ask();$('quiz').hidden=true;$('start').hidden=false;$('start').textContent='Try again';$('score').innerHTML='<h2>'+results.filter(x=>x.correct).length+'/3 correct</h2>'+results.map((x,k)=>'Case '+(k+1)+' · '+$('choices').children[cases[k]].textContent+' · '+x.s+' s · '+(x.correct?'correct':'missed')).join('<br>')});
+</script></html>

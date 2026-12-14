@@ -57,6 +57,15 @@ The new codelab replaces the host-specific WSL invocation. The tested QEMU CPU c
 See [review findings and evidence](docs/competition-audit.md) for scope and acceptance criteria.
 
 - [x] Reproduce the QNX suite, preserve a repeat watchdog trip and the successful fresh run, and bracket the first modeled margin miss on both command recordings.
-- [ ] Instrument guest command age at stop and measure sustained recovery under continued input, retaining every failed attempt.
-- [ ] Show the difference between process health and control-loop progress, label stale dashboard samples and add the 35 ms offline challenge.
+- [x] Instrument guest command age at stop and measure sustained recovery under continued input, retaining every failed attempt.
+- [x] Show the difference between process health and control-loop progress, label stale dashboard samples and add the 35 ms offline challenge.
 - [ ] Obtain a timed independent diagnosis exercise before claiming developer time savings.
+
+
+## Release candidate with command-age evidence
+
+- [x] Capture the short-history miss, verify an optional whole-cycle policy with 12,000 new QNX replies, and disclose the additional correction in the [worked solution](docs/decision-lab.md).
+- [x] Test the [offline lab](docs/hold-lab.html) at 390 and 1440 px and exercise pause, stall, freeze and rearm in a browser against the live QNX whole-cycle build.
+- [x] Create a local timed exercise for independent reviewers. No independent completion-time result is claimed.
+- [x] Prepare the revised Mira-narrated 2:59 video under `local/final4k` and update the submission and chapters. The earlier `local/review4k` version is superseded.
+- [x] Isolate Studio stall requests in a dedicated signal waiter and retest. The exact cause of the earlier exit code 2 remains unresolved.

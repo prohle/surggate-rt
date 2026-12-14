@@ -1,0 +1,34 @@
+[
+  {
+    "mode": "STALL",
+    "pid": 741400,
+    "frame": 4,
+    "replacement_pid": 815128,
+    "accept_us": 16443569,
+    "inject_us": 16450975,
+    "stop_us": 16475430,
+    "age_us": 31861,
+    "injection_to_stop_us": 24455,
+    "observer_ticks": 4,
+    "rearmed_span_us": 607983,
+    "subsequent_run_replies": 60,
+    "endpoint_upper_at_age_minus_1us_mm": 2.222872,
+    "modeled_clearance_lower_mm": 2.222713
+  },
+  {
+    "mode": "FREEZE",
+    "pid": 815128,
+    "frame": 67,
+    "replacement_pid": 892951,
+    "accept_us": 20436895,
+    "inject_us": 20447523,
+    "stop_us": 20475404,
+    "age_us": 38509,
+    "injection_to_stop_us": 27881,
+    "observer_ticks": 0,
+    "rearmed_span_us": 605098,
+    "subsequent_run_replies": 60,
+    "endpoint_upper_at_age_minus_1us_mm": 1.748157,
+    "modeled_clearance_lower_mm": 1.748026
+  }
+]

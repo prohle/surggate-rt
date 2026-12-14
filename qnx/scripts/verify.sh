@@ -4,13 +4,34 @@ set -eo pipefail
 cd "$(dirname "$0")/../.."
 source "${QNX_SDP_ENV:-$HOME/qnx800/qnxsdp-env.sh}"
 set -u
+if [[ ${QNX_CYCLE:-0} == 1 && ${QNX_TIMELINE:-0} != 1 && ${QNX_CAPTURE:-0} != 1 ]]; then
+    echo "Use QNX_CYCLE=1 with QNX_CAPTURE=1 or QNX_TIMELINE=1" >&2
+    exit 2
+fi
 out=$(mktemp -d evidence/target-XXXXXXXX)
 echo "Evidence directory $out"
 git rev-parse HEAD > "$out/revision.txt" 2>/dev/null || echo "source archive" > "$out/revision.txt"
 git status --porcelain --untracked-files=no >> "$out/revision.txt" 2>/dev/null || true
-make --no-print-directory -C qnx qnx 2>&1 | tee "$out/build.txt"
-bin=qnx/build/qnx_x86_64
-sha256sum "$bin"/surggate_{rt,supervisor} qnx/src/*.c cardiac/naghavi.csv cardiac/*.py tests/*.py evaluation/verify_replay.py > "$out/sha256.txt"
+if [[ ${QNX_TIMELINE:-0} == 1 || ${QNX_CYCLE:-0} == 1 || ${QNX_STUDIO:-0} == 1 ]]; then
+    # Instrument copies only. Never mix probe and baseline binaries.
+    mkdir "$out/src"
+    cp qnx/src/*.c "$out/src/"
+    patches=()
+    if [[ ${QNX_CYCLE:-0} == 1 ]]; then patches+=(qnx/cycle.patch); fi
+    if [[ ${QNX_TIMELINE:-0} == 1 ]]; then patches+=(qnx/timeline.patch); fi
+    if [[ ${QNX_STUDIO:-0} == 1 ]]; then patches+=(qnx/studio.patch); fi
+    for change in "${patches[@]}"; do
+        patch --batch --fuzz=0 -d "$out/src" -p0 < "$change"
+    done
+    make --no-print-directory -C "$out" -f "$PWD/qnx/Makefile" qnx 2>&1 | tee "$out/build.txt"
+    bin=$out/build/qnx_x86_64
+    (cd "$out" && sha256sum src/*.c build/qnx_x86_64/surggate_{rt,supervisor}) > "$out/instrumented.txt"
+    sha256sum qnx/src/*.c "${patches[@]}" evaluation/timeline_trial.py cardiac/naghavi.csv > "$out/sha256.txt"
+else
+    make --no-print-directory -C qnx qnx 2>&1 | tee "$out/build.txt"
+    bin=qnx/build/qnx_x86_64
+    sha256sum "$bin"/surggate_{rt,supervisor} qnx/src/*.c cardiac/naghavi.csv cardiac/*.py tests/*.py evaluation/verify_replay.py > "$out/sha256.txt"
+fi
 guest="${QNX_GUEST:-root@127.0.0.1}"
 port="${QNX_SSH_PORT:-2222}"
 # Pin the matching mkqnximage public key when available. Never disable host checking.
@@ -41,6 +62,23 @@ sleep 2
 remote "cat /dev/surggate/arm; cat /dev/surggate/actuator; pidin -F '%a %b %p %J %N' | grep -E 'surggate_rt|urggate_supervisor'" | tee "$out/guest.txt"
 grep -Eq '62f .*surggate_rt' "$out/guest.txt"
 grep -Eq '63f .*urggate_supervisor' "$out/guest.txt"
+if [[ ${QNX_TIMELINE:-0} == 1 ]]; then
+    failed=0
+    for mode in STALL FREEZE; do
+        remote "tracelogger -s 3 -f $dir/$mode.kev" &
+        tracer=$!
+        sleep .6
+        python3 evaluation/timeline_trial.py "$mode" > "$out/$mode.jsonl" 2> "$out/$mode.err" || failed=1
+        wait "$tracer"
+        remote "cat $dir/session.log" > "$out/session.log"
+        scp "${opts[@]}" -O -P "$port" "$guest:$dir/$mode.kev" "$out/"
+        traceprinter -f "$out/$mode.kev" | grep -E 'SG_(PROBE|ACCEPT|STALL|STOP)|SURGGATE_WD_TRIP|EVT FAULT_INJECT' | cut -d '"' -f2 > "$out/$mode.txt"
+        tail -1 "$out/$mode.jsonl" | cut -c1-170
+    done
+    if (( failed )); then echo "Interrupted trial retained in $out" >&2; exit 1; fi
+    python3 evaluation/check_timeline.py "$out" | tee "$out/timeline.json"
+    exit 0
+fi
 if [[ ${QNX_CAPTURE:-0} == 1 ]]; then
     if ! python3 evaluation/capture_commands.py "$out" | tee "$out/requests.txt"; then
         remote "cat /dev/surggate/arm; cat /dev/surggate/actuator; cat $dir/session.log" > "$out/interrupted.txt" || true
@@ -49,7 +87,11 @@ if [[ ${QNX_CAPTURE:-0} == 1 ]]; then
     fi
     sleep 1
     remote "cat /dev/surggate/arm; cat /dev/surggate/actuator; cat $dir/session.log" > "$out/after.txt"
-    python3 evaluation/certify_commands.py "$out" | tee "$out/certificate.json"
+    if [[ ${QNX_CYCLE:-0} == 1 ]]; then
+        python3 evaluation/check_cycle.py "$out" | tee "$out/cycle.json"
+    else
+        python3 evaluation/certify_commands.py "$out" | tee "$out/certificate.json"
+    fi
     echo "Command capture only. Evidence saved in $out"
     exit 0
 fi
