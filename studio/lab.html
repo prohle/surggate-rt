@@ -85,8 +85,11 @@ async function supervisor(){
     el('supState').style.color=s.actuator==='RUN'?green:orange;
     const changed=oldPid && s.pid && s.pid!==oldPid;
     el('detail').textContent='PID '+(changed?oldPid+' → ':'')+(s.pid||'restarting')+' · '+s.hb_pulses+' pulses · '+s.watchdog_trips+' trips';
+    const l=s.lease;
+    if(l?.valid_until_us)el('detail').textContent+=' · #'+l.seq+' · deadline +'+((l.deadline_us-l.accepted_us)/1000).toFixed(1)+' ms';
     const f=s.fault;
     el('phase').textContent=s.actuator_reason+(f?.estop_ms>0?' · Last '+f.mode+' → stop '+f.estop_ms.toFixed(1)+' ms':'');
+    if(l?.stop_us)el('phase').textContent+=' · Previous withdrawal '+l.stop_pid+' #'+l.stop_seq+' '+l.reason;
     for(const id of ['stall','freeze'])el(id).disabled=last?.paused||s.actuator!=='RUN';
   }catch{
     authority=null;reconcile();

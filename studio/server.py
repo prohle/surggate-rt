@@ -187,7 +187,8 @@ def advance():
         JOINTS["q3"] = ai_prop.insert_mm
     b_atm = BALLOON["cmd_atm"]
     frame = pack_openigtlink_transform(
-        "SG_NAGHAVI", c.vessel_x_mm, c.vessel_y_mm, c.vessel_z_mm,
+        f"SG_NAGHAVI:{round(HEART.phase*100)%100:02d}" if os.getenv("QNX_LIVE") == "1" else "SG_NAGHAVI",
+        c.vessel_x_mm, c.vessel_y_mm, c.vessel_z_mm,
         JOINTS["q1"], JOINTS["q2"], JOINTS["q3"], ts=c.t_sec, balloon_cmd_atm=b_atm,
     )
     start = time.perf_counter_ns()

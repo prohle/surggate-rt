@@ -4,6 +4,13 @@ set -eo pipefail
 cd "$(dirname "$0")/../.."
 source "${QNX_SDP_ENV:-$HOME/qnx800/qnxsdp-env.sh}"
 set -u
+if [[ ${QNX_LIVE:-0} == 1 ]]; then
+    if [[ -n ${QNX_SOAK:-} || ${QNX_LEASE:-0}${QNX_CAPTURE:-0}${QNX_TIMELINE:-0}${QNX_SWEEP:-0}${QNX_TRACE:-0} != 00000 ]]; then
+        echo "Use archived experiments separately from live Studio" >&2
+        exit 2
+    fi
+    export QNX_STUDIO=1
+fi
 if [[ ${QNX_SWEEP:-0} == 1 ]]; then
     if [[ ${QNX_CAPTURE:-0} == 1 || ${QNX_TIMELINE:-0} == 1 || ${QNX_CAPSULE:-0} == "${QNX_CYCLE:-0}" ]]; then
         echo "Select only QNX_CYCLE=1 or QNX_CAPSULE=1 with QNX_SWEEP=1" >&2
@@ -34,9 +41,15 @@ if [[ ${QNX_CAPSULE:-0} == 1 || ${QNX_TIMELINE:-0} == 1 || ${QNX_CYCLE:-0} == 1 
     if [[ ${QNX_CYCLE:-0} == 1 ]]; then patches+=(qnx/cycle.patch); fi
     if [[ ${QNX_TIMELINE:-0} == 1 ]]; then patches+=(qnx/timeline.patch); fi
     if [[ ${QNX_STUDIO:-0} == 1 ]]; then patches+=(qnx/studio-v2.patch); fi
+    if [[ ${QNX_LIVE:-0} == 1 ]]; then patches+=(qnx/live/studio.patch); fi
     for change in "${patches[@]}"; do
         patch --batch --fuzz=0 -d "$out/src" -p0 < "$change"
     done
+    if [[ ${QNX_LIVE:-0} == 1 ]]; then
+        cp qnx/live/*.h qnx/lease/geometry.h "$out/src/"
+        python3 qnx/lease/fixture.py "$out/src"
+        patches+=(qnx/live/*.h qnx/lease/{geometry.h,fixture.py} evaluation/live_{peer,studio}.py evaluation/{check_live,leases,certify_commands}.py qnx/scripts/{run-target,verify}.sh studio/{server.py,lab.html} cardiac/{replay,mcsharry_igtl,ai_tavr_planner}.py)
+    fi
     if [[ ${QNX_STUDIO:-0} == 1 ]]; then
         python3 qnx/scripts/studio_policy.py "$out/src/surggate_rt.c"
         patches+=(qnx/scripts/studio_policy.py)
@@ -97,6 +110,19 @@ if [[ ${QNX_STUDIO:-0} == 1 ]]; then
     fi
     remote "cat /dev/surggate/actuator" >"$out/authorization.json"
     if grep -q UNAUTHORIZED "$out/authorization.json"; then exit 1; fi
+fi
+if [[ ${QNX_LIVE:-0} == 1 ]]; then
+    result=0
+    python3 evaluation/live_peer.py >"$out/peer.jsonl" 2>"$out/peer.err" || result=$?
+    if (( result == 0 )); then
+        python3 evaluation/live_studio.py >"$out/studio.jsonl" 2>>"$out/peer.err" || result=$?
+    fi
+    remote "cat $dir/session.log" >"$out/session.log"
+    if (( result == 0 )); then
+        python3 evaluation/check_live.py "$out" >"$out/live-report.json" 2>>"$out/peer.err" || result=$?
+    fi
+    cat "$out/peer.err"
+    exit "$result"
 fi
 if [[ -n ${QNX_SOAK:-} ]]; then
     [[ ${QNX_STUDIO:-0} == 1 ]] || { echo "Use QNX_STUDIO=1 for soak"; exit 1; }

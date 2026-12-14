@@ -1,0 +1,211 @@
+--- surggate_rt.c
++++ surggate_rt.c
+@@ -178,0 +179,2 @@
++#include "geometry.h"
++#include "client.h"
+@@ -192 +194 @@
+-        if (n <= 0 || write(fd, msg, (size_t)n) != n) exit(2);
++        if (n <= 0 || write(fd, msg, (size_t)n) != n) {perror("ESTOP write");exit(75);}
+@@ -194 +196 @@
+-    } else exit(2);
++    } else {perror("ESTOP open");exit(76);}
+@@ -215 +217 @@
+-    if (status != 0 || sig != SIGUSR1) exit(2);
++    if (status != 0 || sig != SIGUSR1) exit(live_failure(__func__,__LINE__,errno));
+@@ -240,2 +242 @@
+-        if (MsgSendPulse(g_wd_coid, 62, PULSE_CODE_HEARTBEAT, (int)getpid()) != 0)
+-            exit(2);
++        if (MsgSendPulse(g_wd_coid, 62, PULSE_CODE_HEARTBEAT, (int)getpid()) != 0) {perror("heartbeat");exit(77);}
+@@ -271,0 +273,2 @@
++        fprintf(stderr,"EVT INPUT_TIMEOUT seq=%u previous_ms=%.3f mono_us=%lld\n",
++                live_offer.seq,last_input_ms,(long long)live_clock());
+@@ -514 +517 @@
+-    if (!dpp) exit(2);
++    if (!dpp) exit(live_failure(__func__,__LINE__,errno));
+@@ -526,3 +529,9 @@
+-        if (!ctp) exit(2);
+-        while ((ctp = dispatch_block(ctp)) != NULL) dispatch_handler(ctp);
+-        exit(2);
++        if (!ctp) exit(live_failure(__func__,__LINE__,errno));
++        for (;;) {
++            dispatch_context_t *next=dispatch_block(ctp);
++            if (!next && errno==EINTR) continue;
++            if (!next) break;
++            ctp=next;
++            dispatch_handler(ctp);
++        }
++        exit(live_failure(__func__,__LINE__,errno));
+@@ -530 +539 @@
+-        perror("resmgr_attach"); exit(2);
++        perror("resmgr_attach"); exit(live_failure(__func__,__LINE__,errno));
+@@ -540 +549 @@
+-    if (WSAStartup(MAKEWORD(2,2), &data)) return 2;
++    if (WSAStartup(MAKEWORD(2,2), &data)) return EXIT_FAILURE;
+@@ -550 +559 @@
+-    if (pthread_setschedparam(pthread_self(), SCHED_FIFO, &sp) != 0) { perror("thread setup"); exit(2); }
++    if (pthread_setschedparam(pthread_self(), SCHED_FIFO, &sp) != 0) { perror("thread setup"); exit(live_failure(__func__,__LINE__,errno)); }
+@@ -554 +563 @@
+-        sp.sched_priority!=62) return 2;
++        sp.sched_priority!=62) return live_failure(__func__,__LINE__,errno);
+@@ -557 +566 @@
+-    if (pthread_sigmask(SIG_BLOCK, &stall_set, NULL) != 0) return 2;
++    if (pthread_sigmask(SIG_BLOCK, &stall_set, NULL) != 0) return live_failure(__func__,__LINE__,errno);
+@@ -559 +568 @@
+-    if (pthread_create(&waiter, NULL, wait_stall, NULL)) return 2;
++    if (pthread_create(&waiter, NULL, wait_stall, NULL)) return live_failure(__func__,__LINE__,errno);
+@@ -561 +570 @@
+-    if (pthread_create(&th_rm, NULL, resmgr_thread, NULL) != 0) { perror("thread setup"); exit(2); }
++    if (pthread_create(&th_rm, NULL, resmgr_thread, NULL) != 0) { perror("thread setup"); exit(live_failure(__func__,__LINE__,errno)); }
+@@ -565 +574 @@
+-    if (pthread_create(&th_hb, NULL, heartbeat_thread, NULL) != 0) { perror("thread setup"); exit(2); }
++    if (pthread_create(&th_hb, NULL, heartbeat_thread, NULL) != 0) { perror("thread setup"); exit(live_failure(__func__,__LINE__,errno)); }
+@@ -570 +579 @@
+-    if (srv==INVALID_SOCKET) return 2;
++    if (srv==INVALID_SOCKET) return live_failure(__func__,__LINE__,errno);
+@@ -586 +595 @@
+-    if (listen(srv, 16)) return 2;
++    if (listen(srv, 16)) return live_failure(__func__,__LINE__,errno);
+@@ -607,0 +617,3 @@
++        const char *end_reason="SESSION_END";
++        int end_errno=0;
++        g_ab.init=0; /* Timestamp domain is per TCP session. */
+@@ -615 +627 @@
+-                if (r <= 0) break;
++                if (r <= 0) {end_reason=r?"RX_ERROR":"PEER_EOF";end_errno=r?errno:0;break;}
+@@ -660 +672 @@
+-                if (!send_line(cli, resp)) break;
++                if (!send_line(cli, resp)) {end_reason="TX_ERROR";end_errno=errno;break;}
+@@ -668 +680 @@
+-                if (g_actuator_armed) set_actuator_state("ESTOP","TIME_DISCONTINUITY");
++                set_actuator_state("ESTOP","TIME_DISCONTINUITY");
+@@ -670,0 +683 @@
++            if(g_ab.init && t_meas<=g_ab.last_t) break;
+@@ -703,6 +716,8 @@
+-            int verified = !fixture_off && !breach;
+-            if (!verified) {
+-                g_consec_valid_frames = 0;
+-                if (g_actuator_armed) set_actuator_state("ESTOP",fixture_off?"OBSERVE_ONLY":"POSTCHECK");
+-                g_actuator_armed = 0;
+-            }
++            int was_armed=g_actuator_armed;
++            int count=fixture_off || breach?0:submit_live(buf,safe_joints,meas);
++            int verified=count>0;
++            g_consec_valid_frames=count;
++            g_actuator_armed=count==3;
++            if(!verified) {
++                set_actuator_state("ESTOP",fixture_off?"OBSERVE_ONLY":breach?"POSTCHECK":"LEASE_DENIED");
++            } else strcpy(g_act_label,g_actuator_armed?"RUN":"ESTOP");
+@@ -741,6 +756 @@
+-            /* Deliberate re-arm policy: require REARM_VALID_FRAMES consecutive finite safe frames before RUN */
+-            if (verified) {
+-                if (g_consec_valid_frames < REARM_VALID_FRAMES) g_consec_valid_frames++;
+-                if (!g_actuator_armed && g_consec_valid_frames >= REARM_VALID_FRAMES) {
+-                    g_actuator_armed = 1;
+-                    set_actuator_state("RUN", "VERIFIED_3_FRAMES");
++            if (g_actuator_armed && !was_armed) {
+@@ -754,3 +763,0 @@
+-                }
+-            } else {
+-                g_consec_valid_frames = 0;
+@@ -769,0 +777 @@
++                     "\"grant_us\":%lld,\"lease_seq\":%u,\"accepted_us\":%lld,\"valid_until_us\":%lld,\"phase\":%u,"
+@@ -778 +786,3 @@
+-                     TARGET_OS_NAME, g_act_label, !fixture_off, predict_on, g_frames, lat_us, dt * 1000.0,
++                     TARGET_OS_NAME,(long long)(verified?live_grant:0),verified?live_offer.seq:0,
++                     (long long)(verified?live_offer.accepted:0),(long long)(verified?live_offer.valid_until:0),
++                     verified?live_offer.phase:0,g_act_label, !fixture_off, predict_on, g_frames, lat_us, dt * 1000.0,
+@@ -785 +795,5 @@
+-            if (!send_line(cli, resp)) break;
++            if (!send_line(cli, resp)) {end_reason="TX_ERROR";end_errno=errno;break;}
++        }
++        if(g_consec_valid_frames) {
++            g_consec_valid_frames=g_actuator_armed=0;
++            set_actuator_state("ESTOP","DISCONNECT");
+@@ -786,0 +801,2 @@
++        fprintf(stderr,"EVT STREAM_END reason=%s errno=%d seq=%u mono_us=%lld\n",
++                end_reason,end_errno,live_offer.seq,(long long)live_clock());
+--- surggate_supervisor.c
++++ surggate_supervisor.c
+@@ -80 +80,9 @@
+-static void set_actuator(const char *s, const char *reason) {
++#include "geometry.h"
++static int64_t live_progress, live_expiry, live_accepted, live_stop, live_stop_limit;
++static unsigned live_count,live_seq,live_stop_seq;
++static pid_t live_pid,live_stop_pid;
++static char live_stop_reason[48]="NONE";
++static int64_t live_us(void);
++static void withdraw_locked(const char *,int64_t);
++static void set_actuator(const char *state,const char *reason) {
++    (void)state; /* Only live_loop can grant authority. */
+@@ -82,8 +90 @@
+-    snprintf(g_act_state, sizeof(g_act_state), "%s", s);
+-    if (reason && reason[0]) snprintf(g_act_reason, sizeof(g_act_reason), "%s", reason);
+-    FILE *f = fopen("/tmp/actuator_state.tmp", "w");
+-    if (f) {
+-        fprintf(f, "%s\n", s);
+-        fclose(f);
+-        rename("/tmp/actuator_state.tmp", "/tmp/actuator_state");
+-    }
++    withdraw_locked(reason,live_us());
+@@ -161,3 +162 @@
+-            if (strcmp(st_tok,"RUN") && strcmp(st_tok,"ESTOP")) return EINVAL;
+-            if (!strcmp(st_tok,"RUN") && (!g_hb_armed || g_child<=0 ||
+-                mono_ms()-g_last_hb_ms>WATCHDOG_TIMEOUT_MS)) return EAGAIN;
++            if(strcmp(st_tok,"ESTOP"))return EPERM;
+@@ -197,0 +197 @@
++#include "authority.h"
+@@ -223 +223 @@
+-        its.it_value.tv_nsec = 5000000L;    /* 5 ms initial */
++        its.it_value.tv_nsec = 1000000L;
+@@ -225 +225 @@
+-        its.it_interval.tv_nsec = 5000000L; /* 5 ms periodic kernel timer pulse */
++        its.it_interval.tv_nsec = 1000000L;
+@@ -231,32 +231 @@
+-    struct _pulse pulse;
+-    for (;;) {
+-        if (MsgReceivePulse(chid, &pulse, sizeof(pulse), NULL) != 0) continue;
+-        if (pulse.code == PULSE_CODE_HEARTBEAT) {
+-            pid_t cur = g_child;
+-            if (cur > 0 && pulse.value.sival_int == (int)cur) {
+-                g_last_hb_ms = mono_ms();
+-                g_hb_armed = 1;
+-                g_hb_pulses++;
+-            }
+-        } else if (pulse.code == PULSE_CODE_WD_TICK) {
+-            pid_t cur = g_child;
+-            if (g_hb_armed && cur > 0) {
+-                double now = mono_ms();
+-                double gap = now - g_last_hb_ms;
+-                if (gap > WATCHDOG_TIMEOUT_MS) {
+-                    g_hb_armed = 0;
+-                    g_wd_trips++;
+-                    if (g_t_inject > 0 && g_t_detect < 0) g_t_detect = now;
+-                    set_actuator("ESTOP", "WATCHDOG_PULSE_TIMEOUT");
+-                    double t_es = mono_ms();
+-                    if (g_t_inject > 0 && g_t_estop < 0) g_t_estop = t_es;
+-                    trace_logf(_NTO_TRACE_USERFIRST + 3,
+-                               "SURGGATE_WD_TRIP pid=%d gap_ms=%.2f trips=%u mono_ms=%.3f",
+-                               (int)cur, gap, g_wd_trips, now);
+-                    slog("EVT WATCHDOG_TIMEOUT gap_ms=%.3f pulses=%u mono_ms=%.3f", gap, g_hb_pulses, now);
+-                    slog("EVT ACTUATOR_STATE=ESTOP reason=WATCHDOG mono_ms=%.3f", t_es);
+-                    kill(cur, SIGKILL);
+-                }
+-            }
+-        }
+-    }
++    live_loop(chid);
+@@ -404,0 +374,8 @@
++            char lease[512];
++            snprintf(lease,sizeof lease,
++                     "\"lease\":{\"model\":\"heart-v1\",\"rate\":2,\"reaction_us\":%d,\"brake_us\":%d,\"pid\":%d,\"seq\":%u,\"accepted_us\":%lld,\"valid_until_us\":%lld,"
++                     "\"deadline_us\":%lld,\"heartbeat_us\":%lld,\"stop_us\":%lld,\"stop_limit_us\":%lld,"
++                     "\"stop_seq\":%u,\"stop_pid\":%d,\"reason\":\"%s\"},",
++                     REACTION,BRAKE,live_pid,live_seq,(long long)live_accepted,(long long)live_expiry,
++                     (long long)(live_expiry?live_deadline():0),(long long)live_progress,
++                     (long long)live_stop,(long long)live_stop_limit,live_stop_seq,live_stop_pid,live_stop_reason);
+@@ -411,0 +389 @@
++            o += (size_t)snprintf(out+o,sizeof(out)-o,"%s",lease);
+@@ -453,0 +432 @@
++    setvbuf(stderr,NULL,_IONBF,0);
+@@ -483,0 +463 @@
++        posix_spawn_file_actions_adddup2(&fa, fds[1], STDERR_FILENO);
