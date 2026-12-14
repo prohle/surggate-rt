@@ -352,8 +352,12 @@ class SurgGateHandler(BaseHTTPRequestHandler):
         n = int(self.headers.get("Content-Length", "0"))
         body = json.loads(self.rfile.read(n).decode("utf-8") or "{}")
         if path == "/api/stream":
+            was_paused = paused
             paused = bool(body["paused"])
-            if paused:
+            # Closing on injection can cause DISCONNECT before the loop stalls.
+            # Keep the session silent until resume, then drop the old socket.
+            live = os.getenv("QNX_LIVE") == "1"
+            if (live and was_paused and not paused) or (not live and paused):
                 _disconnect()
             recovery.clear()
             self._send(200, json.dumps({"paused": paused}).encode())
@@ -369,7 +373,8 @@ class SurgGateHandler(BaseHTTPRequestHandler):
                 return
             result = _supervisor(fault)
             if result.get("ok"):
-                _disconnect()
+                if os.getenv("QNX_LIVE") != "1":
+                    _disconnect()
                 paused = True
                 recovery.clear()
             result["old_pid"] = before["pid"]
