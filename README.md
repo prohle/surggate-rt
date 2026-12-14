@@ -87,6 +87,8 @@ A second run using a [newly built guest](evidence/qnx/fresh-image/) reproduced b
 
 ## Limits that matter
 
+[Review the conditional proof, fault tests and open validation requirements](docs/assurance.md). Run the host checks with the pinned solver before interpreting the recorded timing margins.
+
 A separate [continuous clearance check](docs/proof.md#continuous-certificate-for-the-actual-returned-commands) covers all 11,992 RUN replies across two 6,000-frame QNX captures. For a fixed tip over 30 ms on the bundled simulated trajectory, the double-speed minimum improved by at least **1.315877 mm** with prediction. Both modes met the 2 mm requirement. Reproduce the bounds with `python3 evaluation/certify_commands.py --check`.
 
 The 30 ms [held-point argument](docs/proof.md) applies only to the bundled motion model and a stationary command. The replay requests input expiry after 25 ms of local silence, checked around a 5 ms socket poll. Other test streams use 200 ms. Scheduling, blocking I/O and transport can extend observed intervals. The heartbeat threshold starts at the last pulse, while trial timing starts at injection. Two unplanned watchdog trips occurred during an earlier interactive QEMU rehearsal. Host load can interrupt a healthy guest.

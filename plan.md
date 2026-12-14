@@ -135,3 +135,8 @@ The [predeclared experiment](docs/lease-protocol.md) compares fixed and leased a
 - [x] Build [RUN or HOLD](docs/challenge.html) from checked logs. Test both choices at 1440, 390 and 320 pixels, switch recordings, export JSON and verify it offline. Link the challenge from the project page, submission and codelab.
 - [x] Produce the revised local 2:59 Mira candidate `local/win4k/SurgGate-4K-master.mp4` with a review preview and English captions. It replaces the lease4k candidate. Keep the original QNX freeze, two-policy benchmark, three-policy study and live Studio results separate on screen.
 - [ ] Entrant reviews this exact candidate before video publication. Complete the YouTube and Devpost gates above. No physical performance, third-party controller or user-study claim has been added.
+
+## Assurance of the simulation
+
+- [x] Add [executable proof obligations and hazard mapping](docs/assurance.md), host checks against the actual supervisor loop, seeded fault detection, recorded evidence replay and CI.
+- [ ] Device-specific acceptance criteria, physical stopping bounds, lifecycle records, external validation and any applicable conformity assessment remain separate from the software tests.

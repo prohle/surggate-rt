@@ -47,3 +47,14 @@ jobs:
         run: |
           python3 evaluation/test_compare.py
           python3 evaluation/build_challenge.py --check
+  assurance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Install pinned solver and verify simulation requirements
+        run: |
+          python -m pip install --only-binary=:all: --require-hashes -r evaluation/assurance/requirements.txt
+          bash evaluation/assurance/check.sh

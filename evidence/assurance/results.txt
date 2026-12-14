@@ -1,0 +1,53 @@
+Z3 4.13.3
+PROVED T1 earlier deadline
+PROVED T2 modeled halt within horizon
+PROVED T3 heartbeat cannot extend geometric authority
+WITNESS T2 equality possible
+WITNESS T2 extra microsecond breaks guarantee
+WITNESS T3 heartbeat only can outlive horizon
+PROVED A1 reset and denial
+PROVED A2 no rearm from fewer than two prior approvals
+PROVED A3 no escalation without valid owner grant
+PROVED A4 third approval reaches RUN
+PROVED A5 approval count invariant
+PROVED A6 boundary cannot retain RUN
+PROVED A7 no sequence rollover grant
+WITNESS A7 missing zero guard
+PROVED G1 orthogonal decomposition
+PROVED G2 segment lower bound
+PROVED G3 robust static clearance
+WITNESS G3 excess displacement can violate margin
+PASS 6144 single-event boundary cases
+PASS sequential rearm, expiry, restart, rollover and delayed validation
+DETECTED late geometry comparison
+DETECTED late heartbeat comparison
+DETECTED spoofed pulse accepted
+DETECTED wrong owner accepted
+DETECTED two-frame rearm
+DETECTED missing commit-time recheck
+DETECTED heartbeat replaces earlier deadline
+DETECTED lost reply leaves authority
+
+
+
+
+LIVE release 636 checked commands, minimum modeled clearance (mm) 2.053408
+LIVE repeat 636 checked commands, minimum modeled clearance (mm) 2.053408
+BENCHMARK first 9 checked scenarios
+BENCHMARK second 9 checked scenarios
+OBSERVED 8 geometric withdrawals, minimum unused time (us) 4004 after assumed braking. No worst-case guarantee.
+05f5cf17a7e38ff79b74bc57f32dca629d813c9f7df30bdb0180a99999978343  evaluation/assurance/authority_test.c
+38b00b60351771edf304699bb5cef5bce953c75a7ab5901ba9518f7222437976  evaluation/assurance/mutations.py
+c53c512ca68e5be42b8d6a3272066022404af14b8db02e7c76a3b2f47aab83f8  evaluation/assurance/observations.py
+349f795b81a0246d4fc14d0a07338a2679174aa3e8ebe2f08ce04748f3690697  evaluation/assurance/prove.py
+8699c0eb298bcefc8c73f5fd6d43129368a70b2211e5f2d2e688f2be12b0c74c  evaluation/assurance/check.sh
+2aa691a63a0ce7ff759f8c19e28443469fff5538abbba91c366050c92b856fe2  evaluation/assurance/host.sh
+de1474587b4ccc996a77b7d247e054dd75681d2f7f2c27d716e88e5cce195c87  evaluation/assurance/requirements.txt
+04b3dbbf627e654680998af144c793f8eceecb1c7170d41a9278068735b0292b  qnx/live/authority.h
+e92311fc8d4347c0f0c53f8000713dfca772c6f1c7e23ab7ad797381877848bc  qnx/live/client.h
+406a5b6534e6ddbad3838ab8c29d47e6f6b576100039eacd16398673ec320e1c  qnx/live/studio.patch
+ba6ef6576c0878218f1319d9f3c12a6a6e25fa8a47dc08a90f17eaeb5285fec8  qnx/lease/geometry.h
+16306d86861483c14e3be337654d5f18a8de8086db0e10af338e349cc77bfa38  evaluation/leases.py
+763fbdb247668eb630804012a0b525d11f135797cc8c856328218e3ff41f8efb  evaluation/check_live.py
+061c9cba697777a967cf55a07857bc3bddae2d9d5c445ff89c359d7bf9597e21  evaluation/compare.py
+a19d0b78828c8950cf9fa64531f80b7cb5f47340d7773a1c7cf129acbeb05133  evaluation/certify_commands.py
