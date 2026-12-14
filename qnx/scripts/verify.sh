@@ -87,6 +87,15 @@ sleep 2
 remote "cat /dev/surggate/arm; cat /dev/surggate/actuator; pidin -F '%a %b %p %J %N' | grep -E 'surggate_rt|urggate_supervisor'" | tee "$out/guest.txt"
 grep -Eq '62f .*surggate_rt' "$out/guest.txt"
 grep -Eq '63f .*urggate_supervisor' "$out/guest.txt"
+if [[ ${QNX_STUDIO:-0} == 1 ]]; then
+    # A non-controller process must not write the simulated resource manager.
+    if remote "echo 'ESTOP UNAUTHORIZED' >/dev/surggate/actuator" 2>"$out/authorization.err"; then
+        echo "Unauthorized writer accepted" >&2
+        exit 1
+    fi
+    remote "cat /dev/surggate/actuator" >"$out/authorization.json"
+    if grep -q UNAUTHORIZED "$out/authorization.json"; then exit 1; fi
+fi
 if [[ -n ${QNX_SOAK:-} ]]; then
     [[ ${QNX_STUDIO:-0} == 1 ]] || { echo "Use QNX_STUDIO=1 for soak"; exit 1; }
     sha256sum evaluation/soak.py tests/watchdog.py >> "$out/sha256.txt"

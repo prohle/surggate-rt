@@ -10,7 +10,7 @@ static void propose(Config cfg, Offer *m, int recovery) {
     m->phase=recovery ? (2*m->seq)%100 : 2*(m->seq-1);
     double u=center_at(cfg,m->phase);
     center_xyz(u,m->center);
-    if(recovery) return; /* Zero bend, zero insertion, no inflation. */
+    if(recovery) { m->joints[0]=30; return; } /* Retreat away from the modeled path. */
     memcpy(m->joints,replay[m->seq-1],sizeof m->joints);
     if(cfg.policy!=REPLAY) {
         double p[3],c[3];

@@ -92,6 +92,7 @@ static int run(char **av,Config cfg,int recovery) {
             if(!full || !valid_offer(cfg,m,sizeof *m,1,s.seq,s.accepted,now)){
                 reason=!full?"malformed":m->seq<=s.seq?"sequence":"invalid";
                 ok=inject && !recovery && s.run;
+                printf("DENY %d %u %d\n",(int)info.srcmsglen,m->seq,info.pid);
                 MsgError(id,EINVAL);
                 break;
             }
