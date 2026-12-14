@@ -107,3 +107,7 @@ The [official rules](https://qnx.devpost.com/rules) give four criteria equal wei
 - [x] Read the versioned geometry policy from Studio guest replies and hide the motion overlay for missing or unknown policies. Build variants remain separate.
 - [x] Add a 12-fault Studio soak with 500 consecutive RUN replies after every recovery. Preserve failures separately from archived measurements.
 - Review the revised local candidate `local/age4k/SurgGate-4K-master.mp4`. It supersedes dot4k and closes on command age, recorded recovery and frame 9.
+
+## Geometric command authority
+
+The [predeclared experiment](docs/lease-protocol.md) compares fixed and leased authority on the same archived joint input. Preserve every attempt and validate the supervisor clock, sequence, geometry, revocation and recovery independently. Keep simulation, hardware and user-study claims separate.
