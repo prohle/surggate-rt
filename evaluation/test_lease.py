@@ -1,6 +1,7 @@
 """Reject changed evidence, even when the individual fields look plausible."""
 from leases import BASE, report, trial
 from unittest import TestCase,main
+import hashlib,subprocess,sys
 from tempfile import TemporaryDirectory
 from pathlib import Path
 from shutil import copytree
@@ -11,6 +12,21 @@ case=raw.split('CASE ')[2].splitlines()[1:]
 plan=(release/'cases.txt').read_text().splitlines()[1]
 
 class DecisionTests(TestCase):
+    def test_authorized_build(self):
+        studio=BASE/'studio'
+        root=BASE.parents[1]
+        with TemporaryDirectory() as tmp:
+            src=Path(tmp)/'src'
+            copytree(root/'qnx/src',src)
+            patch=(root/'qnx/studio-v2.patch').read_bytes()
+            self.assertIn(hashlib.sha256(patch).hexdigest()+'  qnx/studio.patch', (studio/'sha256.txt').read_text())
+            subprocess.run(['patch','-s','--batch','--fuzz=0','-p0'],cwd=src,input=patch,check=True)
+            subprocess.run([sys.executable,root/'qnx/scripts/studio_policy.py',src/'surggate_rt.c'],check=True)
+            for line in (studio/'instrumented.txt').read_text().splitlines():
+                digest,name=line.split()
+                if name.startswith('src/'):
+                    self.assertEqual(hashlib.sha256((Path(tmp)/name).read_bytes()).hexdigest(),digest)
+
     def test_matched(self):
         rows=report(release)['cases']
         self.assertEqual(rows[0]['decision'],'HOLD')

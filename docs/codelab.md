@@ -58,7 +58,7 @@ If you already have a suitable guest, set QNX_IMAGE to its absolute disk path in
 QNX_TRACE=1 bash qnx/scripts/run-target.sh --studio
 ```
 
-Studio applies [the signal routing patch](../qnx/studio.patch) to its own build copy. A dedicated thread waits for the loop-stall request so it cannot asynchronously interrupt the resource manager. The original evidence builds are reproducible without `--studio`.
+Studio applies [the signal routing patch](../qnx/studio-v2.patch) to its own build copy. A dedicated thread waits for the loop-stall request so it cannot asynchronously interrupt the resource manager. The original evidence builds are reproducible without `--studio`.
 
 Wait for the evidence directory and local Studio URL. This runs the destructive fault experiments **only inside a disposable snapshot**. The three forwarded guest ports bind to loopback. Do not expose them to a network. The host sends private test frames to port 18944 and supervisory commands to 18950. The preflight checks that the guest has no existing SurgGate devices.
 

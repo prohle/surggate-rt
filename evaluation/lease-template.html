@@ -12,7 +12,7 @@
 <p>The line marks the verified horizon. It is a conservative bound. The fixed run also has an independent witness below 2 mm. The leased run includes actual reaction delay in the calculation.</p>
 <button id="inspect">Inspect the leased command →</button></main>
 <main id="p1" hidden><h1>Review a release decision</h1><p>RELEASE means that the recorded scenario passed the simulation checks. HOLD includes expected negative controls. Missing evidence cannot pass.</p>
-<div class="row"><select id="series" aria-label="Campaign"><option value="release">Release campaign</option><option value="pilot">Pilot · includes failures</option><option hidden value="local">Local capture</option></select><select id="case" aria-label="Case"></select></div>
+<div class="row"><select id="series" aria-label="Campaign"><option value="release">Release campaign</option><option value="repeat">Clean-clone repeat</option><option value="pilot">Pilot · includes failures</option><option hidden value="local">Local capture</option></select><select id="case" aria-label="Case"></select></div>
 <section id="detail"></section><details><summary>Command ledger · guest microseconds</summary><div class="scroll"><table><thead><tr><th>PID / seq</th><th>Accepted</th><th>Received</th><th>Valid until</th><th>State</th></tr></thead><tbody id="ledger"></tbody></table></div></details>
 <details><summary>Reproducibility and input hashes</summary><pre id="hashes"></pre></details>
 <details><summary>Connect a QNX capture</summary><p>Run on the host with a disposable guest and import the verified JSON locally. Imported files need independent verification before use.</p><pre>QNX_LEASE=1 bash qnx/scripts/run-target.sh

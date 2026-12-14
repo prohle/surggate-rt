@@ -33,7 +33,7 @@ if [[ ${QNX_CAPSULE:-0} == 1 || ${QNX_TIMELINE:-0} == 1 || ${QNX_CYCLE:-0} == 1 
     if [[ ${QNX_CAPSULE:-0} == 1 ]]; then patches+=(qnx/capsule.patch); fi
     if [[ ${QNX_CYCLE:-0} == 1 ]]; then patches+=(qnx/cycle.patch); fi
     if [[ ${QNX_TIMELINE:-0} == 1 ]]; then patches+=(qnx/timeline.patch); fi
-    if [[ ${QNX_STUDIO:-0} == 1 ]]; then patches+=(qnx/studio.patch); fi
+    if [[ ${QNX_STUDIO:-0} == 1 ]]; then patches+=(qnx/studio-v2.patch); fi
     for change in "${patches[@]}"; do
         patch --batch --fuzz=0 -d "$out/src" -p0 < "$change"
     done

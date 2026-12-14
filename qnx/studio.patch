@@ -25,13 +25,3 @@
      if (pthread_create(&th_rm, NULL, resmgr_thread, NULL) != 0) { perror("thread setup"); exit(2); }
 @@ -548 +562,0 @@
 -    if (signal(SIGUSR1, request_stall) == SIG_ERR) return 2;
---- surggate_supervisor.c
-+++ surggate_supervisor.c
-@@ -143,4 +143,7 @@
-     iofunc_ocb_t *ocb = (iofunc_ocb_t *)ocb_raw;
-     int st;
-+    /* A writable device descriptor alone conveys no authority. */
-+    pid_t owner = g_child;
-+    if (owner <= 0 || ctp->info.pid != owner) return EPERM;
-     if ((st = iofunc_write_verify(ctp, msg, ocb, NULL)) != EOK) return st;
-     if ((msg->i.xtype & _IO_XTYPE_MASK) != _IO_XTYPE_NONE) return ENOSYS;

@@ -158,7 +158,7 @@ def report(folder):
                 binaries=(folder/'inputs.txt').read_text().splitlines(),cases=cases,
                 assumptions='Guest monotonic microseconds. Fixed tip. 0.01 mm uncertainty. 5 ms reaction and 3 ms simulated braking. No physical or clinical validation.')
 def bundle():
-    data={name:report(BASE/name) for name in ('pilot','release')}
+    data={name:report(BASE/name) for name in ('pilot','release','repeat')}
     return dict(schema='surggate-release-v1',runs=data,
                 verifier=sha(Path(__file__)),units='guest monotonic microseconds, mm',
                 prior='https://github.com/prohle/surggate-rt/tree/0e8f1d5119635488857cabbe1abd3d7ef01e81db/evidence/release-8c836e5')
@@ -185,5 +185,5 @@ if __name__=='__main__':
         print('Evidence matches. Participant notes and classifications are self-reported.')
     elif args.check:
         require(out.read_text()==html,'Regenerate lease lab')
-        require(all(not r['failed'] for r in data['runs']['release']['cases']),'release checks failed')
+        require(all(not r['failed'] for name in ('release','repeat') for r in data['runs'][name]['cases']),'release checks failed')
     else:out.write_text(html)

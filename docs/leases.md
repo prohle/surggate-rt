@@ -82,3 +82,9 @@ The [separate Studio soak](../evidence/leases/studio/) recorded 12 recoveries an
 Time-limited rights have a long history, including [Gray and Cheriton's work on leases](https://www.cs.cmu.edu/afs/cs.cmu.edu/academic/class/15712-s12/www/papers/gray89.pdf). SurgGate combines a geometry-derived interval with QNX process isolation, channel identity, timer pulses and replayable decisions. No worldwide novelty or operating-system superiority is claimed.
 
 The [human-study protocol](lease-protocol.md) and blind exercise are available. Browser exercises use synthetic vignettes, not study results. A physical board, independent output measurement, consented engineer study and external-controller replication remain unverified.
+
+## Independent checkout repeat
+
+An anonymous GitHub clone at [8950aaa](https://github.com/prohle/surggate-rt/tree/8950aaa) reproduced all 20 checks with the [same lease executable hash](../evidence/leases/repeat/inputs.txt). In this [repeat](../evidence/leases/repeat/events.txt) the fixed and leased revocation ages were 42.061 ms and 26.106 ms. The leased lower bound through simulated stopping was 2.442547 mm. Choose **Clean-clone repeat** in the report. The primary figures in the video remain the first revised campaign.
+
+The writer check was recorded before the Studio patch was renamed. The original version is preserved as `qnx/studio.patch` for historical recordings. The bytes used for the authorized build are now in `qnx/studio-v2.patch`. The [reconstruction test](../evaluation/test_lease.py) checks the recorded patch hash and both resulting C files.
