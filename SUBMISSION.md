@@ -4,7 +4,7 @@
 
 A catheter robot freezes. Its tip stays still. The heart keeps moving. How long should the robot retain permission to hold that command?
 
-SurgGate-RT puts that decision in a separate QNX supervisor. It checks the simulated tip against a moving target and gives each command an expiry based on its verified clearance. A fault lab lets robotics engineers replay the decision before taking controller software to a bench.
+SurgGate-RT puts that decision in a separate QNX supervisor. It checks the simulated tip against a moving target and gives each command an expiry based on its verified clearance. Before connecting a motor, engineers can test two costly mistakes in the same replay. Would a command stay active too long near the target? Would a shorter timeout interrupt a valid renewal farther away?
 
 **[Try one fixed timer against both poses and inspect the QNX recordings](https://prohle.github.io/surggate-rt/)**
 
@@ -31,5 +31,11 @@ The comparison isolates this supervisor. [Live Studio](https://github.com/prohle
 ## What an engineer can check
 
 [Export a matched freeze report](https://prohle.github.io/surggate-rt/lease-lab.html), inspect the [independent calculation](https://github.com/prohle/surggate-rt/blob/main/evaluation/age.py) for the fixed-age experiment or [reproduce the QNX setup](https://github.com/prohle/surggate-rt/blob/main/docs/codelab.md). We retained failed attempts, including an [unexplained earlier watchdog trip](https://github.com/prohle/surggate-rt/tree/0e8f1d5119635488857cabbe1abd3d7ef01e81db/evidence/release-8c836e5).
+
+In a [separate recovery experiment](https://github.com/prohle/surggate-rt/blob/main/docs/leases.md), three pilot cases failed because the requested recovery pose lost clearance. We changed the pose, kept the limits and completed all 20 revised recoveries. Both sets of records are public.
+
+## What goes on the bench next?
+
+The [controller and supervisor compile for 64-bit Arm](https://github.com/prohle/surggate-rt/blob/main/evidence/live/release/arm.txt). Our next test is to replay the same faults under load on a [Raspberry Pi 5 with a matching QNX image](https://github.com/prohle/surggate-rt/blob/main/docs/hardware.md) and motors disconnected. An isolated test rig would then record permission withdrawal, output cutoff and motion stopping on a common clock. Only a measured stopping bound could replace the assumed braking interval for that rig.
 
 The motion is synthetic, derived from ModularCirc ventricular volume. The actuator is simulated and the TCP peer is project-authored. Physical stopping, external-controller integration, clinical performance and impact on independent engineers remain unverified.

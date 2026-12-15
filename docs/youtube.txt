@@ -2,6 +2,8 @@ SurgGate-RT | When a heartbeat outlives a command on QNX 8.0
 
 The watchdog stopped our simulated actuator 27.881 ms after a freeze. The command was already 38.509 ms old at the stop. We built a separate QNX supervisor that checks both heartbeat freshness and the geometric expiry of each command.
 
+SurgGate lets robotics engineers test both sides of a timing decision before connecting a motor. A late stop can miss the clearance margin. An early stop can interrupt a valid command.
+
 Try one fixed command timeout against two poses and inspect both QNX runs
 https://prohle.github.io/surggate-rt/
 
@@ -10,21 +12,21 @@ https://prohle.github.io/surggate-rt/lease-lab.html
 
 00:00 A moving heart and a frozen robot
 00:15 Requested and corrected catheter tips
-00:26 The hidden command age
-00:35 Synthetic motion from a circulation model
-00:47 Correcting drift in Studio
-00:56 Heartbeats and geometric expiry
-01:06 QNX controller and supervisor
-01:15 Reserving time for stopping
+00:26 Why command age matters
+00:36 Modeling heart motion and correcting drift
+00:57 How QNX enforces a command lease
+01:16 Reserving time for reaction and braking
 01:26 Matched freeze and measured withdrawal
 01:49 Could a fixed command timer work?
-02:01 Renewal at the farther pose
-02:08 Studio and sustained recovery
-02:18 Failed pilot and revised campaign
-02:31 Independent joint reconstruction
-02:42 Your decision, report export and two-pose lab
+02:08 Catching a stale command while keeping a valid renewal
+02:18 Testing eight faults and sustained recovery
+02:30 Failed recoveries and the revised experiment
+02:42 The board experiment and measuring physical stopping
 
 Recorded QNX 8.0 x86-64 QEMU data, host visualization, Mira synthetic narration and English captions. The original trace, matched freeze comparison and fixed command-age experiment are separate runs. The fixed command-age experiment isolates the supervisor. Studio also has a 25 ms input timeout. The actuator is simulated. The motion model uses ModularCirc 0.3.0. Reaction and braking budgets are assumptions. No clinical or physical safety claim.
+
+The controller and supervisor compile for 64-bit Arm. The proposed Raspberry Pi 5 test and independent stopping measurements are future work.
+https://github.com/prohle/surggate-rt/blob/main/docs/hardware.md
 
 Source and replay instructions
 https://github.com/prohle/surggate-rt
