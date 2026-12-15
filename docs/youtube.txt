@@ -10,7 +10,7 @@ https://prohle.github.io/surggate-rt/
 Inspect the matched freeze and export the release report
 https://prohle.github.io/surggate-rt/lease-lab.html
 
-00:00 A moving heart and a frozen robot
+00:00 Inside the aorta, above the valve
 00:15 Requested and corrected catheter tips
 00:26 Why command age matters
 00:36 Modeling heart motion and correcting drift
@@ -23,7 +23,7 @@ https://prohle.github.io/surggate-rt/lease-lab.html
 02:30 Failed recoveries and the revised experiment
 02:42 The board experiment and measuring physical stopping
 
-Recorded QNX 8.0 x86-64 QEMU data, host visualization, Mira synthetic narration and English captions. The original trace, matched freeze comparison and fixed command-age experiment are separate runs. The fixed command-age experiment isolates the supervisor. Studio also has a 25 ms input timeout. The actuator is simulated. The motion model uses ModularCirc 0.3.0. Reaction and braking budgets are assumptions. No clinical or physical safety claim.
+Recorded QNX 8.0 x86-64 QEMU data, host visualization, Mira synthetic narration and English captions. The original trace, matched freeze comparison and fixed command-age experiment are separate runs. The fixed command-age experiment isolates the supervisor. Studio also has a 25 ms input timeout. The actuator is simulated. The cutaway illustrates the aortic valve and nearby left coronary opening. The clearance check uses a simulated point and a 4 mm model radius. The wall and leaflets are illustrative. The motion model uses ModularCirc 0.3.0. Reaction and braking budgets are assumptions. No clinical or physical safety claim.
 
 The controller and supervisor compile for 64-bit Arm. The proposed Raspberry Pi 5 test and independent stopping measurements are future work.
 https://github.com/prohle/surggate-rt/blob/main/docs/hardware.md
