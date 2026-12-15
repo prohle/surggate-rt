@@ -12,7 +12,7 @@ https://prohle.github.io/surggate-rt/lease-lab.html
 00:15 Requested and corrected catheter tips
 00:26 The hidden command age
 00:35 Synthetic motion from a circulation model
-00:47 Correcting drift
+00:47 Correcting drift in Studio
 00:56 Heartbeats and geometric expiry
 01:06 QNX controller and supervisor
 01:15 Reserving time for stopping
@@ -22,7 +22,7 @@ https://prohle.github.io/surggate-rt/lease-lab.html
 02:08 Studio and sustained recovery
 02:18 Failed pilot and revised campaign
 02:31 Independent joint reconstruction
-02:42 Your decision and report export
+02:42 Your decision, report export and two-pose lab
 
 Recorded QNX 8.0 x86-64 QEMU data, host visualization, Mira synthetic narration and English captions. The original trace, matched freeze comparison and fixed command-age experiment are separate runs. The fixed command-age experiment isolates the supervisor. Studio also has a 25 ms input timeout. The actuator is simulated. The motion model uses ModularCirc 0.3.0. Reaction and braking budgets are assumptions. No clinical or physical safety claim.
 

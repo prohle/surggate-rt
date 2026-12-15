@@ -7,7 +7,7 @@ Target Robotics & Medical, the Grand Prize and the QNX-specific technology bonus
 - [x] Lead Robotics & Medical with the simulated robot’s QNX authority decision. Use the fault lab to verify it.
 - [x] Predeclare and run the fixed command-age comparison twice on QNX at `34a33c2`. Preserve both runs and the near-pose tie in scheduled limits. [Data and reasoning](qnx/age/README.md).
 - [x] Reconstruct the two campaigns and two distinct Studio captures on [one review page](https://prohle.github.io/surggate-rt/). Separate assumptions, measured delays and older failures.
-- [x] Prepare the updated 2:59 Mira master at `local/decision4k/SurgGate-4K-master.mp4`. This supersedes prior video candidates.
+- [x] Prepare the updated 2:59 Mira master at `local/entry4k/SurgGate-4K-master.mp4`. This cut includes a recorded Studio replay and ends on the two-pose lab. It supersedes prior video candidates.
 - [ ] Obtain approval for this exact video before YouTube upload. Check access anonymously and confirm the final Devpost entry.
 - [ ] Collect independent engineer outcomes, an external-controller reproduction and physical stopping measurements before making those claims. Earlier unexplained Studio failures remain open.
 
