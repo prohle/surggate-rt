@@ -11,23 +11,34 @@ Inspect the matched freeze and export the release report
 https://prohle.github.io/surggate-rt/lease-lab.html
 
 00:00 From the heartbeat to the aortic valve
-00:17 Catheter tracking and why command age matters
-00:40 Modeling heart motion and correcting drift
-00:55 How a command lease expires
-01:05 How the QNX supervisor checks each command
-01:15 Reserving time for reaction and braking
-01:25 Matched freeze and measured withdrawal
-01:43 Could a fixed command timer work?
-01:58 Catching a stale command while keeping a valid renewal
-02:08 Testing eight faults and sustained recovery
-02:18 Failed recoveries and the revised experiment
-02:30 The Arm build and the proposed hardware tests
-02:44 How we plan to measure physical stopping
+00:16 Catheter tracking and command age
+00:38 The heart motion model and drift correction
+00:56 Command leases and independent QNX checks
+01:18 Reserving time for reaction and braking
+01:28 Matched freeze and measured withdrawal
+01:46 Two fixed limits and a command lease
+02:00 Catching delays and preserving valid renewals
+02:10 Eight faults and sustained recovery
+02:20 Independent checks and failed recoveries
+02:31 The Arm build and the proposed hardware tests
+02:43 Measuring physical stopping
 
-Recorded QNX 8.0 x86-64 QEMU data, host visualization, Mira synthetic narration and English captions. The original trace, matched freeze comparison and fixed command-age experiment are separate runs. The fixed command-age experiment isolates the supervisor. Studio also has a 25 ms input timeout. The actuator is simulated. The opening shows the whole heart inside a translucent outer sac before illustrating electrical activation. SurgGate evaluates command age and modeled motion. It does not monitor electrical signals. The cutaway illustrates the aortic valve and nearby left coronary opening. The clearance check uses a simulated point and a 4 mm model radius. The wall and leaflets are illustrative. The planned bench diagram shows event order only and contains no measured hardware timings. The motion model uses ModularCirc 0.3.0. Reaction and braking budgets are assumptions. No clinical or physical safety claim.
+Recorded QNX 8.0 x86-64 QEMU data, host visualization, Mira synthetic narration and English captions. The original trace, matched freeze comparison and fixed command-age experiment are separate runs. The fixed command-age experiment isolates the supervisor. Studio also has a 25 ms input timeout. The actuator is simulated. The opening shows the whole heart inside a translucent outer sac before illustrating electrical activation. SurgGate evaluates command age and modeled motion. It does not monitor electrical signals. The cutaway illustrates the aortic valve and nearby left coronary opening. The clearance check uses a simulated point and a 4 mm model radius. The wall and leaflets are illustrative. The planned bench diagram shows event order only and contains no measured hardware timings. Reaction and braking budgets are assumptions. No clinical or physical safety claim.
 
 The controller and supervisor compile for 64-bit Arm. The proposed Raspberry Pi 5 test and independent stopping measurements are future work.
 https://github.com/prohle/surggate-rt/blob/main/docs/hardware.md
+
+Heart motion in the simulation
+The Alan Turing Institute’s ModularCirc 0.3.0 supplies the Naghavi 0D circulation model. SurgGate maps simulated left ventricular volume to a synthetic target. The animation illustrates anatomy and the replay uses no patient recordings.
+https://github.com/alan-turing-institute/ModularCirc
+https://pypi.org/project/ModularCirc/0.3.0/
+https://github.com/prohle/surggate-rt/blob/main/cardiac/generate.py
+https://github.com/prohle/surggate-rt/blob/main/docs/proof.md
+
+Recorded freeze timing and modeled clearance
+Frame 67 shows 10.628 ms before injection plus 27.881 ms to simulated stop. The clearance calculation assumes continued motion at twice the modeled rate.
+https://github.com/prohle/surggate-rt/blob/main/evidence/timeline/FREEZE.txt#L110-L114
+https://github.com/prohle/surggate-rt/blob/main/docs/decision-lab.md#L16-L28
 
 Source and replay instructions
 https://github.com/prohle/surggate-rt
