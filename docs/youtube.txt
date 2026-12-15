@@ -1,49 +1,85 @@
-SurgGate-RT | The watchdog worked. The gap was too small.
+SurgGate-RT | When a Surgical Robot Freezes but the Heart Keeps Moving | QNX 8.0
 
-A simulated catheter robot freezes while the heart keeps moving. The watchdog responds in under 28 milliseconds, yet the tip loses its required 2 mm gap. A test that times only the watchdog misses the age of the command already in effect.
+A surgical robot freezes. The heart keeps moving. The watchdog responds in under 28 milliseconds. Yet the catheter tip has already lost its required safety margin.
 
-SurgGate lets engineers reproduce that failure before connecting a motor. In two separate QNX trials, we replayed the same four commands and froze the controller. With the watchdog alone the gap fell to at most 1.511 mm. With a command lease, the gap stayed at least 2.353 mm through simulated braking.
+This is the failure SurgGate-RT was built to uncover.
 
-Try one fixed command timeout against two poses and inspect both QNX runs
+Developed for the QNX Global Hackathon, SurgGate-RT is a real-time robotic verification system that helps engineers detect stale commands, test controller failures, and evaluate recovery before connecting physical hardware.
+
+A conventional watchdog monitors controller responsiveness. SurgGate also determines how long each command remains valid as its surroundings move.
+
+We call this a geometric command lease.
+
+MEASURED RESULTS
+
+In matched QNX 8.0 simulation trials:
+
+• Watchdog alone — 42.847 ms command age, clearance ≤ 1.511 mm.
+• With SurgGate — 27.062 ms command age, clearance ≥ 2.353 mm.
+• Required modeled clearance — 2 mm.
+
+Only the command lease preserved the required clearance in this comparison.
+
+WHAT WE BUILT
+
+• Independent QNX real-time supervisor
+• Geometric command expiration
+• Predictive clearance verification
+• Controller fault injection and recovery
+• Cardiovascular motion simulation
+• Reproducible engineering evidence
+• Interactive offline verification labs
+
+EXPLORE THE PROJECT
+
+Interactive demonstration
 https://prohle.github.io/surggate-rt/
 
-Inspect the matched freeze and export the release report
+Command lease experiment
 https://prohle.github.io/surggate-rt/lease-lab.html
 
-00:00 The robot freezes while the heart keeps moving
-00:17 The gap closes around a stationary tip
-00:37 The failure a watchdog test can miss
-00:49 How SurgGate limits command age
-01:00 Independent checks on QNX
-01:10 Watchdog alone versus watchdog plus a lease
-01:30 Heart motion model and stopping reserve
-01:48 Why a shorter timer can interrupt valid commands
-02:03 Comparing the engineering decisions
-02:13 Recovery tests and independent verification
-02:33 Hardware status and planned stopping test
-
-Recorded QNX 8.0 x86-64 QEMU data, host visualization, Mira synthetic narration and English captions. The original trace, matched freeze comparison and fixed command-age experiment are separate runs. The fixed command-age experiment isolates the supervisor. Studio also has a 25 ms input timeout. The actuator is simulated. The opening shows the whole heart inside a translucent outer sac before illustrating electrical activation. SurgGate evaluates command age and modeled motion. It does not monitor electrical signals. The cutaway illustrates the aortic valve and nearby left coronary opening. The clearance check uses a simulated point and a 4 mm model radius. The wall and leaflets are illustrative. The planned bench diagram shows event order only and contains no measured hardware timings. Reaction and braking budgets are assumptions. No clinical or physical safety claim.
-
-The controller and supervisor compile for 64-bit Arm. The proposed Raspberry Pi 5 test and independent stopping measurements are future work.
-https://github.com/prohle/surggate-rt/blob/main/docs/hardware.md
-
-Heart motion in the simulation
-The Alan Turing Institute’s ModularCirc 0.3.0 supplies the Naghavi 0D circulation model. SurgGate maps simulated left ventricular volume to a synthetic target. The animation illustrates anatomy and the replay uses no patient recordings.
-https://github.com/alan-turing-institute/ModularCirc
-https://pypi.org/project/ModularCirc/0.3.0/
-https://github.com/prohle/surggate-rt/blob/main/cardiac/generate.py
-https://github.com/prohle/surggate-rt/blob/main/docs/proof.md
-
-Recorded freeze timing and modeled clearance
-Frame 67 shows 10.628 ms before injection plus 27.881 ms to simulated stop. The clearance calculation assumes continued motion at twice the modeled rate.
-https://github.com/prohle/surggate-rt/blob/main/evidence/timeline/FREEZE.txt#L110-L114
-https://github.com/prohle/surggate-rt/blob/main/docs/decision-lab.md#L16-L28
-
-Source and replay instructions
+Open-source repository
 https://github.com/prohle/surggate-rt
-https://github.com/prohle/surggate-rt/blob/main/docs/leases.md
 
-QNX codelab
+Technical tutorial
 https://github.com/prohle/surggate-rt/blob/main/docs/codelab.md
 
-QNX Global Hackathon · Robotics & Medical
+Experimental evidence
+https://github.com/prohle/surggate-rt/blob/main/docs/leases.md
+
+CHAPTERS
+
+00:00 The robot freezes while the heart keeps moving
+00:17 The danger of a stationary catheter
+00:37 The failure a watchdog test can miss
+00:49 How SurgGate limits command age
+01:00 Independent verification on QNX
+01:10 Watchdog alone versus geometric command leases
+01:30 Cardiovascular modeling and stopping reserve
+01:48 Why a shorter timeout is insufficient
+02:03 Engineering decisions and practical value
+02:13 Fault recovery and independent verification
+02:33 Hardware integration and next steps
+
+SCIENTIFIC AND TECHNICAL SOURCES
+
+Cardiovascular motion is derived from the Naghavi 0D circulation model using ModularCirc 0.3.0, developed by The Alan Turing Institute.
+
+https://github.com/alan-turing-institute/ModularCirc
+
+Motion generation and mathematical assumptions
+https://github.com/prohle/surggate-rt/blob/main/docs/proof.md
+
+Original QNX freeze measurements
+https://github.com/prohle/surggate-rt/blob/main/evidence/timeline/FREEZE.txt#L110-L114
+
+TECHNOLOGY
+
+QNX SDP 8.0 | QEMU | C | Python | Real-time IPC | Geometric verification | Fault injection | ARM64 cross-compilation
+
+This is an engineering research prototype using synthetic anatomy, simulated actuation and assumed braking intervals. Physical stopping and clinical performance have not been validated.
+
+QNX Global Hackathon 2026
+Robotics & Medical
+
+#QNX #SurgicalRobotics #RealTimeSystems

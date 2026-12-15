@@ -1,13 +1,15 @@
 # SurgGate-RT release plan
 
-Target Robotics & Medical, the Grand Prize and the QNX-specific technology bonus. Submit the codelab link too. The [rules](https://qnx.devpost.com/rules) give implementation, design, impact and innovation equal weight. Implementation breaks the first tie. Deadline is December 15, 2026 at 2 pm Eastern. No ranking or prize is assured.
+**Submitted** · [QNX Global Hackathon](https://devpost.com/software/surggate-rt) · Robotics & Medical · [Watch the 2:59 demo](https://www.youtube.com/watch?v=ucWoZ4atXrg) · [Interactive lab](https://prohle.github.io/surggate-rt/)
+
+The [official rules](https://qnx.devpost.com/rules) govern judging. The entry includes the [codelab](docs/codelab.md).
 
 ## Final review path
 
 - [x] Lead Robotics & Medical with the simulated robot’s QNX authority decision. Use the fault lab to verify it.
 - [x] Predeclare and run the fixed command-age comparison twice on QNX at `34a33c2`. Preserve both runs and the near-pose tie in scheduled limits. [Data and reasoning](qnx/age/README.md).
 - [x] Reconstruct the two campaigns and two distinct Studio captures on [one review page](https://prohle.github.io/surggate-rt/). Separate assumptions, measured delays and older failures.
-- [x] Prepare the updated 2:59 Mira master at `local/story4k/SurgGate-4K-master.mp4`. The replacement opening gives the heart 1.25 seconds on screen before the opening phrase “Every second”. Check the isolated first word and replay each export from one second in. Mira uses a warm delivery across 62 takes. Show the stationary tip losing its gap, then compare the watchdog alone with the same watchdog plus a lease in separate matched trials. The narration names ModularCirc and The Alan Turing Institute. The freeze timeline identifies the source log and frame, and the video description links both sources. The opening excerpt is `local/story4k/Heart-opening.mp4`. The 20 scenes use animated anatomy, replay footage, timelines, diagrams and a working slider without slide numbers. The opening shows the whole heart inside its translucent outer sac, then reveals the electrical pathway, heart muscle, chambers and valves before the illustrative cutaway of the catheter inside the aorta. The closing minute explains the value of per-command deadlines, repeated fault tests, independent checks, retained pilot failures, the Arm build and the proposed board and instrumented bench tests. It supersedes prior video candidates.
+- [x] Publish the approved 2:59 Mira demo. It shows the original freeze, the matched watchdog and lease trials, the two-position comparison and the separate Studio recovery tests. It credits The Alan Turing Institute’s ModularCirc model. All earlier cuts listed below are historical. The local master and editing files stay outside Git.
 - [x] Entrant approved and uploaded the [2:59 demo](https://www.youtube.com/watch?v=ucWoZ4atXrg). A signed-out browser played the video. YouTube lists it as public and embeddable with 2160p available.
 - [ ] Collect independent engineer outcomes, an external-controller reproduction and physical stopping measurements before making those claims. Earlier unexplained Studio failures remain open.
 
@@ -26,9 +28,9 @@ Target Robotics & Medical, the Grand Prize and the QNX-specific technology bonus
 | Criterion | What a judge can check |
 |---|---|
 | Implementation | [Build](evidence/qnx/build.txt), [priorities](evidence/qnx/guest.txt), [pulse trace](evidence/qnx/trace.txt) and [live tests](evidence/qnx/edges.txt) |
-| Design | [Captioned 1:58 walkthrough](docs/media/surggate-qnx.mp4), single dashboard and independently polled supervisor. Browser checks covered pause, freeze, stall, recovery and 390 px layout. |
-| Impact | [Engineering use case](SUBMISSION.md) distinguishes lost input, crash and a stuck control loop before a team connects hardware. |
-| Innovation | [Controlled comparison](evidence/qnx/control.json) preserves the geometric allowance when prediction is disabled. At 2× prediction adds 1.316 mm to the lowest sampled clearance. |
+| Design | [Submitted demo](https://www.youtube.com/watch?v=ucWoZ4atXrg), [interactive two-position lab](https://prohle.github.io/surggate-rt/) and [earlier watchdog walkthrough](docs/media/surggate-qnx.mp4). |
+| Impact | [Engineering use case](SUBMISSION.md) shows how a controller can meet a response-time target while a held command loses simulated clearance. Independent user outcomes remain unmeasured. |
+| Innovation | [Matched command lease trials](docs/leases.md) and [two fixed command timers](qnx/age/README.md) test both late withdrawal and premature interruption. |
 
 The audit identified a freeze test starting in ESTOP. Both new runs require confirmed RUN first. The controller loop now sends pulses itself. A dedicated STALL experiment covers a blocked loop. The dashboard displays actual supervisor data independently of command telemetry. Two unplanned watchdog trips occurred during an early interactive rehearsal under load. They are a reason to test real hardware before making timing claims.
 
@@ -54,12 +56,12 @@ The new codelab replaces the host-specific WSL invocation. The tested QEMU CPU c
 - [x] Check tracked evidence for personal paths and credentials, confirm local source hashes, review the captioned video and retain the original license notice.
 - [x] Private main release b09c7ee passed [CI](https://github.com/prohle/surggate-rt/actions/runs/49363797633). An authenticated clean GitHub clone passed the evidence checker and full video decode. GitHub detected MIT.
 - [x] Public repository, detected MIT license and anonymous clone verified.
-- [x] Confirm hackathon registration through the authenticated My projects page and create the SurgGate-RT draft. Devpost saved the project name and elevator pitch.
-- [ ] Entrant confirms legal eligibility, original work, contributor permissions, team details and personal survey responses.
+- [x] Registered and submitted SurgGate-RT. Devpost confirmed **SUBMITTED**, 5/5 steps complete.
+- [x] The entrant completed the required declarations and personal survey on Devpost.
 - [x] Publish the approved master on YouTube and verify signed-out playback.
-- [x] Prepare the [project story](SUBMISSION.md), dashboard screenshot, technology tags, repository URL, build instructions, QNX explanation and AI disclosure. Select Robotics & Medical and enter the codelab in its dedicated field in the draft.
-- [ ] Save and reopen Project details and Additional info to verify all entries, including the public YouTube URL and [codelab link](docs/devpost_submission.md).
-- [ ] Verify the repository, video and tutorial links logged out, then confirm Devpost submission before the deadline.
+- [x] Saved the [project story](SUBMISSION.md), screenshot, technology tags, repository URL, build instructions, QNX explanation and AI disclosure. Robotics & Medical is selected and the codelab has its own field.
+- [x] Reopened Project details and Additional info and verified the video, repository, lab and codelab URLs.
+- [x] Verified signed-out access to the public submission, video, repository and tutorial.
 
 ## Competitive audit of 3b379bd
 
@@ -88,34 +90,34 @@ The [official rules](https://qnx.devpost.com/rules) give four criteria equal wei
 - [x] Design. Add an offline pose explorer, test all cells at 390 and 1440 px, and display the capsule in Studio.
 - [x] Impact. Provide a repeatable engineering exercise with measured correction and full-cycle clearance. Independent usability, physical testing and clinical validation remain outside these results.
 - [x] Update the 2:59 narration, captions, video, tutorial and submission story. The previous review master was `local/judges4k/SurgGate-4K-master.mp4`. It supersedes both earlier review cuts.
-- [ ] Complete the publication and entrant-controlled release gates above. No competitor scores or reliable win probability are available.
+- [x] Completed the publication steps. No competitor scores or reliable win probability are available.
 
 ## Hardware readiness in the demo
 
 - [x] Cross-compile the baseline, sphere and capsule versions for QNX 8.0 Arm64. Record [ELF checks](evidence/arm/build.txt) separately from x86-64 QEMU results.
 - [x] Show candidate boards at 2:31 and the isolated bench test at 2:41. Link the [requirements and remaining work](docs/hardware.md) from the submission.
-- [x] Revise the narration, captions and chapters. The previous hardware cut was `local/hardware4k/SurgGate-4K-master.mp4`. It supersedes the judges4k cut. Keep it local pending user review.
+- [x] Revised the narration and captions for the historical hardware cut.
 - [ ] Future validation requires a physical board and isolated test equipment. No physical performance claim is part of this submission.
 
 ## Opening and voice mix
 
 - [x] Restore the first cut’s spoken explanation. Start on a drift frame where the requested and corrected catheter tip positions are distinct. Label the moving artery opening and keep a color key on later plots.
 - [x] Raise the narration from −15.9 to −13.1 LUFS integrated. The 48 kHz stereo PCM master measured −1.7 dBTP. The AAC copy is for playback compatibility.
-- [x] Update the captions and chapters. Review `local/dot4k/SurgGate-4K-master.mp4` before any upload. This cut replaces the hardware4k candidate.
+- [x] Revised captions and chapters for the historical catheter tracking cut.
 
 ## Public release and judge verification
 
 - [x] Confirm public access and MIT detection. Enable GitHub Pages deployment from main.
 - [x] Lead with command age, independent reconstruction and paired decisions. Provide [direct lab access](https://prohle.github.io/surggate-rt/) and keep both standalone downloads.
 - Retain every new target attempt by commit, including failures. Check the standard build, sustained recovery with both faults and paired geometry sweeps. Keep the original traces behind the demo separate.
-- Confirm anonymous clone, live Pages and CI on the same revision before linking the submission. Video approval and entrant attestations remain separate release gates.
+- [x] Verified anonymous access, GitHub Pages and CI before submission.
 
 ## Final engineering review
 
 - [x] Distinguish missing input from lost control progress. Require independent evidence before attributing an unknown watchdog trip to a process freeze or loop stall.
 - [x] Read the versioned geometry policy from Studio guest replies and hide the motion overlay for missing or unknown policies. Build variants remain separate.
 - [x] Add a 12-fault Studio soak with 500 consecutive RUN replies after every recovery. Preserve failures separately from archived measurements.
-- Review the revised local candidate `local/age4k/SurgGate-4K-master.mp4`. It supersedes dot4k and closes on command age, recorded recovery and frame 9.
+- The historical command-age cut closed on recorded recovery and frame 9.
 
 ## Geometric command authority
 
@@ -123,7 +125,7 @@ The [predeclared experiment](docs/lease-protocol.md) compares fixed and leased a
 
 - [x] Record the paired QNX run and all 20 pilot and release cases. Check archived joint reconstruction, per-command expiry, stop timing and sustained recovery. Preserve incomplete pilot denial evidence.
 - [x] Add the hosted [release lab](https://prohle.github.io/surggate-rt/lease-lab.html), offline report export, blind crossover exercise, mutation and sanitizer tests, and a negative Studio actuator-writer check.
-- [x] Produce the Mira-narrated 2:59 4K candidate `local/lease4k/SurgGate-4K-master.mp4`. It replaces the age4k cut and remains local pending review.
+- [x] Produced the earlier narrated lease comparison.
 - [ ] Recruit independent engineers with consent and evaluate blinded outcomes. No user benefit numbers are claimed.
 - [ ] Obtain a supported physical board and independent stop instrumentation. The AArch64 cross-build alone cannot validate execution or physical stopping.
 - [ ] Resolve historical unattributed disconnects, exit code 2 and the extra Studio trip if additional diagnostics become available. See [limits and evidence](docs/leases.md).
@@ -143,7 +145,7 @@ The [predeclared experiment](docs/lease-protocol.md) compares fixed and leased a
 - [x] Predeclare the nine-case comparison, retain the interrupted pilot, then run two clean QNX 8.0 guests at `20dd130`. Verify the identical binary, all 18 recoveries, pulse deadlines, clearance witnesses and renewal timing. [Protocol and measurements](qnx/compare/README.md)
 - [x] Build [RUN or HOLD](docs/challenge.html) from checked logs. Test both choices at 1440, 390 and 320 pixels, switch recordings, export JSON and verify it offline. Link the challenge from the project page, submission and codelab.
 - [x] Produce the revised local 2:59 Mira candidate `local/win4k/SurgGate-4K-master.mp4` with a review preview and English captions. It replaces the lease4k candidate. Keep the original QNX freeze, two-policy benchmark, three-policy study and live Studio results separate on screen.
-- [x] Entrant approved the published video. Final Devpost checks remain above. No physical performance, third-party controller or user-study claim has been added.
+- [x] The entrant approved the published demo. Physical performance, external-controller validation and independent user results remain unverified.
 
 ## Assurance of the simulation
 

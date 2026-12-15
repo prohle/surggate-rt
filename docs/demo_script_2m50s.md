@@ -1,4 +1,6 @@
-# Video chapters
+# Earlier watchdog walkthrough
+
+For the submitted project, [watch the 2:59 demo](https://www.youtube.com/watch?v=ucWoZ4atXrg) or read the [published chapters](youtube.txt). The chapter list below covers the earlier recording.
 
 [Watch the captioned demo](media/surggate-qnx.mp4). Captured with the live QNX guest on revision 18e7769. It uses on-screen English captions without a music track. The kernel trace and replay slides show recorded experiments from the same verification session.
 

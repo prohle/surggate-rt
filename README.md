@@ -1,14 +1,16 @@
 # SurgGate-RT
 
-SurgGate-RT is a QNX 8.0 supervisor for a simulated catheter robot. It checks returned joints against a moving target and expires each command independently of controller heartbeats. The fault lab lets robotics engineers test that decision before connecting hardware.
+A simulated catheter robot freezes. Its tip stays still, but the heart keeps moving. The watchdog responds in under 28 ms, yet the gap falls below the required 2 mm. SurgGate-RT lets engineers reproduce this failure on QNX 8.0 in QEMU before connecting a motor. A separate supervisor checks the returned joints and withdraws permission at the earlier of the heartbeat deadline and the command’s clearance deadline.
 
-**[Watch the 2:59 demo](https://www.youtube.com/watch?v=ucWoZ4atXrg)** · **[Try to beat the lease with one fixed timer](https://prohle.github.io/surggate-rt/)** · [Raw runs and reproduction](qnx/age/README.md) · [Proof and assumptions](docs/assurance.md)
+**[Watch the 2:59 demo](https://www.youtube.com/watch?v=ucWoZ4atXrg)** · [Devpost entry](https://devpost.com/software/surggate-rt) · **[Compare fixed timers and command leases](https://prohle.github.io/surggate-rt/)** · [Raw runs and reproduction](qnx/age/README.md) · [Proof and assumptions](docs/assurance.md)
+
+## Two positions, two deadlines
 
 A 26 ms timer starting at command acceptance withdrew sooner than the lease near the target in both QNX runs. Farther away, it interrupted both renewals. A 44 ms timer allowed both poses to renew but missed the near clearance margin. The geometric rule scheduled **26 ms near and 52 ms far**, meeting both objectives in this two-pose test. All three rules shared a 30 ms watchdog. This isolated comparison excludes Studio’s 25 ms input timeout. All motion and stopping are simulated.
 
-## Why measure command age?
+## Original freeze trace
 
-**A simulated actuator stopped 27.881 ms after a freeze. Why did a 30 ms clearance calculation fall short?**
+The simulated stop came **27.881 ms after freeze injection**. That interval alone omits the time the command had already been active.
 
 The last verified command was already 10.628 ms old. In this [QNX 8.0 trace](evidence/timeline/FREEZE.txt), the total hold was 38.509 ms. Replaying the moving target against that fixed point showed a margin miss. SurgGate lets robotics engineers catch this kind of timing error before connecting hardware.
 
@@ -16,7 +18,9 @@ The last verified command was already 10.628 ms old. In this [QNX 8.0 trace](evi
 
 **[Try command leases and export a report](https://prohle.github.io/surggate-rt/lease-lab.html)** · [Math, failure records and reproduction](docs/leases.md)
 
-The QNX supervisor enforces command leases in Studio and in a paired benchmark. It revokes simulated authority at the earlier of the heartbeat and geometric deadlines. Two fresh controllers replayed the same four commands. The fixed control stopped at a command age of **42.847 ms** and missed the margin. The lease run stopped at **27.062 ms** and retained at least **2.353510 mm** through the assumed braking interval. This is a measured pair in QEMU. Two [live TCP runs](docs/live.md) also checked 636 commands each, including recovery after eight faults. The freeze withdrawals came at 26.286 and 26.360 ms of command age.
+## Matched freeze trials and separate Studio runs
+
+The QNX supervisor enforces command leases in Studio and in a paired benchmark. It revokes simulated authority at the earlier of the heartbeat and geometric deadlines. Two fresh controllers replayed the same four commands. With the watchdog alone, permission ended at a command age of **42.847 ms**. Modeled clearance was at most **1.511 mm** just before withdrawal. With a lease, permission ended at **27.062 ms** and clearance stayed at least **2.353 mm** through simulated braking. This is a measured pair in QEMU. Two [live TCP runs](docs/live.md) also checked 636 commands each, including recovery after eight faults. The freeze withdrawals came at 26.286 and 26.360 ms of command age.
 
 **Why not shorten the watchdog?** In two isolated QNX runs, a 20 ms timer kept resetting when pulses continued without new commands. At 40 ms the modeled clearance was at most 1.652 mm, below the required 2 mm. The lease withdrew at 26.960 and 26.973 ms. At a farther pose, the same short timer interrupted a stream that the lease allowed to renew. This test isolates expiry rules. Live Studio also has an input timeout.
 

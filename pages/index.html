@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SurgGate-RT · How long can a robot hold a command?</title>
+<title>SurgGate-RT · Command age and clearance</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#08141e;color:#f0f6ff;font:17px/1.55 system-ui,sans-serif}
 main{width:min(960px,92%);margin:auto;padding:2rem 0 4rem}header,.row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px}
@@ -18,9 +18,9 @@ nav{display:flex;gap:10px 22px;flex-wrap:wrap;margin:1em 0}summary{cursor:pointe
 </style>
 <main>
 <header><strong>SurgGate-RT</strong><small>Robotics &amp; Medical / QNX 8.0 · QEMU</small><a href="https://github.com/prohle/surggate-rt">Source ↗</a></header>
-<h1>How long can a robot hold its last command?</h1>
-<p>Imagine a catheter tip holding still while its target keeps moving. A QNX supervisor checks the returned joints and sets a time limit on each command. Even if the controller keeps sending heartbeats, the simulated actuator loses permission to run when the lease expires.</p>
-<nav><a href="#runs">Inspect the QNX results ↓</a><a href="lease-lab.html">Export a freeze report</a><a href="https://github.com/prohle/surggate-rt/blob/main/docs/codelab.md">Run on QNX</a></nav>
+<h1>The watchdog worked. The gap was too small.</h1>
+<p>In the original QNX simulation, the watchdog responded in 27.881 ms. The command was already 10.628 ms old when the controller froze. The moving target closed the gap below 2 mm. SurgGate checks each command’s clearance and limits how long it can stay active. Try two positions below in a separate fixed-timer experiment.</p>
+<nav><a href="https://www.youtube.com/watch?v=ucWoZ4atXrg">Watch the 2:59 demo</a><a href="https://devpost.com/software/surggate-rt">Devpost entry</a><a href="#runs">Inspect the QNX results ↓</a><a href="lease-lab.html">Export a freeze report</a><a href="https://github.com/prohle/surggate-rt/blob/main/docs/codelab.md">Run on QNX</a></nav>
 <section>
 <div class="tag">01 / Try a fixed timeout · mathematical model</div>
 <h2>Can one timer handle both poses?</h2>
