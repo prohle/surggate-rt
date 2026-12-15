@@ -12,16 +12,16 @@ https://prohle.github.io/surggate-rt/lease-lab.html
 
 00:00 From the heartbeat to the aortic valve
 00:17 Catheter tracking and why command age matters
-00:37 Modeling heart motion and correcting drift
-00:54 How a command lease expires
-01:04 How the QNX supervisor checks each command
-01:14 Reserving time for reaction and braking
-01:24 Matched freeze and measured withdrawal
+00:40 Modeling heart motion and correcting drift
+00:55 How a command lease expires
+01:05 How the QNX supervisor checks each command
+01:15 Reserving time for reaction and braking
+01:25 Matched freeze and measured withdrawal
 01:43 Could a fixed command timer work?
 01:58 Catching a stale command while keeping a valid renewal
 02:08 Testing eight faults and sustained recovery
 02:18 Failed recoveries and the revised experiment
-02:31 The Arm build and the proposed hardware tests
+02:30 The Arm build and the proposed hardware tests
 02:44 How we plan to measure physical stopping
 
 Recorded QNX 8.0 x86-64 QEMU data, host visualization, Mira synthetic narration and English captions. The original trace, matched freeze comparison and fixed command-age experiment are separate runs. The fixed command-age experiment isolates the supervisor. Studio also has a 25 ms input timeout. The actuator is simulated. The opening shows the whole heart inside a translucent outer sac before illustrating electrical activation. SurgGate evaluates command age and modeled motion. It does not monitor electrical signals. The cutaway illustrates the aortic valve and nearby left coronary opening. The clearance check uses a simulated point and a 4 mm model radius. The wall and leaflets are illustrative. The planned bench diagram shows event order only and contains no measured hardware timings. The motion model uses ModularCirc 0.3.0. Reaction and braking budgets are assumptions. No clinical or physical safety claim.
