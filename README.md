@@ -2,7 +2,7 @@
 
 SurgGate-RT is a QNX 8.0 supervisor for a simulated catheter robot. It checks returned joints against a moving target and expires each command independently of controller heartbeats. The fault lab lets robotics engineers test that decision before connecting hardware.
 
-**[Try to beat the lease with one fixed timer](https://prohle.github.io/surggate-rt/)** · [Raw runs and reproduction](qnx/age/README.md) · [Proof and assumptions](docs/assurance.md)
+**[Watch the 2:59 demo](https://www.youtube.com/watch?v=ucWoZ4atXrg)** · **[Try to beat the lease with one fixed timer](https://prohle.github.io/surggate-rt/)** · [Raw runs and reproduction](qnx/age/README.md) · [Proof and assumptions](docs/assurance.md)
 
 A 26 ms timer starting at command acceptance withdrew sooner than the lease near the target in both QNX runs. Farther away, it interrupted both renewals. A 44 ms timer allowed both poses to renew but missed the near clearance margin. The geometric rule scheduled **26 ms near and 52 ms far**, meeting both objectives in this two-pose test. All three rules shared a 30 ms watchdog. This isolated comparison excludes Studio’s 25 ms input timeout. All motion and stopping are simulated.
 

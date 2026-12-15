@@ -7,8 +7,8 @@ Target Robotics & Medical, the Grand Prize and the QNX-specific technology bonus
 - [x] Lead Robotics & Medical with the simulated robot’s QNX authority decision. Use the fault lab to verify it.
 - [x] Predeclare and run the fixed command-age comparison twice on QNX at `34a33c2`. Preserve both runs and the near-pose tie in scheduled limits. [Data and reasoning](qnx/age/README.md).
 - [x] Reconstruct the two campaigns and two distinct Studio captures on [one review page](https://prohle.github.io/surggate-rt/). Separate assumptions, measured delays and older failures.
-- [x] Prepare the updated 2:59 Mira master at `local/story4k/SurgGate-4K-master.mp4`. The replacement opening gives the heart 1.25 seconds on screen before the opening phrase “Every second”. Check the isolated first word and replay each export from one second in. Mira uses a warm delivery across 62 takes. Show the stationary tip losing its gap, then compare the watchdog alone with the same watchdog plus a lease in separate matched trials. The narration names ModularCirc and The Alan Turing Institute. The freeze timeline identifies the source log and frame, and the video description links both sources. Review `local/story4k/Heart-opening.mp4` and the full preview before publication. The 20 scenes use animated anatomy, replay footage, timelines, diagrams and a working slider without slide numbers. The opening shows the whole heart inside its translucent outer sac, then reveals the electrical pathway, heart muscle, chambers and valves before the illustrative cutaway of the catheter inside the aorta. The closing minute explains the value of per-command deadlines, repeated fault tests, independent checks, retained pilot failures, the Arm build and the proposed board and instrumented bench tests. It supersedes prior video candidates.
-- [ ] Obtain approval for this exact video before YouTube upload. Check access anonymously and confirm the final Devpost entry.
+- [x] Prepare the updated 2:59 Mira master at `local/story4k/SurgGate-4K-master.mp4`. The replacement opening gives the heart 1.25 seconds on screen before the opening phrase “Every second”. Check the isolated first word and replay each export from one second in. Mira uses a warm delivery across 62 takes. Show the stationary tip losing its gap, then compare the watchdog alone with the same watchdog plus a lease in separate matched trials. The narration names ModularCirc and The Alan Turing Institute. The freeze timeline identifies the source log and frame, and the video description links both sources. The opening excerpt is `local/story4k/Heart-opening.mp4`. The 20 scenes use animated anatomy, replay footage, timelines, diagrams and a working slider without slide numbers. The opening shows the whole heart inside its translucent outer sac, then reveals the electrical pathway, heart muscle, chambers and valves before the illustrative cutaway of the catheter inside the aorta. The closing minute explains the value of per-command deadlines, repeated fault tests, independent checks, retained pilot failures, the Arm build and the proposed board and instrumented bench tests. It supersedes prior video candidates.
+- [x] Entrant approved and uploaded the [2:59 demo](https://www.youtube.com/watch?v=ucWoZ4atXrg). A signed-out browser played the video. YouTube lists it as public and embeddable with 2160p available.
 - [ ] Collect independent engineer outcomes, an external-controller reproduction and physical stopping measurements before making those claims. Earlier unexplained Studio failures remain open.
 
 ## Engineering and evidence
@@ -46,8 +46,8 @@ The new codelab replaces the host-specific WSL invocation. The tested QEMU CPU c
 
 - [x] Separate the open-source circulation model from invented geometry, actuator behavior and observed guest timings in the [proof](docs/proof.md).
 - [x] Preserve paired QNX replies from two complete captures (24,000 replies total), enclose the continuous clearance minimum and test rejection of corrupted or unsafe replies in CI.
-- [x] Produce a 2:59 UHD review cut with Mira narration, captions and a 48 kHz stereo 32-bit PCM master. Keep it local pending review.
-- [ ] Entrant reviews the exact video and confirms publication. The earlier silent repository video is a separate demonstration.
+- [x] Produce a 2:59 UHD review cut with Mira narration, captions and a 48 kHz stereo 32-bit PCM master. Retain the local master.
+- [x] Entrant reviewed the exact video and confirmed publication. The earlier silent repository video is a separate demonstration.
 
 ## Release gates
 
@@ -56,7 +56,7 @@ The new codelab replaces the host-specific WSL invocation. The tested QEMU CPU c
 - [x] Public repository, detected MIT license and anonymous clone verified.
 - [x] Confirm hackathon registration through the authenticated My projects page and create the SurgGate-RT draft. Devpost saved the project name and elevator pitch.
 - [ ] Entrant confirms legal eligibility, original work, contributor permissions, team details and personal survey responses.
-- [ ] Upload the approved 4K master as Public on YouTube. Verify playback while logged out.
+- [x] Publish the approved master on YouTube and verify signed-out playback.
 - [x] Prepare the [project story](SUBMISSION.md), dashboard screenshot, technology tags, repository URL, build instructions, QNX explanation and AI disclosure. Select Robotics & Medical and enter the codelab in its dedicated field in the draft.
 - [ ] Save and reopen Project details and Additional info to verify all entries, including the public YouTube URL and [codelab link](docs/devpost_submission.md).
 - [ ] Verify the repository, video and tutorial links logged out, then confirm Devpost submission before the deadline.
@@ -143,7 +143,7 @@ The [predeclared experiment](docs/lease-protocol.md) compares fixed and leased a
 - [x] Predeclare the nine-case comparison, retain the interrupted pilot, then run two clean QNX 8.0 guests at `20dd130`. Verify the identical binary, all 18 recoveries, pulse deadlines, clearance witnesses and renewal timing. [Protocol and measurements](qnx/compare/README.md)
 - [x] Build [RUN or HOLD](docs/challenge.html) from checked logs. Test both choices at 1440, 390 and 320 pixels, switch recordings, export JSON and verify it offline. Link the challenge from the project page, submission and codelab.
 - [x] Produce the revised local 2:59 Mira candidate `local/win4k/SurgGate-4K-master.mp4` with a review preview and English captions. It replaces the lease4k candidate. Keep the original QNX freeze, two-policy benchmark, three-policy study and live Studio results separate on screen.
-- [ ] Entrant reviews this exact candidate before video publication. Complete the YouTube and Devpost gates above. No physical performance, third-party controller or user-study claim has been added.
+- [x] Entrant approved the published video. Final Devpost checks remain above. No physical performance, third-party controller or user-study claim has been added.
 
 ## Assurance of the simulation
 

@@ -15,7 +15,7 @@ In [two QNX trials with the same four commands](https://github.com/prohle/surgga
 
 Only the second run preserved the 2 mm gap. These are simulated results with an assumed braking interval. Physical stopping remains unmeasured.
 
-**[Try one fixed timer against both poses and inspect the QNX recordings](https://prohle.github.io/surggate-rt/)**
+**[Watch the 2:59 demo](https://www.youtube.com/watch?v=ucWoZ4atXrg)** · **[Try one fixed timer against both poses and inspect the QNX recordings](https://prohle.github.io/surggate-rt/)**
 
 ## Why command age matters
 
