@@ -11,17 +11,18 @@ Inspect the matched freeze and export the release report
 https://prohle.github.io/surggate-rt/lease-lab.html
 
 00:00 From the heartbeat to the aortic valve
-00:15 Requested and corrected catheter tips
-00:26 Why command age matters
+00:16 Catheter tracking and why command age matters
 00:36 Modeling heart motion and correcting drift
-00:57 How QNX enforces a command lease
-01:16 Reserving time for reaction and braking
-01:26 Matched freeze and measured withdrawal
-01:49 Could a fixed command timer work?
-02:08 Catching a stale command while keeping a valid renewal
-02:18 Testing eight faults and sustained recovery
-02:30 Failed recoveries and the revised experiment
-02:42 The board experiment and measuring physical stopping
+00:54 How a command lease expires
+01:04 How the QNX supervisor checks each command
+01:14 Reserving time for reaction and braking
+01:24 Matched freeze and measured withdrawal
+01:43 Could a fixed command timer work?
+01:58 Catching a stale command while keeping a valid renewal
+02:08 Testing eight faults and sustained recovery
+02:18 Failed recoveries and the revised experiment
+02:31 The Arm build and the proposed hardware tests
+02:44 How we plan to measure physical stopping
 
 Recorded QNX 8.0 x86-64 QEMU data, host visualization, Mira synthetic narration and English captions. The original trace, matched freeze comparison and fixed command-age experiment are separate runs. The fixed command-age experiment isolates the supervisor. Studio also has a 25 ms input timeout. The actuator is simulated. The opening shows the whole heart inside a translucent outer sac before illustrating electrical activation. SurgGate evaluates command age and modeled motion. It does not monitor electrical signals. The cutaway illustrates the aortic valve and nearby left coronary opening. The clearance check uses a simulated point and a 4 mm model radius. The wall and leaflets are illustrative. The planned bench diagram shows event order only and contains no measured hardware timings. The motion model uses ModularCirc 0.3.0. Reaction and braking budgets are assumptions. No clinical or physical safety claim.
 

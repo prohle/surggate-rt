@@ -7,7 +7,7 @@ Use the [current English description](../SUBMISSION.md) and select **Robotics & 
 - Interactive labs — https://prohle.github.io/surggate-rt/lease-lab.html
 - Repository URL — https://github.com/prohle/surggate-rt
 - Codelab field — https://github.com/prohle/surggate-rt/blob/main/docs/codelab.md
-- Video file — Review the local 2:59 `local/clean4k/SurgGate-4K-master.mp4` before uploading. After approval, upload to YouTube as Public and paste the YouTube watch URL into the video field.
+- Video file — Review the local 2:59 `local/pace4k/SurgGate-4K-master.mp4` before uploading. After approval, upload to YouTube as Public and paste the YouTube watch URL into the video field.
 - YouTube title, description and chapters — [copy-ready text](youtube.txt)
 - Suggested title — SurgGate-RT | When a heartbeat outlives a command
 - Short description — A QNX supervisor limits how long a simulated catheter robot can hold each command. Try one fixed timeout against two moving-target tests.
