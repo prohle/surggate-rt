@@ -11,8 +11,8 @@ Inspect the matched freeze and export the release report
 https://prohle.github.io/surggate-rt/lease-lab.html
 
 00:00 From the heartbeat to the aortic valve
-00:16 Catheter tracking and why command age matters
-00:36 Modeling heart motion and correcting drift
+00:17 Catheter tracking and why command age matters
+00:37 Modeling heart motion and correcting drift
 00:54 How a command lease expires
 01:04 How the QNX supervisor checks each command
 01:14 Reserving time for reaction and braking
